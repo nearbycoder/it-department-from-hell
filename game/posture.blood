@@ -77,11 +77,13 @@ fn Scene.barriers(room: u32) -> Vec<math.Aabb> {
         math.Aabb.new(v(2.84, 0.0, 2.18), v(3.80, 0.8, 2.86)),
         math.Aabb.new(v(2.30, 0.0, 2.02), v(2.80, 1.1, 2.54)),
         math.Aabb.new(v(1.49, 0.0, -0.43), v(1.75, 0.4, -0.17)),
+        // The partition, and whoever is behind it.
+        math.Aabb.new(v(-1.87, 0.0, -1.76), v(1.87, 1.4, -1.12)),
     ]
     if room == 0 {
         walls.push(math.Aabb.new(v(-3.06, 0.0, -1.93), v(3.06, 1.6, -1.81)))
         walls.push(math.Aabb.new(v(-2.10, 0.0, -2.46), v(-1.14, 2.3, -1.56)))
-        walls.push(math.Aabb.new(v(1.07, 0.0, -1.80), v(2.40, 1.4, -1.17)))
+        walls.push(math.Aabb.new(v(1.07, 0.0, -1.94), v(2.40, 1.4, -1.31)))
     } else if room == 1 {
         walls.push(math.Aabb.new(v(-2.06, 0.0, -3.10), v(2.06, 1.3, -1.67)))
         walls.push(math.Aabb.new(v(2.10, 0.0, -2.10), v(2.64, 1.8, -1.55)))

@@ -1,0 +1,556 @@
+/// Trouble you can touch. Fires that want an extinguisher, storms of paper that want a slap, and all the
+/// dust, sparks and confetti of a working day. Everything is a small picture that faces the player,
+/// from one fixed pool, so the worst day in the office costs three more draws than the best one.
+namespace hell
+
+const EXTINGUISHER: u32 = 361
+const GIFT: u32 = 362
+
+const CUE_POP: u32 = 15
+const CUE_SEAT: u32 = 16
+const CUE_SPRAY: u32 = 17
+const CUE_SWAT: u32 = 18
+const CUE_YELP: u32 = 19
+const CUE_ZAP: u32 = 20
+const CUE_TADA: u32 = 21
+const CUE_THUMP: u32 = 22
+
+/// Cells of the effects sheet.
+const X_SMOKE: u32 = 0
+const X_FOAM: u32 = 2
+const X_DUST: u32 = 3
+const X_FLAME: u32 = 4
+const X_SPARK: u32 = 7
+const X_PAGE: u32 = 8
+const X_SCRAP: u32 = 15
+
+/// Pools: smoke and foam, then fire and sparks, then paper.
+const HAZE: u64 = 0
+const BLAZE: u64 = 40
+const LITTER: u64 = 64
+const SPECKS: u64 = 92
+const FIRES: u64 = 3
+const PESTS: u64 = 9
+
+@derive(Copy)
+struct Speck {
+    e: bxr.Entity = NONE
+    live: bool = false
+    at: math.Vec3 = ZERO
+    speed: math.Vec3 = ZERO
+    turn: f32 = 0.0
+    spin: f32 = 0.0
+    age: f32 = 0.0
+    life: f32 = 1.0
+    size: f32 = 0.05
+    grow: f32 = 0.0
+    fall: f32 = 0.0
+    drag: f32 = 1.0
+    alpha: f32 = 1.0
+    rgb: u32 = 0xffffff
+}
+/// One of a swarm. It has opinions about where your face is.
+@derive(Copy)
+struct Pest {
+    e: bxr.Entity = NONE
+    live: bool = false
+    /// Hit, and on its way to the carpet.
+    loose: bool = false
+    at: math.Vec3 = ZERO
+    speed: math.Vec3 = ZERO
+    seed: f32 = 0.0
+    turn: f32 = 0.0
+    age: f32 = 0.0
+}
+@derive(Copy)
+struct Fire { lit: bool = false, out: bool = false, heat: f32 = 0.0, age: f32 = 0.0 }
+/// A second tap in the hand shortly after the first is what makes a click feel like metal.
+@derive(Copy)
+struct Echo { wait: f32 = -1.0, hand: u32 = 0, strength: f32 = 0.0 }
+/// A part that has just been pushed home.
+@derive(Copy)
+struct Settle { e: bxr.Entity = NONE, home: math.Vec3 = ZERO, from: math.Vec3 = ZERO, age: f32 = 9.0 }
+
+struct Mayhem {
+    specks: [Speck; 92] = [Speck {}; 92]
+    pests: [Pest; 9] = [Pest {}; 9]
+    fires: [Fire; 3] = [Fire {}; 3]
+    echo: [Echo; 2] = [Echo {}; 2]
+    settle: Settle = Settle {}
+    dice: u32 = 7919
+    /// How many of the swarm are still to be dealt with, and which incident it is.
+    left: u32 = 0
+    swarm: u32 = 99
+    blaze: u32 = 99
+    drip: f32 = 0.0
+    spit: f32 = 0.0
+    /// Seconds since the machine was thumped, and since the last arrival.
+    jolt: f32 = 9.0
+    hatch: f32 = 0.0
+    box: bxr.Entity = NONE
+    boxed: f32 = 0.0
+    kind: u32 = 0
+    zap: f32 = 0.0
+}
+
+fn Kit.speck(k: Kit, mut w: bxr.World, material: bxr.MaterialId, cell: u32) -> bxr.Entity {
+    let e = k.mesh(mut w, NONE, k.flat, material, ZERO, math.Vec3.splat(0.01), 0xffffff, UNIT, cell.to_f32())
+    w.set_shown(e, false)
+    e
+}
+fn Mayhem.new(mut w: bxr.World, mut room: Scene) -> Mayhem {
+    let m = Mayhem {}
+    let k = room.k
+    for i in 0..SPECKS {
+        let kind = if i < BLAZE { k.haze } else if i < LITTER { k.blaze } else { k.litter }
+        m.specks[i].e = k.speck(mut w, kind, 0)
+    }
+    for i in 0..PESTS { m.pests[i].e = k.speck(mut w, k.litter, X_PAGE) }
+    // A desk extinguisher, because the big one is at the other end of the office and so is the exam for it.
+    room.desk = ALWAYS
+    let stand = k.group(mut w, room.props.office, v(-0.965, 0.010, -0.185), ry(0.9))
+    room.bind(w, stand, Binding.Perch)
+    k.disc(mut w, stand, v(0.0, 0.006, 0.0), 0.104, 0.012, INK)
+    k.b(mut w, stand, v(0.0, 0.070, -0.050), v(0.052, 0.130, 0.006), IRON, 0.002)
+    let can = k.group(mut w, stand, v(0.0, 0.012, 0.0))
+    k.disc(mut w, can, v(0.0, 0.092, 0.0), 0.078, 0.176, 0xa3211a)
+    k.orb(mut w, can, v(0.0, 0.180, 0.0), v(0.077, 0.052, 0.077), 0xa3211a)
+    k.disc(mut w, can, v(0.0, 0.004, 0.0), 0.081, 0.010, BLACK)
+    k.disc(mut w, can, v(0.0, 0.208, 0.0), 0.026, 0.026, SILVER, UNIT, true)
+    k.b(mut w, can, v(0.0, 0.234, 0.020), v(0.018, 0.011, 0.094), INK, 0.004, rx(-0.16))
+    k.b(mut w, can, v(0.0, 0.217, 0.024), v(0.016, 0.009, 0.080), INK, 0.003, rx(0.06))
+    k.disc(mut w, can, v(0.0, 0.218, -0.032), 0.013, 0.040, IRON, rx(HALF), true)
+    k.disc(mut w, can, v(0.0, 0.214, -0.066), 0.030, 0.040, BLACK, rx(HALF))
+    k.disc(mut w, can, v(0.020, 0.211, 0.000), 0.020, 0.008, 0xd8d4c8, rz(HALF))
+    k.tag(mut w, can, 3, v(0.0, 0.074, 0.0398), 0.052, 0.070)
+    k.b(mut w, can, v(0.0, 0.132, 0.0), v(0.0795, 0.008, 0.0795), 0xd8d4c8, 0.036)
+    room.mark(EXTINGUISHER, can, v(0.092, 0.260, 0.120), true, v(0.0, 0.125, 0.0))
+    // Presents travel by drone.
+    let box = k.group(mut w, NONE, ZERO)
+    k.b(mut w, box, ZERO, v(0.150, 0.105, 0.120), 0xa87d4e, 0.003)
+    k.b(mut w, box, v(0.0, 0.0005, 0.0), v(0.152, 0.106, 0.022), BLOOD, 0.001)
+    k.b(mut w, box, v(0.0, 0.0008, 0.0), v(0.022, 0.1062, 0.122), BLOOD, 0.001)
+    for i in 0..2u64 {
+        let s: f32 = if i == 0 { -1.0 } else { 1.0 }
+        let _ = k.loop(mut w, box, v(s * 0.021, 0.064, 0.0), 0.046, BLOOD, rz(s * 0.5).mul(rx(HALF)))
+    }
+    k.disc(mut w, box, v(0.0, 0.110, 0.0), 0.003, 0.110, WHITE)
+    k.label(mut w, box, 24, v(0.040, 0.018, 0.0608), 0.046, 0.032)
+    room.mark(GIFT, box, v(0.170, 0.150, 0.140))
+    w.set_shown(box, false)
+    m.box = box
+    m
+}
+
+fn Mayhem.chance(mut m: Mayhem) -> f32 {
+    m.dice = (m.dice ^ (m.dice << 13)) & 4294967295
+    m.dice = m.dice ^ (m.dice >> 17)
+    m.dice = (m.dice ^ (m.dice << 5)) & 4294967295
+    (m.dice % 10007).to_f32() / 10007.0
+}
+/// From minus one to one.
+fn Mayhem.any(mut m: Mayhem) -> f32 { m.chance() * 2.0 - 1.0 }
+fn Mayhem.scatter(mut m: Mayhem, by: f32) -> math.Vec3 { let (x, y, z) = (m.any(), m.any(), m.any()); v(x, y, z).scale(by) }
+
+/// Takes the first free one, or the oldest.
+fn Mayhem.emit(mut m: Mayhem, mut w: bxr.World, pool: u64, cell: u32, s: Speck) {
+    let end = if pool == HAZE { BLAZE } else if pool == BLAZE { LITTER } else { SPECKS }
+    let pick = pool
+    let worst: f32 = -1.0
+    for i in pool..end {
+        let o = m.specks[i]
+        if !o.live { pick = i; break }
+        let used = o.age / o.life
+        if used > worst { worst = used; pick = i }
+    }
+    let e = m.specks[pick].e
+    let turn = m.any() * 3.1
+    m.specks[pick] = Speck { e, live: true, turn, ..s }
+    w.set_param(e, cell.to_f32())
+}
+fn Mayhem.smoke(mut m: Mayhem, mut w: bxr.World, at: math.Vec3, much: f32) {
+    let drift = m.scatter(0.05)
+    let cell = X_SMOKE + (m.chance() * 1.99).to_u32()
+    let spin = m.any() * 0.4
+    m.emit(mut w, HAZE, cell, Speck { at: at.add(drift), speed: v(drift.x, 0.46 + drift.y * 2.0, drift.z), spin, life: 2.8, size: 0.17 + 0.10 * much, grow: 0.21, drag: 0.35, alpha: 0.80 * much, rgb: 0x4a4642 })
+}
+fn Mayhem.sparks(mut m: Mayhem, mut w: bxr.World, at: math.Vec3, n: u32, rgb: u32, force: f32) {
+    for i in 0..n {
+        let dir = m.scatter(force)
+        let life = 0.22 + 0.26 * m.chance()
+        m.emit(mut w, BLAZE, X_SPARK, Speck { at, speed: v(dir.x, dir.y.abs() * 0.8 + 0.2 * force, dir.z), life, size: 0.022, grow: -0.02, fall: 3.6, drag: 0.6, alpha: 1.0, rgb })
+    }
+}
+fn Mayhem.dust(mut m: Mayhem, mut w: bxr.World, at: math.Vec3, n: u32, size: f32, rgb: u32 = 0x9a8f7e) {
+    for i in 0..n {
+        let dir = m.scatter(0.30)
+        let cell = if i % 2 == 0 { X_DUST } else { X_SMOKE }
+        m.emit(mut w, HAZE, cell, Speck { at: at.add(dir.scale(0.05)), speed: dir, life: 0.62, size, grow: size * 2.2, fall: 0.05, drag: 3.0, alpha: 0.38, rgb })
+    }
+}
+fn Mayhem.confetti(mut m: Mayhem, mut w: bxr.World, at: math.Vec3, n: u32) {
+    for i in 0..n {
+        let dir = m.scatter(0.75)
+        let (spin, life) = (m.any() * 9.0, 1.3 + 0.7 * m.chance())
+        m.emit(mut w, LITTER, X_SCRAP, Speck { at, speed: v(dir.x, 0.9 + dir.y, dir.z * 0.7), spin, life, size: 0.017, fall: 2.4, drag: 1.7, rgb: spectrum(i) })
+    }
+}
+
+/// Where a machine is worst: the top of whatever stands on the desk, then the partition behind it.
+fn hot_spot(s: Desk, i: u64) -> math.Vec3 {
+    let top: [f32; 6] = [0.49, 0.60, 0.56, 0.66, 0.50, 0.49]
+    let flip: f32 = if s.layout == 1 { -1.0 } else { 1.0 }
+    if i == 0 { return v(0.03 * flip, table_height(s) + top[s.station.to_u64()], -0.53) }
+    if i == 1 { return v(0.52 * flip, 1.27, -1.16) }
+    v(-0.30 * flip, 1.27, -1.17)
+}
+fn first_of(mask: u32) -> u32 {
+    for i in 0..DISASTER_COUNT { if (mask & bit(i)) != 0 { return i } }
+    99
+}
+/// Fires: the hot aisle and a tower from 1997. Everything else but a power cut or an intern flies.
+const FLAMMABLE: u32 = 4097
+const AIRBORNE: u32 = 26110
+fn pest_cell(i: u32) -> u32 {
+    if i == 1 || i == 13 { return 8 }
+    if i == 2 { return 9 }
+    if i == 4 { return 10 }
+    if i == 6 { return 11 }
+    if i == 3 || i == 7 || i == 8 { return 12 }
+    if i == 10 { return 14 }
+    13
+}
+
+/// Everything that burns, flies or falls, once a frame.
+fn Game.havoc(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    let vr = f.mode == bxr.abi.MODE_VR
+    let dt = std.f32.min(f.dt, 0.05)
+    let s = g.desk
+    let eye = f.head.pos
+    let m = move g.mess
+    let on = s.alarmed()
+    let burning = if on { first_of(s.disasters & FLAMMABLE) } else { 99u32 }
+    let flying = if on { first_of(s.disasters & AIRBORNE) } else { 99u32 }
+    let over: u32 = 99
+
+    // Fire. It starts on the machine and climbs over the partition if nobody minds it.
+    if m.blaze != burning {
+        if m.blaze != 99 && burning == 99 { for i in 0..FIRES { if m.fires[i].lit { m.smoke(mut w, hot_spot(s, i), 1.0) } } }
+        m.blaze = burning
+        m.fires = [Fire {}; 3]
+    }
+    if burning != 99 && f.dt > 0.0 {
+        let age = s.incidentAge[burning.to_u64()]
+        let alight: u32 = 0
+        for i in 0..FIRES {
+            let fire = m.fires[i]
+            if !fire.lit && !fire.out && age >= i.to_u32() * 9 { fire.lit = true; fire.heat = 0.15 }
+            if fire.lit {
+                alight += 1
+                fire.age += dt
+                fire.heat = std.f32.min(1.0, fire.heat + dt * 0.45)
+                let at = hot_spot(s, i)
+                let near = at.distance(eye) < 3.0
+                if near && m.chance() < dt * 24.0 {
+                    let cell = X_FLAME + (m.chance() * 2.99).to_u32()
+                    let (x, z, tall) = (m.any(), m.any(), m.chance())
+                    m.emit(mut w, BLAZE, cell, Speck { at: at.add(v(x * 0.17 * fire.heat, 0.05, z * 0.06)), speed: v(x * -0.05, 0.26 + 0.24 * tall, 0.02), spin: x * 0.5, life: 0.55, size: (0.21 + 0.15 * tall) * (0.4 + 0.6 * fire.heat), grow: -0.06, drag: 0.2, alpha: 0.95, rgb: 0xffc489 })
+                }
+                if m.chance() < dt * 3.4 * fire.heat { m.smoke(mut w, at.add(v(0.0, 0.24, -0.04)), fire.heat) }
+                if m.chance() < dt * 1.2 { m.sparks(mut w, at, 2, 0xffb060, 0.5) }
+            }
+            m.fires[i] = fire
+        }
+        let caught = false
+        for i in 0..FIRES { if m.fires[i].out { caught = true } }
+        if alight == 0 && caught { over = burning }
+        g.desk.flames = alight
+    } else { g.desk.flames = 0 }
+
+    // Swarms. They come out of the machine and want to be looked at.
+    if m.swarm != flying {
+        if m.swarm != 99 { for i in 0..PESTS { m.pests[i].loose = true } }
+        m.swarm = flying
+        m.left = if flying == 99 { 0 } else { 7 + std.num.min(s.chain, 3) * 2 }
+        m.hatch = 0.3
+    }
+    let pack: u32 = 0
+    for i in 0..PESTS { if m.pests[i].live && !m.pests[i].loose { pack += 1 } }
+    if flying != 99 && f.dt > 0.0 {
+        m.hatch -= dt
+        let most = std.num.min(m.left, 4 + s.incidentAge[flying.to_u64()] / 5)
+        if m.hatch <= 0.0 && pack < most {
+            for i in 0..PESTS {
+                if m.pests[i].live { continue }
+                let from = hot_spot(s, 0).sub(v(0.0, 0.16, -0.20))
+                let kick = m.scatter(0.7)
+                let e = m.pests[i].e
+                m.pests[i] = Pest { e, live: true, at: from, speed: v(kick.x, 0.9 + kick.y, 0.8), seed: m.chance() * 60.0, turn: kick.x }
+                w.set_param(e, pest_cell(flying).to_f32())
+                w.set_color(e, tint(0xffffff))
+                m.dust(mut w, from, 1, 0.05)
+                g.desk.hear(CUE_LIFT)
+                break
+            }
+            m.hatch = 0.55
+        }
+    }
+    g.desk.pests = m.left
+    let ahead = ry(bxr.input.heading(f.head))
+    for i in 0..PESTS {
+        let p = m.pests[i]
+        if !p.live { continue }
+        p.age += dt
+        if p.loose {
+            p.speed = p.speed.scale(std.f32.max(0.0, 1.0 - dt * 1.3))
+            p.speed.y -= 4.2 * dt
+            p.turn += dt * 11.0
+            if p.at.y < 0.02 || p.age > 2.4 { p.live = false; w.set_shown(p.e, false); m.pests[i] = p; continue }
+        } else {
+            let t = p.age * 0.55 + p.seed
+            let swing = std.f32.sin(t * 0.83) * 0.50 + (i.to_f32() - 4.0) * 0.21
+            let near = 0.56 + 0.13 * std.f32.sin(t * 1.9 + p.seed)
+            let home = if vr { eye.add(ahead.mul_vec3(v(std.f32.sin(swing) * near, -0.07 + 0.17 * std.f32.sin(t * 1.31), -std.f32.cos(swing) * near))) }
+                else { v(std.f32.sin(swing) * 0.62, table_height(s) + 0.52 + 0.20 * std.f32.sin(t * 1.31), -0.22 + 0.12 * std.f32.sin(t)) }
+            let pull = home.sub(p.at)
+            p.speed = p.speed.add(pull.scale(9.0 * dt)).scale(std.f32.max(0.0, 1.0 - 3.0 * dt))
+            // Never closer than a polite distance from anybody's eyes.
+            let off = p.at.add(p.speed.scale(dt)).sub(eye)
+            if vr && off.length() < 0.36 { p.speed = p.speed.add(unit(off).scale(4.0 * dt)) }
+            p.turn = 0.35 * std.f32.sin(p.age * 5.0 + p.seed)
+        }
+        p.at = p.at.add(p.speed.scale(dt))
+        let size = 0.125 * std.f32.min(1.0, 0.2 + p.age * 3.0)
+        let flap = 0.75 * std.f32.sin(p.age * 6.1 + p.seed)
+        w.set_shown(p.e, true)
+        w.set_pos(p.e, p.at)
+        w.set_scale(p.e, v(size, size, 1.0))
+        w.set_rot(p.e, bxr.input.look_along(p.at.sub(eye)).mul(rz(p.turn)).mul(ry(flap)))
+        if p.loose && g.folk.struck(p.at, p.speed) { g.desk.hear(CUE_YELP); g.desk.say(160, 0) }
+        m.pests[i] = p
+    }
+
+    // Lights out: something keeps trying to come back on.
+    if on && (s.disasters & 2560) != 0 && f.dt > 0.0 {
+        m.zap -= dt
+        if m.zap <= 0.0 {
+            m.zap = 1.1 + 2.4 * m.chance()
+            let x = m.any() * 0.2
+            m.sparks(mut w, hot_spot(s, 0).add(v(x, -0.22, 0.12)), 9, 0xbfe0ff, 1.3)
+            g.desk.hear(CUE_ZAP)
+        }
+    }
+    // The mug is always slightly too hot.
+    if vr && s.coffee == 0 && s.held != 31 && m.chance() < dt * 1.5 {
+        if g.scene.find(w, s, 31) is .Some(i) {
+            let at = g.scene.spot(w, i).center
+            let x = m.any()
+            m.emit(mut w, HAZE, X_SMOKE, Speck { at: at.add(v(x * 0.02, 0.09, 0.0)), speed: v(x * 0.012, 0.085, 0.0), spin: x * 0.6, life: 1.9, size: 0.030, grow: 0.032, drag: 0.2, alpha: 0.13, rgb: 0xd0cdc6 })
+        }
+    }
+
+    for i in 0..SPECKS {
+        let p = m.specks[i]
+        if !p.live { continue }
+        p.age += dt
+        if p.age >= p.life { p.live = false; w.set_shown(p.e, false); m.specks[i] = p; continue }
+        p.speed = p.speed.scale(std.f32.max(0.0, 1.0 - p.drag * dt))
+        p.speed.y -= p.fall * dt
+        p.at = p.at.add(p.speed.scale(dt))
+        p.turn += p.spin * dt
+        p.size = std.f32.max(0.002, p.size + p.grow * dt)
+        let u = p.age / p.life
+        let show = p.alpha * std.f32.min(1.0, u * 7.0) * std.f32.min(1.0, (1.0 - u) * 2.2)
+        w.set_shown(p.e, true)
+        w.set_pos(p.e, p.at)
+        w.set_scale(p.e, v(p.size, p.size, 1.0))
+        let look = bxr.input.look_along(p.at.sub(eye)).mul(rz(p.turn))
+        if i >= LITTER {
+            w.set_rot(p.e, look.mul(ry(p.age * 7.0 + p.turn)))
+            w.set_color(p.e, tint(p.rgb))
+        } else {
+            w.set_rot(p.e, look)
+            let glow: f32 = if i >= BLAZE { show } else { 1.0 }
+            w.set_color(p.e, bxr.rgba(linear(p.rgb >> 16) * glow, linear(p.rgb >> 8) * glow, linear(p.rgb) * glow, show))
+        }
+        m.specks[i] = p
+    }
+
+    // The second half of a click.
+    for i in 0..2u64 {
+        let e = m.echo[i]
+        if e.wait < 0.0 { continue }
+        e.wait -= dt
+        if e.wait < 0.0 { w.haptic(e.hand, e.strength, 26.0) }
+        m.echo[i] = e
+    }
+    if m.settle.age < 0.30 {
+        let t = m.settle.age
+        // In, a hair too far, and back.
+        let k = if t < 0.07 { 1.0 - t / 0.07 } else { -0.16 * std.f32.sin((t - 0.07) * 27.0) * (1.0 - (t - 0.07) / 0.23) }
+        m.settle.age += dt
+        w.set_pos(m.settle.e, if m.settle.age >= 0.30 { m.settle.home } else { m.settle.home.add(m.settle.from.scale(k)) })
+    }
+    // The whole machine takes a thump.
+    if m.jolt < 0.5 {
+        m.jolt += dt
+        let station = (if s.station == 5 { 0u32 } else { s.station }).to_u64()
+        let kick = if m.jolt >= 0.5 { 0.0 } else { std.f32.sin(m.jolt * 62.0) * (0.5 - m.jolt) * 0.034 }
+        w.set_pos(g.scene.stations[station], g.scene.berths[station].add(v(kick, kick.abs() * 0.5, 0.0)))
+    }
+
+    // Presents.
+    let gift = vr && s.stage == 0 && s.bonus >= 100
+    w.set_shown(m.box, gift)
+    if gift {
+        m.boxed += dt
+        let hang = w.pos(g.scene.props.bill)
+        w.set_pos(m.box, hang.add(v(0.0, -0.225, 0.0)))
+        w.set_rot(m.box, ry(0.35 * std.f32.sin(m.boxed * 1.3)).mul(rz(0.09 * std.f32.sin(m.boxed * 2.3))))
+    } else { m.boxed = 0.0 }
+    if !vr && s.bonus >= 100 && s.stage == 0 && !s.peer { g.desk.act(ACT_UNWRAP) }
+    g.mess = move m
+    if over != 99 { g.settled(mut w, over) }
+}
+/// Dealt with by hand, which costs nothing and is remembered.
+fn Game.settled(mut g: Game, mut w: bxr.World, i: u32) {
+    if (g.desk.disasters & bit(i)) == 0 { return }
+    g.desk.act(ACT_CONTAIN, i, 2)
+    g.desk.hear(CUE_TADA)
+    let at = hot_spot(g.desk, 0).add(v(0.0, 0.05, 0.22))
+    g.mess.confetti(mut w, at, 18)
+}
+
+/// A hand, or whatever is in it, went through a swarm.
+fn Game.swat(mut g: Game, mut w: bxr.World, i: u64, speed: math.Vec3) {
+    if g.mess.left == 0 { return }
+    let palm = g.hands.palms[i]
+    let quick = speed.length()
+    let middle = palm.pinch.lerp(palm.tip, 0.4)
+    for n in 0..PESTS {
+        let p = g.mess.pests[n]
+        if !p.live || p.loose || p.age < 0.25 { continue }
+        let d = std.f32.min(p.at.distance(middle), p.at.distance(palm.pinch))
+        if d > (if quick > 0.45 { 0.115 } else { 0.060 }) { continue }
+        g.knock(mut w, n, capped(speed.scale(1.15), 3.2).add(unit(p.at.sub(middle)).scale(0.5)))
+        w.haptic(i.to_u32(), 0.85, 42.0)
+        return
+    }
+}
+/// The same trouble with a mouse or a finger on glass: click what flies, click what burns.
+fn Game.swipe(mut g: Game, mut w: bxr.World, from: math.Vec3, dir: math.Vec3) -> bool {
+    let best: f32 = 0.075
+    let found = PESTS
+    for n in 0..PESTS {
+        let p = g.mess.pests[n]
+        if !p.live || p.loose { continue }
+        let to = p.at.sub(from)
+        let off = to.sub(dir.scale(to.dot(dir))).length()
+        if off < best { best = off; found = n }
+    }
+    if found < PESTS { g.knock(mut w, found, dir.scale(1.4).add(v(0.0, 0.7, 0.0))); return true }
+    for n in 0..FIRES {
+        let fire = g.mess.fires[n]
+        if !fire.lit { continue }
+        let at = hot_spot(g.desk, n).add(v(0.0, 0.09, 0.0))
+        let to = at.sub(from)
+        if to.sub(dir.scale(to.dot(dir))).length() > 0.13 { continue }
+        fire.heat -= 0.5
+        for i in 0..5u32 { let off = g.mess.scatter(0.3); g.mess.emit(mut w, HAZE, X_FOAM, Speck { at, speed: off, life: 0.6, size: 0.10, grow: 0.4, drag: 2.0, alpha: 0.8, rgb: 0xf2f4f6 }) }
+        g.desk.hear(CUE_SPRAY)
+        if fire.heat <= 0.05 { fire.lit = false; fire.out = true }
+        g.mess.fires[n] = fire
+        return true
+    }
+    false
+}
+fn Game.knock(mut g: Game, mut w: bxr.World, n: u64, speed: math.Vec3) {
+    let p = g.mess.pests[n]
+    p.loose = true
+    p.age = 0.6
+    p.speed = speed
+    g.mess.pests[n] = p
+    g.mess.dust(mut w, p.at, 3, 0.05, 0xd8d2c4)
+    g.desk.hear(CUE_SWAT)
+    g.mess.left = minus(g.mess.left, 1)
+    if g.mess.left == 0 && g.mess.swarm != 99 { g.settled(mut w, g.mess.swarm) }
+}
+
+/// Foam. It works on fires, and on people who are not on fire.
+fn Game.spray(mut g: Game, mut w: bxr.World, i: u64, at: bxr.input.Pose, dt: f32) {
+    let nozzle = at.point(v(0.0, 0.214, -0.090))
+    let dir = at.rot.mul_vec3(v(0.0, -0.04, -1.0)).normalize_or_zero()
+    // Nobody aims well while things are burning. The foam leans towards the nearest flame.
+    let help = ZERO
+    let best: f32 = 0.62
+    for n in 0..FIRES {
+        if !g.mess.fires[n].lit { continue }
+        let to = unit(hot_spot(g.desk, n).add(v(0.0, 0.09, 0.0)).sub(nozzle))
+        if to.dot(dir) > best { best = to.dot(dir); help = to }
+    }
+    if best > 0.62 { dir = unit(dir.scale(0.2).add(help.scale(0.8))) }
+    let r = g.reach[i]
+    r.path += dt
+    while r.path > 0.019 {
+        r.path -= 0.019
+        let off = g.mess.scatter(0.16)
+        g.mess.emit(mut w, HAZE, X_FOAM, Speck { at: nozzle, speed: dir.scale(3.0).add(off), life: 0.55, size: 0.055, grow: 0.50, fall: 0.3, drag: 1.6, alpha: 0.85, rgb: 0xf2f4f6 })
+    }
+    if r.buzz == 0.0 { r.buzz = 0.10; w.haptic(i.to_u32(), 0.42, 60.0); g.desk.hear(CUE_SPRAY) }
+    g.reach[i] = r
+    for n in 0..FIRES {
+        let fire = g.mess.fires[n]
+        if !fire.lit { continue }
+        let to = hot_spot(g.desk, n).add(v(0.0, 0.07, 0.0)).sub(nozzle)
+        let along = to.dot(dir)
+        if along < 0.0 || along > 2.6 || to.sub(dir.scale(along)).length() > 0.13 + along * 0.13 { continue }
+        fire.heat -= dt * 1.7
+        if fire.heat <= 0.0 {
+            fire.lit = false
+            fire.out = true
+            w.haptic(i.to_u32(), 0.9, 80.0)
+            for k in 0..4u32 { g.mess.smoke(mut w, hot_spot(g.desk, n), 1.0) }
+        }
+        g.mess.fires[n] = fire
+    }
+    if g.folk.struck(nozzle.add(dir.scale(nozzle.distance(g.folk.head))), dir) { g.desk.hear(CUE_YELP); g.desk.say(160, 0) }
+}
+
+/// Percussive maintenance. Once in a while it is exactly what was wrong.
+fn Desk.thump(mut s: Desk) {
+    if s.stage != 0 || s.schooled() || s.free_build() { return }
+    if s.thumps != 0 {
+        s.thumps += 1
+        s.frustrate(1)
+        if s.thumps == 4 { s.errors += 1; s.say(165, 7) } else { s.say(163, 0) }
+        return
+    }
+    s.thumps = 1
+    let room = job_station(s.job)
+    if s.solved() || s.station != room || (room != 0 && room != 4) || s.variant % 3 != 0 { s.say(163, 0); return }
+    if room == 0 { s.device = 2047; s.keyHits = 2 }
+    else { s.pages = 0; s.jam = 0; s.ink = 1; s.guide = 1; s.ghost = 0; s.hatch = 0; s.printTest = 1 }
+    s.active = 1
+    s.scanned = 1
+    s.route_status()
+    s.say(164, 12)
+}
+/// The next thing off the wish list that nobody has bought yet.
+fn Desk.wrap_up(mut s: Desk) {
+    if s.workshop() || s.schooled() { return }
+    s.bonus += 1
+    if s.bonus < 3 { return }
+    let list: [u32; 13] = [1, 13, 15, 2, 5, 9, 14, 11, 6, 3, 10, 4, 7]
+    for j in list { if (s.owned & bit(j)) == 0 { s.bonus = 100 + j; return } }
+    s.bonus = 0
+    s.cash += 40
+}
+fn Desk.unwrap(mut s: Desk) {
+    if s.bonus < 100 { return }
+    let f = bit((s.bonus - 100) % 16)
+    s.bonus = 0
+    s.owned |= f
+    s.decor |= f
+    s.relax(6)
+    s.say(161, 12)
+}

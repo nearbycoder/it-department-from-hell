@@ -5,7 +5,7 @@ export async function setup(t,options={}){
   const server=options.url?{url:options.url,close:()=>{}}:await serve()
   const browser=await chromium.launch({
     channel:process.env.CHROME_CHANNEL||'chrome',headless:true,
-    args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling',...(options.args||[])]
+    args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling',...(process.env.SOFTWARE_GL?['--use-angle=swiftshader']:[]),...(options.args||[])]
   })
   const errors=[]
   const visit=async custom=>{
@@ -25,9 +25,10 @@ export async function setup(t,options={}){
   const page=await visit(options.context)
   return {browser,page,url:server.url,visit,errors}
 }
+// A build machine has no graphics card, so opening the office gets its own limit. The steps after it keep theirs.
 export const ready=async(page,url,query='')=>{
   await page.goto(url+'play.html?inspect&'+query,{waitUntil:'domcontentloaded'})
-  await page.waitForFunction(()=>window.shift&&document.querySelector('#boot').hidden)
+  await page.waitForFunction(()=>window.shift&&document.querySelector('#boot').hidden,null,{timeout:90000})
 }
 export const cmd=(page,run,scope='#window')=>page.locator(scope+' [data-run="'+run+'"]').first().click()
 export const state=async(page,fields)=>page.evaluate(names=>Object.fromEntries(names.split(' ').map(key=>[key,shift.d[key]])),fields)

@@ -50,12 +50,14 @@ reach. Left-handed layouts, snap turning and stress-free shifts are in the setti
 | `web/` | The help desk site, the page around the game, printed surfaces and sound |
 | `vendor/blood-xr/` | [Blood XR](https://github.com/nearbycoder/blood-xr) with this game's surface model |
 | `tests/` | Simulation tests, and a robot that plays the game by hand in an emulated headset |
-| `scripts/` | Builds, the dev server and the trailers, which are filmed in the game |
+| `scripts/` | Builds, the dev server, the coworkers, and the trailers, which are filmed in the game |
 
 ## License
 
 [MIT](LICENSE). Fonts keep their own licenses, next to the files in `web/fonts`. Models and printed
-surfaces are drawn by the code here. The recorded sounds, the trailer's score and the two paintings in
+surfaces are drawn by the code here. The coworkers are built from
+[MakeHuman](http://www.makehumancommunity.org) shapes, skins, hair and clothes, all CC0; see
+[`scripts/people`](scripts/people/README.md). The recorded sounds, the trailer's score and the two paintings in
 `assets/art` were generated for this game.
 
 Created in [T3 Code](https://t3.codes).

@@ -383,9 +383,10 @@ class Shift{
   afterFrame(now){
     const d=this.d
     if(d.cues!==this.cues){
-      if(this.xr&&d.cues)this.sound.cue(d.cue)
+      if((this.xr||d.cue>14)&&d.cues)this.sound.cue(d.cue)
       this.cues=d.cues
     }
+    this.sound.burn(this.paused||this.asleep?0:d.flames)
     if(d.lesson===hired&&this.xr)this.graduate()
     if(this.partner?.guest)this.partner.sendPhysical()
     if(this.revision!==d.revision||this.stage!==d.stage||d.serial!==this.serial)this.changed()

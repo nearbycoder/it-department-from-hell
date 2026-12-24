@@ -236,6 +236,7 @@ export const MATF_TUBE = 16;
 export const MATF_MORPH = 32;
 export const MATF_CUT = 64;
 export const MATF_ROUND = 4096;
+export const MATF_COVER = 8192;
 export const ENV_WORDS = 96;
 export const ENV_SUN_DIR = 0;
 export const ENV_EXPOSURE = 3;

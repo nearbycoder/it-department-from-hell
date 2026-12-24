@@ -4,17 +4,17 @@ namespace hell
 
 const L_BILL: u32 = 1
 const L_FIT: u32 = 2
-const L_WALK: u32 = 3
-const L_RETURN: u32 = 4
-const L_COFFEE: u32 = 5
-const L_PHONE: u32 = 6
-const L_HANGUP: u32 = 7
-const L_TICKET: u32 = 8
-const L_PROBE: u32 = 9
-const L_RECEIVER: u32 = 10
-const L_STAMP: u32 = 11
-const L_TUBE: u32 = 12
-const L_RECEIPT: u32 = 13
+const L_PHONE: u32 = 3
+const L_HANGUP: u32 = 4
+const L_TICKET: u32 = 5
+const L_PROBE: u32 = 6
+const L_RECEIVER: u32 = 7
+const L_STAMP: u32 = 8
+const L_TUBE: u32 = 9
+const L_RECEIPT: u32 = 10
+const L_COFFEE: u32 = 11
+const L_WALK: u32 = 12
+const L_RETURN: u32 = 13
 const L_HOIST: u32 = 14
 const L_POWER_OFF: u32 = 15
 const L_UNSCREW: u32 = 16
@@ -25,14 +25,14 @@ const L_COVER: u32 = 20
 const L_TIGHTEN: u32 = 21
 const L_POWER: u32 = 22
 const L_ALARM: u32 = 23
-const L_STAMP_TWO: u32 = 24
-const L_TUBE_TWO: u32 = 25
-const L_TABLET: u32 = 26
-const L_STOW: u32 = 27
-const L_PUNCH: u32 = 28
-const L_DONE: u32 = 29
+const L_WRAP: u32 = 24
+const L_TABLET: u32 = 25
+const L_PUNCH: u32 = 26
+const L_DONE: u32 = 27
 const SKIP: u32 = 329
 
+/// Something is going wrong and the clock, or a duck, is making a point of it.
+fn Desk.alarmed(s: Desk) -> bool { s.disasters != 0 && s.stage == 0 && (s.chill == 0 || s.mode == MODE_TRAINING) && !s.free_build() }
 fn Desk.schooled(s: Desk) -> bool { s.mode == MODE_TRAINING && s.lesson != 0 && s.lesson < L_DONE }
 
 /// Moves to the next lesson, and sets the room up for it.
@@ -42,10 +42,10 @@ fn Desk.study(mut s: Desk, n: u32) {
     s.showHint = 1
     if n == L_PROBE { s.scanned = 0 }
     if n == L_ALARM {
-        s.disasters = bit(8)
-        s.lastDisaster = 8
+        s.disasters = bit(0)
+        s.lastDisaster = 0
         s.disasterTime = 0
-        s.incidentAge[8] = 0
+        s.incidentAge[0] = 0
         s.say(78, 9)
         return
     }
@@ -64,8 +64,8 @@ fn Desk.homework(s: Desk) -> (u32, u32) {
     if n == L_TICKET { return (SLIP, 0) }
     if n == L_PROBE { return (36, 9) }
     if n == L_RECEIVER { return (182, 2) }
-    if n == L_STAMP || n == L_STAMP_TWO { return (STAMP_FIXED, SLIP) }
-    if n == L_TUBE || n == L_RECEIPT || n == L_TUBE_TWO { return (SLIP, TUBE) }
+    if n == L_STAMP || (n == L_WRAP && s.verified == 0) { return (STAMP_FIXED, SLIP) }
+    if n == L_TUBE || n == L_RECEIPT || n == L_WRAP { return (SLIP, TUBE) }
     if n == L_HOIST { return (PENDANT + 1, 0) }
     if n == L_POWER_OFF || n == L_POWER { return (41, 0) }
     if n == L_UNSCREW { return (35, if (s.latch & 1) == 0 { 42 } else { 43 }) }
@@ -74,7 +74,7 @@ fn Desk.homework(s: Desk) -> (u32, u32) {
     if n == L_PULL { return (62, 0) }
     if n == L_SEAT { return (52, 62) }
     if n == L_COVER { return (45, 60) }
-    if n == L_ALARM { return (PANIC, 0) }
+    if n == L_ALARM { return (EXTINGUISHER, 0) }
     if n == L_PUNCH { return (TIMECARD, TIMECLOCK) }
     (0, 0)
 }
@@ -85,8 +85,8 @@ fn Desk.learned(s: Desk) -> bool {
     if n == L_HANGUP { return s.onCall == 0 }
     if n == L_TICKET { return s.held == SLIP }
     if n == L_RECEIVER { return (s.device & 2) != 0 }
-    if n == L_STAMP || n == L_STAMP_TWO { return s.verified == 1 }
-    if n == L_TUBE || n == L_TUBE_TWO { return s.stage == 1 }
+    if n == L_STAMP { return s.verified == 1 }
+    if n == L_TUBE || n == L_WRAP { return s.stage == 1 }
     if n == L_RECEIPT { return s.stage == 0 && s.serial > 1 }
     if n == L_HOIST { return s.station == 1 }
     if n == L_POWER_OFF { return s.pcOn == 0 }
@@ -99,7 +99,6 @@ fn Desk.learned(s: Desk) -> bool {
     if n == L_POWER { return s.points > 0 }
     if n == L_ALARM { return s.disasters == 0 }
     if n == L_TABLET { return s.tablet == 1 }
-    if n == L_STOW { return s.tablet == 0 }
     false
 }
 /// Orientation is strict. Only what the lesson is about works, plus anything harmless.
@@ -109,6 +108,7 @@ fn Desk.permits(s: Desk, id: u32) -> bool {
     if id == 200 { return s.lesson >= L_TABLET || s.tablet == 1 }
     let (from, to) = s.homework()
     if (id == 42 || id == 43) && from == 35 { return true }
+    if s.lesson == L_ALARM && id == PANIC { return true }
     id == from || (id == to && !s.holdable(id)) || (id == SLIP && s.lesson > L_TICKET && s.lesson < L_TUBE && s.lesson != L_RECEIVER)
 }
 

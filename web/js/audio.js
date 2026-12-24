@@ -6,8 +6,8 @@ const extra = ['fans','key2','key3','switch']
 const names = effectsAudio.slice(1).concat(extra)
 const levels = {fans:.22,alert:.46,keys:.43,key2:.43,key3:.43,coffee:.73,printer:.65,sparks:.57,snap:.92,power:.8,plug:.92}
 // Where each desk sound comes from, in metres from the front of the desk.
-const places={phone:[.7,.95,-.25],bill:[-.35,1.3,-.55],tube:[-.7,1.1,-.4],paper:[-.45,.9,-.35],hoist:[0,1.6,-.5],desk:[0,.9,-.4],alarm:[-.6,1.4,-.45]}
-const cueAt={ring:'phone',pickup:'phone',hangup:'phone',whoosh:'tube',print:'paper',thud:'paper',hoist:'hoist',buzz:'desk',quack:'bill'}
+const places={caller:[-.86,1.55,-1.4],phone:[.7,.95,-.25],bill:[-.35,1.3,-.55],tube:[-.7,1.1,-.4],paper:[-.45,.9,-.35],hoist:[0,1.6,-.5],desk:[0,.9,-.4],alarm:[-.6,1.4,-.45],fire:[0,1.3,-.55]}
+const cueAt={ring:'phone',pickup:'phone',hangup:'phone',whoosh:'tube',print:'paper',thud:'paper',hoist:'hoist',buzz:'desk',quack:'bill',yelp:'caller',tada:'bill'}
 export class Foley {
   constructor(ambience=true){
     this.ambience=ambience
@@ -48,6 +48,19 @@ export class Foley {
     if(this.gain)this.gain.gain.setTargetAtTime(this.level,this.ctx.currentTime,.04)
     const level=this.fanLevel=d.station===3?.63:d.mode===11?.58:d.station===1&&!d.pcOn?.09:.2
     if(this.fan)this.fan.gain.setTargetAtTime(level,this.ctx.currentTime,.35)
+  }
+  /** Crackle, for as long as something is burning. */
+  burn(n){
+    if(!this.ctx||n===this.burning)return
+    this.burning=n
+    clearInterval(this.crackling)
+    if(!n)return
+    const lick=()=>{
+      if(!this.active||this.ctx.state!=='running')return
+      this.hiss('fire',.16+.07*n,240,170,.5,.7)
+      for(let i=0;i<3+n*2;i++)if(Math.random()<.6)this.hiss('fire',.10+Math.random()*.34,1500+Math.random()*3800,1100,.016,2.2,'bandpass',Math.random()*.4)
+    }
+    lick();this.crackling=setInterval(lick,380)
   }
   play(key,pan=0,loop=false){
     if(!key||!this.active&&!loop)return
@@ -145,20 +158,35 @@ export class Foley {
     }
     env.connect(out)
     o.start(t);o.stop(t+length+.02)
+    // Wide mouths have a high second formant.
+    return Math.max(0,Math.min(1,(b-820)/1200))
   }
-  hush(){if(this.voice){this.voice.gain.cancelScheduledValues(this.ctx.currentTime);this.voice.gain.setTargetAtTime(0,this.ctx.currentTime,.02);this.voice=null}}
+  /** How open the mouth of whoever is speaking is right now, and how wide. */
+  mouth(){
+    const out=this.shape??=[0,0],l=this.lips
+    out[0]=0
+    if(!l||!this.ctx)return out
+    const now=this.ctx.currentTime+.03
+    for(let i=0;i<l.length;i+=3)if(now>=l[i]&&now<l[i]+l[i+1]){out[0]=.25+.75*Math.sin((now-l[i])/l[i+1]*Math.PI);out[1]=l[i+2];break}
+    if(l.length&&now>l[l.length-3]+l[l.length-2])this.lips=null
+    return out
+  }
+  hush(){this.lips=null;if(this.voice){this.voice.gain.cancelScheduledValues(this.ctx.currentTime);this.voice.gain.setTargetAtTime(0,this.ctx.currentTime,.02);this.voice=null}}
   /** Murmurs along to a line on the card. Bill quacks. Callers sound like callers. */
   speak(text,who=-1){
     if(!this.ctx||!this.active)return
     this.hush()
-    const duck=who<0,out=this.voice=this.spot(duck?'bill':'phone',duck?.55:1.05)
+    const duck=who<0,out=this.voice=this.spot(duck?'bill':'caller',duck?.55:1.25)
+    const lips=duck?null:this.lips=[]
+    if(duck)this.lips=null
     const pitch=duck?285:88+(who*47%11)*13
     let t=.05
     for(const word of text.split(/\s+/).slice(0,duck?14:26)){
       const beats=Math.max(1,Math.min(4,Math.round(word.replace(/[^a-z]/gi,'').length/3)))
       for(let i=0;i<beats;i++){
         const length=(duck?.085:.105)+Math.random()*.035
-        this.syllable(out,pitch,duck?.5:.75,t,length,duck)
+        const shape=this.syllable(out,pitch,duck?.5:.75,t,length,duck)
+        lips?.push(this.ctx.currentTime+t,length,shape)
         t+=length*(duck?1.02:.98)
       }
       t+=/[.,?!”]$/.test(word)?.2:.045
@@ -181,7 +209,15 @@ export class Foley {
     else if(key==='drop'){this.note(at,.4,190,72,.09);this.hiss(at,.27,1900,600,.07,.8)}
     else if(key==='click')this.sample('switch',at,.65)
     else if(key==='pickup'){this.sample('snap',at,.35,.8);this.note(at,.035,440,440,.55,'sine',.08);this.note(at,.035,350,350,.55,'sine',.08)}
+    else if(key==='pop'){this.note(at,.42,420,1250,.055,'triangle');this.hiss(at,.22,2600,5200,.05,1.2);this.note(at,.10,2400,2300,.10,'sine',.05)}
+    else if(key==='seat'){this.hiss(at,.42,5200,1700,.024,2);this.sample('snap',at,.62,.92);this.note(at,.5,210,84,.085,'sine',.045);this.hiss(at,.30,3100,1200,.03,2,'bandpass',.052)}
+    else if(key==='spray')this.hiss(at,.34,5200,3600,.17,.5,'highpass')
+    else if(key==='swat'){this.hiss(at,.62,1500,380,.075,.8);this.note(at,.42,260,90,.07);this.sample('paper',at,.42,1.5,.16)}
+    else if(key==='yelp'){const out=this.spot(at,1.3),p=150+Math.random()*110;this.lips=[this.ctx.currentTime+.02,.26,.2];this.syllable(out,p*1.45,.95,.02,.26)}
+    else if(key==='zap'){for(let i=0;i<6;i++)this.hiss('desk',.34,6200-i*400,2400,.022,1.5,'bandpass',i*.031+Math.random()*.012);this.note('desk',.10,118,112,.20,'square')}
+    else if(key==='tada'){[523,659,784,1047].forEach((f,i)=>{this.note(at,.20,f,f,.30,'triangle',i*.075);this.note(at,.06,f*2,f*2,.22,'sine',i*.075)})}
+    else if(key==='thump'){this.note('desk',1,105,38,.20);this.hiss('desk',.55,700,160,.12,.7);for(let i=0;i<5;i++)this.hiss('desk',.16,3100+i*320,2200,.02,5,'bandpass',.07+i*.043)}
     else if(key==='hangup'){this.sample('snap',at,.55,.65);this.note(at,.12,1130,1120,.35,'triangle',.03)}
   }
-  dispose(){this.ctx?.close().catch(()=>{})}
+  dispose(){clearInterval(this.crackling);this.ctx?.close().catch(()=>{})}
 }

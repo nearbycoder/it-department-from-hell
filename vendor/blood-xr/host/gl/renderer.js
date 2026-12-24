@@ -9,7 +9,7 @@ import { Mesh, StreamMesh, pointInstances } from './meshes.js';
 import { Programs } from './programs.js';
 import {
   BLOCK_ENV, BLOCK_MATERIAL, BLOCK_VIEWS, ENV_FLOATS, KEY_BLEND, KEY_CUT, KEY_DISSOLVE, KEY_FOG, KEY_MADE, KEY_MORPH, KEY_MULTIVIEW,
-  KEY_ROUND, OFFICE_AT, KEY_TEXTURE, KEY_TUBE, KEY_TWO_SIDED, PATTERNS, PATTERN_SHIFT, SHADE_SKY, VIEW_FLOATS, normalizeKey, shadeKey,
+  KEY_COVER, KEY_ROUND, OFFICE_AT, KEY_TEXTURE, KEY_TUBE, KEY_TWO_SIDED, PATTERNS, PATTERN_SHIFT, SHADE_SKY, VIEW_FLOATS, normalizeKey, shadeKey,
 } from './shaders.js';
 import { Office } from './office.js';
 import { isSurface } from './surfaces.js';
@@ -51,6 +51,7 @@ export class GLRenderer {
   #vao = null;
   #blend = -1;
   #cull = null;
+  #cover = false;
   #depthWrite = null;
   #texture = null;
   #material = -1;
@@ -248,7 +249,8 @@ export class GLRenderer {
       | (additive ? KEY_DISSOLVE : 0)
       | (flags & abi.MATF_MORPH ? KEY_MORPH : 0)
       | (flags & abi.MATF_ROUND ? KEY_ROUND : 0)
-      | (shade === abi.SHADE_LIT && flags & abi.MATF_CUT ? KEY_CUT : 0);
+      | (shade === abi.SHADE_LIT && flags & abi.MATF_CUT ? KEY_CUT : 0)
+      | (shade === abi.SHADE_LIT && texture && flags & abi.MATF_COVER ? KEY_COVER : 0);
     if (letters) this.textures.loadFont();
     if (isSurface(abi, shade)) this.textures.needNoise();
   }
@@ -259,6 +261,11 @@ export class GLRenderer {
   setTexture(id, source) {
     this.#texture = null;
     this.textures.set(id, source);
+  }
+
+  setStrip(id, source, y, width, height, last) {
+    this.#texture = null;
+    this.textures.strip(id, source, y, width, height, last);
   }
 
   // ── Programs ─────────────────────────────────────────────────────────────────────────────────
@@ -353,7 +360,7 @@ export class GLRenderer {
     office.cast((round) => {
       for (let i = 0, d = 0; i < count; i++, d += abi.DRAW_STRIDE) {
         const material = draws[d + abi.DRAW_MATERIAL], key = this.keys[material];
-        if (material >= this.#count || this.blends[material] !== SOLID || (key & KEY_TUBE) || (key & 0xf007) !== abi.SHADE_LIT
+        if (material >= this.#count || this.blends[material] !== SOLID || (key & (KEY_TUBE | KEY_COVER)) || (key & 0xf007) !== abi.SHADE_LIT
           || ((key & KEY_ROUND) !== 0) !== round || (key & KEY_TEXTURE && !this.casts(this.textureIds[material]))) continue;
         const mesh = this.meshes[draws[d + abi.DRAW_MESH]], n = draws[d + abi.DRAW_COUNT];
         if (!mesh?.count || !n) continue;
@@ -369,14 +376,17 @@ export class GLRenderer {
     this.#vao = null;
   }
 
-  /** Printed faces lie on something that already casts the same shadow. */
-  casts() { return false; }
+  /** Printed faces lie on something that already casts the same shadow. Gloves and people do not. */
+  casts(texture) { return texture === 22 || texture === 23; }
+
+  /** Whether there is a processor doing the work of a graphics card. Then shadows are drawn once and kept. */
+  sparing = false;
 
   /** Draws view 0 to the canvas. */
   drawFlat(x) {
     if (this.lost) return;
     const { gl } = this;
-    this.#cast(x);
+    if (!this.sparing || !this.office.matrix) this.#cast(x);
     this.#upload(x, 1, false);
     this.timer.begin();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -454,6 +464,8 @@ export class GLRenderer {
     const { gl, stats, clear } = this;
     this.#program = this.#vao = this.#texture = this.#cull = null;
     this.#blend = this.#material = -1;
+    this.#cover = false;
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     stats.draws = stats.triangles = stats.programSwitches = 0;
     gl.disable(gl.SCISSOR_TEST);
     gl.disable(gl.STENCIL_TEST);
@@ -569,7 +581,14 @@ export class GLRenderer {
       }
     }
     const flags = this.flags[i];
-    const cull = (flags & abi.MATF_TWO_SIDED) === 0 && !(this.keys[i] & KEY_CUT);
+    const cull = (flags & (abi.MATF_TWO_SIDED | abi.MATF_COVER)) === 0 && !(this.keys[i] & KEY_CUT);
+    const cover = (this.keys[i] & KEY_COVER) !== 0;
+    if (cover !== this.#cover) {
+      this.#cover = cover;
+      gl.colorMask(true, true, true, !cover);
+      if (cover) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+      else gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    }
     this.#setState(this.blends[i], cull, (flags & abi.MATF_NO_DEPTH_WRITE) === 0);
     return true;
   }

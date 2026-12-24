@@ -31,7 +31,9 @@ export const fields = {
   // Host coordinates are transient. These are excluded from saves and co-op.
   hovering:0,held:0,screenU:0,screenV:0,pointerDown:0,focus:0,calibrate:0,
   // What the hands are doing in a headset: next target, tablet out, on a call, sounds and tube traffic.
-  advice:0,tablet:0,onCall:0,cue:0,cues:0,mark:0
+  advice:0,tablet:0,onCall:0,cue:0,cues:0,mark:0,
+  // What is still flying about or on fire, and how often this machine has been hit.
+  pests:0,flames:0,thumps:0
 }
 export const arrays = {
   queue:4,installed:7,stock:36,collection:36,savedBuild:7,
@@ -42,7 +44,7 @@ export const actions = [
   'device','key','power','screw','glass','selectPart','slot','paste','wire','bench','shop','kit','saveBuild','loadBuild',
   'source','port','clip','replace','switch','trace','rack','bay','blower','load','rebuild','scale','cap',
   'hatch','cancel','clear','guide','toner','rite','print','command','config','process',
-  'coffee','break','contain','buy','decorate','company','setting','approve','back','pause','recenter','layout','spin','assist','place','recover','lesson'
+  'coffee','break','contain','buy','decorate','company','setting','approve','back','pause','recenter','layout','spin','assist','place','recover','lesson','thump','unwrap'
 ]
 export const settings = ['chill','volume','deskHeight','movement','turn','reach','lefty','quality','snap','comfort','os','room','stature','arms','posture']
 export const limits = [1,100,30,3,2,2,1,2,1,1,2,2,40,4,1]
@@ -86,7 +88,9 @@ export const messages = [
  'Recovery step accepted.', 'Out of order. The incident is spreading.', 'Incident stopped at its source.',
  'They got it. Trust improved.', 'They asked for that again in another language.', 'Explanation already on file.', //155
  'Not that one yet. Follow the gold brackets.', 'Welcome to the company. Sorry.',
- 'Locked from the outside. Facilities says that is a feature.', 'Fitted. The desk now matches your body, unlike the chair.' //159
+ 'Locked from the outside. Facilities says that is a feature.', 'Fitted. The desk now matches your body, unlike the chair.', //159
+ 'You hit a colleague. HR has been informed. HR laughed.', 'A present from a satisfied customer. It’s on your desk.', //161
+ 'Grab the red extinguisher.', 'It felt that. Nothing changed.', 'It works. Nobody saw anything.', 'You broke something else in there.' //165
 ]
 // Sounds of the physical desk, by cue number. They belong to one headset and are never shared.
-export const handCues=['','ring','whoosh','print','thud','buzz','tick','quack','sip','hoist','lift','drop','click','pickup','hangup']
+export const handCues=['','ring','whoosh','print','thud','buzz','tick','quack','sip','hoist','lift','drop','click','pickup','hangup','pop','seat','spray','swat','yelp','zap','tada','thump']

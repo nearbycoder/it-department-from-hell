@@ -63,6 +63,14 @@ fn Scene.walls(mut room: Scene, mut w: bxr.World) {
         room.cabinet(mut w, rear, x + 0.64, 0.32)
         k.label(mut w, rear, 36 + i.to_u32(), v(x, 2.0, 0.05), 0.64, 0.84)
     }
+    // The partition behind the desk, which every problem comes to lean on, and the low cupboard they stand at.
+    for i in 0..3u64 {
+        let x = (i.to_f32() - 1.0) * 1.22
+        k.soft(mut w, NONE, v(x, RAIL_Y * 0.5 - 0.012, RAIL_Z), v(1.2, RAIL_Y - 0.024, 0.062), 0x4f5a60, 0.008)
+        k.b(mut w, NONE, v(x, RAIL_Y - 0.011, RAIL_Z), v(1.222, 0.022, 0.074), 0x22262b, 0.006)
+    }
+    for i in 0..4u64 { k.b(mut w, NONE, v((i.to_f32() - 1.5) * 1.22, RAIL_Y * 0.5, RAIL_Z), v(0.036, RAIL_Y + 0.006, 0.080), 0x22262b, 0.005) }
+    k.b(mut w, NONE, v(0.0, 0.47, STAND_Z - 0.01), v(2.36, 0.94, 0.36), 0x3a3f45, 0.008)
     for i in 0..3u64 { room.zones[i] = k.group(mut w, NONE, ZERO) }
     let basement = room.zones[0]
     // Cubicle partitions, fabric panels, blinds and notice board.
@@ -72,7 +80,7 @@ fn Scene.walls(mut room: Scene, mut w: bxr.World) {
         k.b(mut w, basement, v(x, 1.564, -1.87), v(1.23, 0.039, 0.115), INK)
         k.b(mut w, basement, v(x - 0.6, 0.8, -1.86), v(0.045, 1.57, 0.123), BLACK)
     }
-    let pinboard = k.group(mut w, basement, v(0.06, 1.24, -1.799))
+    let pinboard = k.group(mut w, basement, v(0.58, 1.00, -1.126))
     k.b(mut w, pinboard, ZERO, v(1.04, 0.562, 0.043), 0x927255, 0.01)
     k.soft(mut w, pinboard, v(0.0, 0.0, 0.024), v(0.986, 0.51, 0.011), 0x8a6a4a)
     for i in 0..11u64 {
@@ -94,8 +102,8 @@ fn Scene.walls(mut room: Scene, mut w: bxr.World) {
         k.disc(mut w, basement, v(0.0, 2.64 + i.to_f32() * 0.12, -2.28), 0.081, 7.8, if i == 0 { BLOOD } else { IRON }, rz(HALF), true)
     }
     room.rack_wall(mut w, basement, v(-1.62, 0.0, -2.05), 0.23, RED)
-    room.cabinet(mut w, basement, 1.38, -1.52)
-    room.cabinet(mut w, basement, 2.08, -1.52)
+    room.cabinet(mut w, basement, 1.38, -1.66)
+    room.cabinet(mut w, basement, 2.08, -1.66)
     let modern = room.zones[1]
     let _ = k.face(mut w, modern, k.city, v(0.0, 1.52, -3.54), 7.76, 2.92)
     for i in 0..7u64 { k.b(mut w, modern, v(i.to_f32() * 1.22 - 3.66, 1.52, -3.49), v(0.082, 3.02, 0.14), BLACK) }
@@ -197,7 +205,7 @@ fn Scene.furniture(mut room: Scene, mut w: bxr.World) {
     }
     k.b(mut w, p, v(0.0, -0.095, -0.55), v(1.70, 0.045, 0.055), 0x2a2d32, 0.004)
     // Lamp with sprung double-arm and reflector.
-    let lamp = k.group(mut w, p, v(-0.84, 0.0, -0.81))
+    let lamp = k.group(mut w, p, v(-1.13, 0.0, -0.80))
     k.disc(mut w, lamp, v(0.0, 0.020, 0.0), 0.25, 0.038, BLACK)
     k.shade(mut w, lamp, 0.0, 0.001, 0.0, 0.48, 0.46)
     for i in 0..2u64 {

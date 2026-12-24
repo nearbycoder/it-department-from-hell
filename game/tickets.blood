@@ -92,6 +92,7 @@ fn Desk.issue(mut s: Desk, story: u32) {
     s.style = if s.calls[s.caller.to_u64()]>=2 { s.variant%3 } else { preference(s.caller) }
     s.shortcut = 0
     s.errors = 0
+    s.thumps = 0
     s.paid = 0
     s.earned = 0
     s.lastXp = 0
@@ -248,6 +249,7 @@ fn Desk.close_ticket(mut s: Desk, choice: u32) {
         s.relax(6 + 5 * flag(s.meeting == 3))
         s.backlog = minus(s.backlog, 1)
         s.stats[0] += 1
+        s.wrap_up()
     }
     if !skip && s.understood==1 { s.earned+=15; s.lastXp+=10 }
     s.calls[s.caller.to_u64()]+=1

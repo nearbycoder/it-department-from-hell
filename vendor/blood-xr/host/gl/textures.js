@@ -42,6 +42,27 @@ export class Textures {
     this.#upload(id, source);
   }
 
+  /** Writes a horizontal part of a picture, so that a large one can arrive over several frames. */
+  strip(id, source, y, width, height, last) {
+    const { gl } = this;
+    const mips = 32 - Math.clz32(Math.max(width, height));
+    const size = `${width}x${height}x${mips}x${gl.SRGB8_ALPHA8}`;
+    gl.activeTexture(gl.TEXTURE0);
+    if (!this.handles[id] || this.sizes[id] !== size) {
+      if (this.handles[id]) gl.deleteTexture(this.handles[id]);
+      this.handles[id] = gl.createTexture();
+      this.sizes[id] = size;
+      gl.bindTexture(gl.TEXTURE_2D, this.handles[id]);
+      gl.texStorage2D(gl.TEXTURE_2D, mips, gl.SRGB8_ALPHA8, width, height);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+    } else gl.bindTexture(gl.TEXTURE_2D, this.handles[id]);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    if (last) gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
   /** Frees every texture but those that don't belong to an experience. */
   reset() {
     for (let id = 0; id < this.handles.length; id++) {

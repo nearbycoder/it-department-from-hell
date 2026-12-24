@@ -224,12 +224,52 @@ test('body settings are bounded, follow the player and survive an old save',()=>
   sim.start(3,4)
   assert.deepEqual([d.deskHeight,d.stature,d.arms,d.posture],[30,40,4,1])
   // A save from before any of this: everything after `lesson` and the hands was missing, and movement was off.
-  const now=sim.snapshot(),fresh=['lesson','stature','arms','posture','advice','tablet','onCall','cue','cues','mark'].map(k=>offsets[k])
-  const old=now.filter((_,i)=>!fresh.includes(i));old[offsets.movement]=3
-  const next=upgrade(old)
-  assert.equal(next.length,words)
-  assert(sim.restore(next))
-  assert.deepEqual([d.movement,d.stature,d.arms,d.posture,d.lesson],[0,20,0,0,0])
-  assert.deepEqual(Array.from(d.queue),now.slice(Object.keys(offsets).length,Object.keys(offsets).length+4))
+  const now=sim.snapshot(),newest=['pests','flames','thumps'],body=['lesson','stature','arms','posture','advice','tablet','onCall','cue','cues','mark']
+  for(const missing of [newest.concat(body),newest]){
+    const fresh=missing.map(k=>offsets[k]),old=now.filter((_,i)=>!fresh.includes(i))
+    if(missing.length>newest.length)old[offsets.movement]=3
+    const next=upgrade(old)
+    assert.equal(next.length,words)
+    assert(sim.restore(next))
+    assert.deepEqual([d.movement,d.lesson],[0,0])
+    if(missing.length>newest.length)assert.deepEqual([d.stature,d.arms,d.posture],[20,0,0])
+    assert.deepEqual(Array.from(d.queue),now.slice(Object.keys(offsets).length,Object.keys(offsets).length+4))
+  }
+  sim.dispose()
+})
+
+test('three clean fixes earn a present, and tape earns nothing',()=>{
+  const sim=game(),d=sim.start(0,77)
+  sim.send('setting',0,1)
+  for(let n=1;n<=3;n++){
+    sim.send('shortcut');assert.equal(d.bonus,n-1,'Tape was rewarded')
+    sim.send('next');if(d.stage===2)sim.send('next')
+    solve(sim);if(d.stage===0)sim.send('close',0)
+    assert.equal(d.stage,1)
+    if(n<3)assert.equal(d.bonus,n)
+    sim.send('next');if(d.stage===2)sim.send('next')
+  }
+  assert(d.bonus>=100)
+  const owned=d.owned,gift=1<<(d.bonus-100)
+  assert.equal(owned&gift,0,'They already had one')
+  sim.send('unwrap')
+  assert.deepEqual([d.bonus,d.owned,d.decor&gift],[0,owned|gift,gift])
+  sim.send('unwrap');assert.equal(d.owned,owned|gift)
+  sim.dispose()
+})
+test('a thump repairs a desk now and then, and only the first one can',()=>{
+  const sim=game(),seen=new Set
+  const mouse=stories.findIndex(s=>s.type==='mouse')
+  for(let seed=1;seed<40&&seen.size<2;seed++){
+    const d=sim.start(0,seed,mouse)
+    sim.send('setting',0,1);sim.send('thump')
+    const fixed=d.device===2047
+    seen.add(fixed)
+    assert.equal(d.message,fixed?164:163)
+    if(fixed)continue
+    for(let i=0;i<5;i++)sim.send('thump')
+    assert.notEqual(d.device,2047);assert.equal(d.errors,1)
+  }
+  assert.equal(seen.size,2)
   sim.dispose()
 })

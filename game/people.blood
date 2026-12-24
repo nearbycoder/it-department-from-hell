@@ -1,0 +1,570 @@
+/// The people whose problems these are. Whoever has the current ticket stands up behind the partition,
+/// looks you in the eye, holds the phone, watches your hands and takes the result personally.
+/// Bodies are made by `scripts/people`, loaded by the host and bent here to a small skeleton.
+namespace hell
+
+const TIES: u64 = 44
+const FACES: u64 = 13
+const SOLID_ROOM: u64 = 10400
+const SOLID_FACES: u64 = 46800
+const HAIR_ROOM: u64 = 6400
+const HAIR_FACES: u64 = 18600
+/// The top of the partition they lean on, and how far behind it they stand.
+const RAIL_Y: f32 = 1.25
+const RAIL_Z: f32 = -1.17
+const STAND_X: f32 = -0.82
+const STAND_Z: f32 = -1.385
+/// Turned a little towards the chair.
+const STAND_TURN: f32 = 0.30
+
+const F_BLINK: u64 = 0
+const F_WIDE: u64 = 1
+const F_UP: u64 = 2
+const F_DOWN: u64 = 3
+const F_WORRY: u64 = 4
+const F_SMILE: u64 = 5
+const F_FROWN: u64 = 6
+const F_OPEN: u64 = 7
+const F_TEETH: u64 = 8
+const F_OO: u64 = 9
+const F_EE: u64 = 10
+const F_SNEER: u64 = 11
+const F_SQUINT: u64 = 12
+
+const B_CHEST: u64 = 1
+const B_NECK: u64 = 2
+const B_HEAD: u64 = 3
+const B_EYE: u64 = 4
+/// Clavicle, upper arm, forearm, hand, then three joints to each finger with the thumb last.
+const B_LEFT: u64 = 6
+const B_RIGHT: u64 = 25
+
+/// What somebody is doing with their hands.
+@derive(Copy, Eq)
+enum Pose { Lean, Phone, Thumb, Panic, Shrug, Chin, Point, Shield }
+
+struct Folk {
+    root: bxr.Entity
+    skin: bxr.MeshId
+    hair: bxr.MeshId
+    handset: bxr.Entity
+    /// The appliance, which has no body to speak of.
+    machine: bxr.Entity
+    who: u32 = 99
+    /// Resting vertices, eight numbers each, and the same with the face it is pulling.
+    base: Vec<f32> = []
+    now: Vec<f32> = []
+    ties: Vec<u32> = []
+    pulls: Vec<f32> = []
+    faces: Vec<u32> = []
+    soft: u64 = 0
+    solid: u64 = 0
+    rest: [math.Vec3; 44] = [ZERO; 44]
+    /// Which vertices each expression moves, and by how much.
+    marks: Vec<u32> = []
+    moves: Vec<f32> = []
+    starts: [u64; 14] = [0; 14]
+    worn: [f32; 13] = [0.0; 13]
+    want: [f32; 13] = [0.0; 13]
+    fresh: bool = false
+
+    /// 0 is behind the partition, 1 is standing.
+    up: f32 = 0.0
+    speed: f32 = 0.0
+    wait: f32 = 0.6
+    boost: f32 = 0.0
+    serial: u32 = 0
+    stage: u32 = 0
+    since: f32 = 0.0
+    clock: f32 = 0.0
+    beat: bool = false
+    blink: f32 = 2.0
+    dart: f32 = 0.0
+    glance: math.Vec3 = ZERO
+    gaze: math.Vec3 = v(0.0, 1.2, 0.0)
+    neck: math.Quat = UNIT
+    lean: f32 = 0.0
+    aside: f32 = 0.0
+    turn: f32 = STAND_TURN
+    /// How open the mouth is, from the voice, and how long they mime when there is none.
+    mouth: f32 = 0.0
+    vowel: f32 = 0.0
+    said: f32 = 0.0
+    mime: f32 = 0.0
+    chat: u32 = 0
+    hurt: f32 = 9.0
+    push: math.Vec3 = ZERO
+    hits: u32 = 0
+    wrists: [math.Vec3; 2] = [ZERO; 2]
+    palms: [math.Quat; 2] = [UNIT; 2]
+    curl: [f32; 2] = [0.4; 2]
+    ease: f32 = 0.0
+    flip: f32 = 1.0
+    head: math.Vec3 = ZERO
+    /// The top joint of the neck as last drawn, in the person's own space, which hands on the head follow.
+    skull: math.Vec3 = v(0.0, 1.5, 0.05)
+    pose: Pose = Pose.Lean
+}
+
+fn Folk.new(mut w: bxr.World, k: Kit) -> Folk {
+    let skin = w.stream_mesh(SOLID_ROOM, SOLID_FACES, 1.3)
+    let hair = w.stream_mesh(HAIR_ROOM, HAIR_FACES, 1.3)
+    let root = k.group(mut w, NONE, v(STAND_X, 0.0, STAND_Z))
+    let _ = k.mesh(mut w, root, skin, k.person, ZERO, math.Vec3.ONE, 0xffffff)
+    let _ = k.mesh(mut w, root, hair, k.strands, ZERO, math.Vec3.ONE, 0xffffff)
+    let handset = k.group(mut w, root, ZERO)
+    k.b(mut w, handset, v(0.0, 0.0, 0.0), v(0.026, 0.150, 0.026), 0x24272c, 0.010)
+    k.disc(mut w, handset, v(0.0, 0.082, -0.016), 0.046, 0.030, 0x24272c, rx(HALF))
+    k.disc(mut w, handset, v(0.0, -0.082, -0.016), 0.046, 0.030, 0x24272c, rx(HALF))
+    let machine = k.group(mut w, root, v(0.0, 1.0, 0.0))
+    k.b(mut w, machine, v(0.0, 0.52, -0.02), v(0.46, 0.40, 0.36), 0xb5aa90, 0.030)
+    k.b(mut w, machine, v(0.0, 0.52, 0.155), v(0.40, 0.335, 0.030), 0x4c473c, 0.014)
+    let _ = k.face(mut w, machine, k.portrait, v(0.0, 0.525, 0.1712), 0.345, 0.275)
+    k.b(mut w, machine, v(0.0, 0.29, -0.02), v(0.22, 0.07, 0.22), 0x9a917b, 0.010)
+    k.b(mut w, machine, v(0.0, 0.16, -0.02), v(0.52, 0.22, 0.40), 0xaea58f, 0.012)
+    for i in 0..9u64 { k.b(mut w, machine, v(-0.16 + 0.04 * i.to_f32(), 0.725, -0.02), v(0.012, 0.010, 0.24), 0x7d755f) }
+    k.light(mut w, machine, v(0.165, 0.335, 0.162), v(0.014, 0.008, 0.006), RED)
+    w.set_shown(root, false)
+    Folk { root, skin, hair, handset, machine }
+}
+
+/// Takes in a new person. The host has already decoded the file.
+fn Folk.learn(mut p: Folk, mut w: bxr.World, who: u32, verts: [f32], ties: [u32], pulls: [f32], faces: [u32], bones: [f32], marks: [u32], moves: [f32], counts: [u32]) {
+    p.who = who
+    p.fresh = true
+    p.worn = [0.0; 13]
+    w.set_shown(p.machine, who == 15)
+    w.set_shown(p.handset, false)
+    if verts.len() == 0 {
+        w.write_stream(p.skin) { mut _verts, mut _index => (0, 0) }
+        w.write_stream(p.hair) { mut _verts, mut _index => (0, 0) }
+        p.base = []
+        p.boost = 0.0
+        return
+    }
+    p.base = verts.to_vec()
+    p.now = verts.to_vec()
+    p.ties = ties.to_vec()
+    p.pulls = pulls.to_vec()
+    p.faces = faces.to_vec()
+    p.marks = marks.to_vec()
+    p.moves = moves.to_vec()
+    p.soft = counts[0].to_u64()
+    p.solid = counts[1].to_u64()
+    let at: u64 = 0
+    for i in 0..FACES { p.starts[i] = at; at += counts[i + 2].to_u64() }
+    p.starts[FACES] = at
+    for i in 0..TIES { p.rest[i] = v(bones[i * 3], bones[i * 3 + 1], bones[i * 3 + 2]) }
+    // Nobody is too short for this partition. Some of them brought a box.
+    p.boost = std.f32.clamp(1.525 - p.rest[B_HEAD].y, -0.06, 0.24)
+}
+
+/// Whether somebody has business at the partition right now.
+fn Desk.visited(s: Desk) -> bool {
+    if s.free_build() || s.serial == 0 || s.stage >= 2 { return false }
+    if s.mode == MODE_TRAINING && s.lesson != 0 { return s.lesson >= L_PHONE && s.lesson != L_DONE }
+    true
+}
+
+/// A turn that takes one pair of directions at right angles to another.
+fn basis(x: math.Vec3, y: math.Vec3) -> math.Quat {
+    let q = if x.x < -0.999 { ry(3.1415927) } else { math.Quat.from_rotation_arc(math.Vec3.X, x) }
+    let up = q.mul_vec3(math.Vec3.Y)
+    let flat = y.sub(x.scale(y.dot(x))).normalize_or_zero()
+    if up.dot(flat) < -0.999 { return math.Quat.from_axis_angle(x, 3.1415927).mul(q) }
+    math.Quat.from_rotation_arc(up, flat).mul(q)
+}
+fn turned_from(x0: math.Vec3, y0: math.Vec3, x1: math.Vec3, y1: math.Vec3) -> math.Quat { basis(x1, y1).mul(basis(x0, y0).conjugate()) }
+fn unit(a: math.Vec3) -> math.Vec3 { a.normalize_or_zero() }
+fn toward(a: f32, b: f32, k: f32) -> f32 { a + (b - a) * k }
+
+/// Every joint as a turn away from rest, and where it is. In the person's own space.
+@derive(Copy)
+struct Frame44 { turn: [math.Quat; 44], at: [math.Vec3; 44] }
+
+fn Folk.skeleton(p: Folk, look: math.Quat, eyes: math.Quat, flinch: f32) -> Frame44 {
+    let f = Frame44 { turn: [UNIT; 44], at: p.rest }
+    let breath = std.f32.sin(p.clock * 1.5)
+    let sway = std.f32.sin(p.clock * 0.47) * 0.018 + std.f32.sin(p.clock * 0.29 + 1.0) * 0.012
+    let nod = p.said * std.f32.sin(p.clock * 5.3) * 0.022
+    f.turn[0] = rx(p.lean * 0.35 - flinch * 0.10).mul(rz(sway))
+    f.turn[B_CHEST] = f.turn[0].mul(rx(p.lean * 0.65 - breath * 0.007 - flinch * 0.16)).mul(rz(-sway * 0.4))
+    let chest = f.turn[B_CHEST]
+    // The head turns most of the way, the neck some of it, and neither follows the body's lean.
+    f.turn[B_NECK] = chest.nlerp(look, 0.42)
+    f.turn[B_HEAD] = look.mul(rx(nod - flinch * 0.22)).mul(rz(sway * 1.6 + 0.05 * std.f32.sin(p.clock * 0.21) + flinch * 0.12))
+    for i in 0..2u64 { f.turn[B_EYE + i] = eyes }
+    let parent: [u64; 6] = [0, 0, 1, 2, 3, 3]
+    for i in 1..6u64 {
+        let a = parent[i]
+        f.at[i] = f.at[a].add(f.turn[a].mul_vec3(p.rest[i].sub(p.rest[a])))
+    }
+    for side in 0..2u64 {
+        let b = if side == 0 { B_LEFT } else { B_RIGHT }
+        let s: f32 = if side == 0 { 1.0 } else { -1.0 }
+        let goal = p.wrists[side]
+        f.at[b] = f.at[1].add(chest.mul_vec3(p.rest[b].sub(p.rest[1])))
+        // Shoulders come up with the hands.
+        let raised = std.f32.clamp((goal.y - f.at[b].y) * 0.75 + 0.05, 0.0, 0.38)
+        f.turn[b] = chest.mul(rz(s * raised))
+        let shoulder = f.at[b].add(f.turn[b].mul_vec3(p.rest[b + 1].sub(p.rest[b])))
+        let above = p.rest[b + 2].sub(p.rest[b + 1])
+        let below = p.rest[b + 3].sub(p.rest[b + 2])
+        let (la, lb) = (above.length(), below.length())
+        let run = goal.sub(shoulder)
+        let far = std.f32.clamp(run.length(), 0.09, (la + lb) * 0.996)
+        let dir = unit(run)
+        let along = (la * la - lb * lb + far * far) / (2.0 * far)
+        let off = std.f32.sqrt(std.f32.max(0.0, la * la - along * along))
+        // Elbows hang out and down.
+        let pole = if p.pose == Pose.Panic { v(s * 0.8, -0.5, 0.1) } else if goal.y > shoulder.y { v(s * 0.34, -0.94, 0.16) } else { v(s * 0.62, -0.72, -0.28) }
+        let out = unit(pole.sub(dir.scale(pole.dot(dir))))
+        let elbow = shoulder.add(dir.scale(along)).add(out.scale(off))
+        let wrist = shoulder.add(dir.scale(far))
+        let u = unit(elbow.sub(shoulder))
+        let l = unit(wrist.sub(elbow))
+        let hinge = u.cross(l)
+        let axis = if hinge.length() < 0.02 { unit(out.cross(dir)) } else { unit(hinge) }
+        let a0 = unit(unit(above).cross(math.Vec3.Z))
+        f.at[b + 1] = shoulder
+        f.at[b + 2] = elbow
+        f.at[b + 3] = wrist
+        f.turn[b + 1] = turned_from(unit(above), a0, u, axis)
+        f.turn[b + 2] = turned_from(unit(below), a0, l, axis)
+        f.turn[b + 3] = p.palms[side]
+        // Fingers bend about the line across the knuckles.
+        let ahead = unit(p.rest[b + 7].sub(p.rest[b + 3]))
+        let across = unit(p.rest[b + 13].sub(p.rest[b + 4]))
+        let palm = ahead.cross(across).scale(-s)
+        let bend = unit(ahead.cross(palm))
+        for finger in 0..5u64 {
+            let first = b + 4 + finger * 3
+            let pose = p.curl[side]
+            let c = if finger == 4 { std.f32.min(pose, 0.55) } else { pose + finger.to_f32() * 0.05 * pose }
+            if p.said < 0.0 { c = 0.0 }
+            let hold = p.fingers(side, finger, c)
+            let turn = f.turn[b + 3]
+            let at = f.at[b + 3].add(turn.mul_vec3(p.rest[first].sub(p.rest[b + 3])))
+            for j in 0..3u64 {
+                let i = first + j
+                if j > 0 { at = at.add(turn.mul_vec3(p.rest[i].sub(p.rest[i - 1]))) }
+                let amount = if finger == 4 { hold * 0.55 } else { hold * (if j == 0 { 1.15 } else if j == 1 { 1.45 } else { 0.8 }) }
+                turn = turn.mul(math.Quat.from_axis_angle(bend, amount))
+                f.at[i] = at
+                f.turn[i] = turn
+            }
+        }
+    }
+    f
+}
+
+/// Drumming on the partition, one finger after another, when they have been kept waiting.
+fn Folk.fingers(p: Folk, side: u64, finger: u64, c: f32) -> f32 {
+    if finger == 4 || p.stage != 0 || side == 1 { return c }
+    let bored = std.f32.clamp((p.since - 14.0) * 0.2, 0.0, 1.0)
+    if bored == 0.0 || (p.clock * 0.16).to_u32() % 3 != 0 { return c }
+    let t = p.clock * 3.4 - finger.to_f32() * 0.16
+    let beat = t - std.f32.floor(t)
+    c - bored * 0.34 * std.f32.max(0.0, std.f32.sin(beat * TAU))
+}
+
+/// Pulls the face. Only what an expression touches is worked out again.
+fn Folk.pull(mut p: Folk) -> bool {
+    let changed = false
+    for i in 0..FACES { if std.f32.abs(p.want[i] - p.worn[i]) > 0.004 { changed = true } }
+    if !changed { return false }
+    for i in 0..FACES {
+        if p.worn[i] == 0.0 { continue }
+        for m in p.starts[i]..p.starts[i + 1] {
+            let o = p.marks[m].to_u64() * 8
+            for c in 0..6u64 { p.now[o + c] = p.base[o + c] }
+        }
+    }
+    for i in 0..FACES {
+        let much = if p.want[i] < 0.005 { 0.0 } else { p.want[i] }
+        p.worn[i] = much
+        if much == 0.0 { continue }
+        for m in p.starts[i]..p.starts[i + 1] {
+            let o = p.marks[m].to_u64() * 8
+            let d = m * 6
+            for c in 0..6u64 { p.now[o + c] += p.moves[d + c] * much }
+        }
+    }
+    true
+}
+
+/// Three columns and a place for every joint, ready for the vertices.
+fn Folk.bend(p: Folk, m: [f32; 528], from: u64, to: u64, first: u64, last: u64, whole: bool, mut verts: [f32], mut index: [u32]) -> (u64, u64) {
+    let q: [f32; 12] = [0.0; 12]
+    for i in from..to {
+        let o = i * 8
+        let out = (i - from) * 8
+        let t = p.ties[i]
+        let w0 = p.pulls[i * 4]
+        let b = (t & 255).to_u64() * 12
+        if w0 > 0.99 { for c in 0..12u64 { q[c] = m[b + c] } }
+        else {
+            for c in 0..12u64 { q[c] = m[b + c] * w0 }
+            for k in 1..4u64 {
+                let wk = p.pulls[i * 4 + k]
+                if wk == 0.0 { break }
+                let bk = ((t >> (k * 8).to_u32()) & 255).to_u64() * 12
+                for c in 0..12u64 { q[c] += m[bk + c] * wk }
+            }
+        }
+        let (x, y, z) = (p.now[o], p.now[o + 1], p.now[o + 2])
+        verts[out] = q[0] * x + q[3] * y + q[6] * z + q[9]
+        verts[out + 1] = q[1] * x + q[4] * y + q[7] * z + q[10]
+        verts[out + 2] = q[2] * x + q[5] * y + q[8] * z + q[11]
+        let (a, e, g) = (p.now[o + 3], p.now[o + 4], p.now[o + 5])
+        verts[out + 3] = q[0] * a + q[3] * e + q[6] * g
+        verts[out + 4] = q[1] * a + q[4] * e + q[7] * g
+        verts[out + 5] = q[2] * a + q[5] * e + q[8] * g
+        verts[out + 6] = p.now[o + 6]
+        verts[out + 7] = p.now[o + 7]
+    }
+    if whole { for i in first..last { index[i - first] = p.faces[i] - from.to_u32() } }
+    (to - from, last - first)
+}
+
+fn Folk.draw(mut p: Folk, mut w: bxr.World, f: Frame44) {
+    let m: [f32; 528] = [0.0; 528]
+    for i in 0..TIES {
+        let r = f.turn[i]
+        let (x, y, z) = (r.mul_vec3(math.Vec3.X), r.mul_vec3(math.Vec3.Y), r.mul_vec3(math.Vec3.Z))
+        let at = f.at[i].sub(r.mul_vec3(p.rest[i]))
+        let o = i * 12
+        m[o] = x.x; m[o + 1] = x.y; m[o + 2] = x.z
+        m[o + 3] = y.x; m[o + 4] = y.y; m[o + 5] = y.z
+        m[o + 6] = z.x; m[o + 7] = z.y; m[o + 8] = z.z
+        m[o + 9] = at.x; m[o + 10] = at.y; m[o + 11] = at.z
+    }
+    let whole = p.fresh
+    let (n, all) = (p.base.len() / 8, p.faces.len())
+    w.write_stream(p.skin) { mut verts, mut index => p.bend(m, 0, p.soft, 0, p.solid, whole, mut verts, mut index) }
+    w.write_stream(p.hair) { mut verts, mut index => p.bend(m, p.soft, n, p.solid, all, whole, mut verts, mut index) }
+    p.fresh = false
+}
+
+/// Where the hands go for what they are doing. Everything is in the person's own space.
+fn Folk.gesture(mut p: Folk, pose: Pose, dt: f32, snap: bool) {
+    let k = if snap { 1.0 } else { std.f32.min(1.0, dt * 7.5) }
+    let rail = RAIL_Y - p.boost
+    let turn = p.turn
+    let head = p.skull
+    let nod = p.neck
+    p.pose = pose
+    for side in 0..2u64 {
+        let s: f32 = if side == 0 { 1.0 } else { -1.0 }
+        let b = if side == 0 { B_LEFT } else { B_RIGHT }
+        // Leaning on the partition with the fingers over the edge. It runs past at an angle.
+        let across = s * 0.225
+        let edge = (RAIL_Z - STAND_Z + across * std.f32.sin(turn)) / std.f32.cos(turn)
+        let at = v(across, rail + 0.030, edge - 0.055)
+        let ahead = v(-s * 0.22 - std.f32.sin(turn), -0.22, 1.0)
+        let palm = v(0.0, -1.0, -0.2)
+        let curl: f32 = 0.52
+        let gone = p.stage == 0 && p.since > 9.0 && p.since < 13.0
+        if pose == Pose.Lean && side == 1 && gone {
+            // A look at a watch they are not wearing.
+            at = v(-0.10, rail + 0.16, edge - 0.02)
+            ahead = v(0.9, 0.25, 0.2)
+            palm = v(0.1, -0.5, -1.0)
+            curl = 0.7
+        }
+        if pose == Pose.Phone && side == 1 {
+            at = head.add(nod.mul_vec3(v(-0.128, -0.052, 0.050)))
+            ahead = nod.mul_vec3(v(0.10, 0.90, 0.12))
+            palm = nod.mul_vec3(v(0.75, 0.0, -0.65))
+            curl = 0.86
+        }
+        if pose == Pose.Thumb && side == 1 {
+            at = v(-0.27, rail + 0.21 + 0.012 * std.f32.sin(p.clock * 9.0) * std.f32.max(0.0, 1.0 - p.since), edge - 0.02)
+            ahead = v(0.75, 0.05, 0.45)
+            palm = v(0.5, 0.0, -0.9)
+            curl = 1.25
+        }
+        if pose == Pose.Panic {
+            at = head.add(nod.mul_vec3(v(s * 0.150, 0.105 + 0.010 * std.f32.sin(p.clock * 17.0 + s), 0.030)))
+            ahead = v(-s * 0.55, 0.70, -0.25)
+            palm = v(-s * 1.0, -0.35, -0.05)
+            curl = 0.45
+        }
+        if pose == Pose.Shrug {
+            at = v(s * 0.36, rail + 0.17, edge - 0.05)
+            ahead = v(s * 0.75, 0.15, 0.6)
+            palm = v(0.0, 1.0, 0.15)
+            curl = 0.25
+        }
+        if pose == Pose.Chin && side == 0 {
+            at = head.add(v(0.060, -0.150, 0.105))
+            ahead = v(-0.55, 0.65, -0.05)
+            palm = v(-0.3, 0.1, -1.0)
+            curl = 0.95
+        }
+        if pose == Pose.Point && side == 1 {
+            let jab = 0.03 * std.f32.max(0.0, std.f32.sin(p.clock * 7.0))
+            at = v(-0.17, rail + 0.19, edge + 0.02 + jab)
+            ahead = v(0.12, -0.10, 1.0)
+            palm = v(0.4, -1.0, 0.0)
+            curl = 0.75
+        }
+        if pose == Pose.Shield {
+            at = head.add(v(s * 0.10, 0.02 - side.to_f32() * 0.09, 0.19))
+            ahead = v(-s * 0.60, 0.65, 0.0)
+            palm = v(0.0, 0.15, 1.0)
+            curl = 0.18
+        }
+        let ahead0 = unit(p.rest[b + 7].sub(p.rest[b + 3]))
+        let across0 = unit(p.rest[b + 13].sub(p.rest[b + 4]))
+        let palm0 = ahead0.cross(across0).scale(-s)
+        let held = turned_from(ahead0, palm0, unit(ahead), palm)
+        p.wrists[side] = p.wrists[side].lerp(at, k)
+        p.palms[side] = if snap { held } else { p.palms[side].nlerp(held, k) }
+        p.curl[side] = toward(p.curl[side], curl, k)
+    }
+}
+
+/// Something flew at them. Returns whether it hit.
+fn Folk.struck(mut p: Folk, at: math.Vec3, speed: math.Vec3) -> bool {
+    if p.up < 0.75 || p.hurt < 0.35 { return false }
+    let body = v(p.head.x, p.head.y - 0.30, p.head.z)
+    if at.distance(p.head) > 0.19 && at.distance(body) > 0.24 { return false }
+    p.hurt = 0.0
+    p.hits += 1
+    p.push = capped(speed, 2.0)
+    true
+}
+
+/// One frame of being somebody.
+fn Folk.live(mut p: Folk, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
+    let vr = f.mode == bxr.abi.MODE_VR
+    let dt = std.f32.min(f.dt, 0.05)
+    p.clock += dt
+    p.since += dt
+    p.hurt += dt
+    p.mime = std.f32.max(0.0, p.mime - dt)
+    let flip: f32 = if s.layout == 1 { -1.0 } else { 1.0 }
+    let panic = s.alarmed()
+    if p.serial != s.serial { p.serial = s.serial; p.since = 0.0; p.stage = s.stage; p.wait = 0.55; p.mime = 3.2; p.hits = 0; p.chat = s.chat }
+    if p.stage != s.stage { p.stage = s.stage; p.since = 0.0; p.mime = 2.4 }
+    if p.chat != s.chat { p.chat = s.chat; p.mime = 2.6 }
+
+    // Up they pop, down they go. A new ticket is a new face, so the last one leaves first.
+    let ready = p.who == s.caller
+    let here = ready && s.visited()
+    if here && p.up < 0.02 && p.wait > 0.0 { p.wait -= dt }
+    let goal: f32 = if here && p.wait <= 0.0 { 1.0 } else { 0.0 }
+    p.speed += ((goal - p.up) * (if goal > 0.5 { 74.0 } else { 58.0 }) - p.speed * (if goal > 0.5 { 11.0 } else { 14.0 })) * dt
+    p.up = std.f32.clamp(p.up + p.speed * dt, -0.05, 1.12)
+    let shown = p.up > 0.012 && ready
+    w.set_shown(p.root, shown)
+    if !shown { p.flip = flip; p.neck = UNIT; p.ease = 0.0; return }
+    let sink = (1.0 - p.up) * 0.62 + (if vr { 0.0 } else { 0.10 })
+    // The big machines are wider than the terminal. Whoever has one steps out from behind it.
+    p.aside = toward(p.aside, if s.station == 4 { -0.26 } else if between(s.station, 1, 3) { -0.54 } else { 0.0 }, std.f32.min(1.0, dt * 3.0))
+    let stand = v((STAND_X + p.aside) * p.flip, p.boost - sink, STAND_Z)
+    p.turn = (STAND_TURN - p.aside * 0.55) * p.flip
+    let turn = p.turn
+    w.set_pos(p.root, stand)
+    w.set_rot(p.root, ry(turn))
+    p.head = stand.add(v(0.0, p.rest[B_HEAD].y + 0.09, 0.04))
+    if p.who == 15 {
+        let hum = std.f32.sin(p.clock * 2.2)
+        w.set_pos(p.machine, v(0.0, 0.96 + 0.008 * hum, 0.0))
+        let face = f.head.pos.sub(p.head)
+        w.set_rot(p.machine, ry(std.f32.clamp(std.f32.atan2(face.x, face.z), -0.9, 0.9) - turn + 0.03 * std.f32.sin(p.clock * 31.0) * flag(panic || p.hurt < 0.5).to_f32()))
+        return
+    }
+    let shock = if p.hurt < 1.1 { std.f32.min(1.0, p.hurt * 14.0) * smooth((1.1 - p.hurt) * 1.6) } else { 0.0 }
+
+    // Eyes. They look at you, at what you are holding, and now and then at something better.
+    let me = f.head.pos
+    p.dart -= dt
+    if p.dart <= 0.0 {
+        let n = p.clock * 7.3
+        let away = std.f32.sin(n * 3.1)
+        p.dart = 0.5 + 1.3 * std.f32.abs(std.f32.sin(n))
+        let small = v(std.f32.sin(n * 5.7) * 0.05, std.f32.sin(n * 9.1) * 0.03, 0.0)
+        // Whoever is talking, waiting for an answer or thanking you looks at you while they do it.
+        let wander = p.said < 0.05 && p.stage == 0 && p.since > 5.0
+        p.glance = if s.held != 0 && s.held != HANDSET && away > -0.55 { v(0.10, table_height(s) + 0.12, -0.36).sub(me) }
+            else if away < -0.90 && wander && !panic { v(std.f32.sin(n * 2.3) * 0.7, 0.22, -0.3) }
+            else if panic && away < 0.3 { v(std.f32.sin(n * 2.3) * 2.4, 0.1, 0.2) }
+            else { small }
+    }
+    let target = if vr { me.add(p.glance) } else { v(-0.05, 1.30, 0.70).add(p.glance.scale(0.4)) }
+    p.gaze = p.gaze.lerp(target, std.f32.min(1.0, dt * 16.0))
+    let to = ry(-turn).mul_vec3(p.gaze.sub(p.head))
+    let yaw = std.f32.atan2(to.x, to.z)
+    let pitch = std.f32.atan2(-to.y, std.f32.hypot(to.x, to.z))
+    let want = ry(std.f32.clamp(yaw * 0.86, -1.05, 1.05)).mul(rx(std.f32.clamp(pitch * 0.80, -0.5, 0.6)))
+    p.neck = p.neck.nlerp(want, std.f32.min(1.0, dt * 5.5))
+    let local = p.neck.conjugate().mul_vec3(unit(to))
+    let eyes = p.neck.mul(ry(std.f32.clamp(std.f32.atan2(local.x, local.z), -0.52, 0.52))).mul(rx(std.f32.clamp(std.f32.atan2(-local.y, local.z), -0.34, 0.34)))
+
+    // How they feel about it.
+    let wear: [f32; 13] = [0.0; 13]
+    let sour = std.f32.clamp((62.0 - s.patience.to_f32()) / 55.0, 0.0, 1.0) * 0.7 + std.f32.clamp((p.since - 20.0) / 60.0, 0.0, 0.4)
+    let happy = s.stage == 1 && s.shortcut == 0
+    let cheated = s.stage == 1 && s.shortcut != 0
+    let pose = Pose.Lean
+    let ringing = s.ringing() || s.onCall != 0
+    let wired = p.who == 1 || p.who == 11 || p.who == 14
+    if shock > 0.05 {
+        pose = if p.hurt < 0.75 { Pose.Shield } else { Pose.Point }
+        wear[F_SQUINT] = 0.9; wear[F_TEETH] = 0.8; wear[F_WORRY] = 0.6; wear[F_BLINK] = if p.hurt < 0.5 { 0.9 } else { 0.0 }; wear[F_OPEN] = 0.35
+    } else if panic {
+        pose = Pose.Panic
+        wear[F_WIDE] = 0.95; wear[F_WORRY] = 0.8; wear[F_UP] = 0.7; wear[F_OPEN] = 0.32 + 0.12 * std.f32.sin(p.clock * 6.0); wear[F_TEETH] = 0.35
+    } else if happy {
+        pose = Pose.Thumb
+        wear[F_SMILE] = 0.95; wear[F_SQUINT] = 0.38; wear[F_UP] = 0.35
+    } else if cheated {
+        pose = if p.since < 1.6 { Pose.Shrug } else { Pose.Lean }
+        wear[F_SNEER] = 0.65; wear[F_DOWN] = 0.35; wear[F_UP] = 0.25; wear[F_FROWN] = 0.5; wear[F_SQUINT] = 0.35
+    } else if s.verified == 1 || s.verified == 2 {
+        wear[F_SMILE] = 0.55; wear[F_UP] = 0.55; wear[F_WIDE] = 0.2
+    } else {
+        if ringing && !wired { pose = Pose.Phone } else if p.since > 24.0 && (p.clock * 0.09).to_u32() % 2 == 0 { pose = Pose.Chin }
+        wear[F_DOWN] = 0.65 * sour; wear[F_FROWN] = 0.55 * sour; wear[F_SQUINT] = 0.3 * sour
+        wear[F_WORRY] = 0.45 * (1.0 - sour); wear[F_UP] = 0.22 * (1.0 - sour)
+        if s.held != 0 && s.held != HANDSET { wear[F_UP] = 0.5; wear[F_WIDE] = 0.25 }
+    }
+    // The mouth follows the voice. Without one it makes something up.
+    let open = p.mouth
+    if p.mouth == 0.0 && p.mime > 0.0 && !vr { open = std.f32.max(0.0, std.f32.sin(p.clock * 13.0) * 0.6 + std.f32.sin(p.clock * 7.7) * 0.4); p.vowel = 0.5 + 0.5 * std.f32.sin(p.clock * 5.1) }
+    p.said = toward(p.said, if open > 0.02 { 1.0 } else { 0.0 }, std.f32.min(1.0, dt * 9.0))
+    if p.said > 0.05 && shock < 0.05 {
+        wear[F_OPEN] = std.f32.max(wear[F_OPEN] * (1.0 - p.said), open * 0.62)
+        wear[F_OO] = open * (1.0 - p.vowel) * 0.75
+        wear[F_EE] = open * p.vowel * 0.55
+        wear[F_TEETH] = std.f32.max(wear[F_TEETH], open * 0.35)
+        wear[F_SMILE] *= 1.0 - 0.45 * p.said
+        wear[F_UP] = std.f32.min(1.0, wear[F_UP] + 0.30 * p.said * std.f32.max(0.0, std.f32.sin(p.clock * 2.9)))
+    }
+    p.blink -= dt
+    if p.blink < 0.0 { p.blink = 1.4 + 3.2 * std.f32.abs(std.f32.sin(p.clock * 4.1)) }
+    if p.blink < 0.15 { wear[F_BLINK] = std.f32.max(wear[F_BLINK], std.f32.sin(p.blink / 0.15 * 3.14)) }
+    for i in 0..FACES {
+        let fast = i == F_BLINK || i == F_OPEN || i == F_OO || i == F_EE || shock > 0.05
+        p.want[i] = toward(p.want[i], wear[i], std.f32.min(1.0, dt * (if fast { 26.0 } else { 7.0 })))
+    }
+    p.lean = toward(p.lean, if shock > 0.05 { -0.10 } else if panic { -0.02 } else if happy { 0.05 } else { 0.07 + 0.09 * std.f32.max(sour, p.said * 0.6) }, std.f32.min(1.0, dt * 4.0))
+    p.gesture(pose, dt, p.ease == 0.0)
+    p.ease = 1.0
+
+    // Half as many bends as frames look the same and cost half as much.
+    p.beat = !p.beat
+    if vr && p.beat && !p.fresh { return }
+    let _ = p.pull()
+    let bones = p.skeleton(p.neck, eyes, shock)
+    p.draw(mut w, bones)
+    p.skull = bones.at[B_HEAD]
+    let grips = pose == Pose.Phone && p.wrists[1].distance(p.skull) < 0.24
+    w.set_shown(p.handset, grips)
+    if grips {
+        w.set_pos(p.handset, p.skull.add(p.neck.mul_vec3(v(-0.101, 0.018, 0.052))))
+        w.set_rot(p.handset, p.neck.mul(rx(-0.42)).mul(ry(HALF)))
+    }
+}

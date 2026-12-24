@@ -25,6 +25,8 @@ pub struct Game {
     scene: Scene
     tracker: bxr.input.Tracker
     hands: Hands
+    folk: Folk
+    mess: Mayhem
     loco: bxr.interact.Locomotion
     lifts: [Lift;2] = [Lift {};2]
     seconds_left: f32 = 0.0
@@ -55,7 +57,9 @@ pub fn setup(mut w: bxr.World) -> Game {
     loco.hint.on = false
     loco.teleport.ground.push(bxr.interact.Ground { center: v(0.0,0.0,-0.03), half: math.Vec2.new(3.56,3.34) })
     let hands = Hands.new(mut w,look,scene.k)
-    Game { desk: s, scene, tracker: bxr.input.Tracker.new(), loco, hands }
+    let folk = Folk.new(mut w,scene.k)
+    let mess = Mayhem.new(mut w,mut scene)
+    Game { desk: s, scene, tracker: bxr.input.Tracker.new(), loco, hands, folk, mess }
 }
 
 /// Everything in a hand or in the air goes home. Used when the shift changes under it.
@@ -205,6 +209,10 @@ fn Game.inputs(mut g: Game, mut w: bxr.World, seen: bxr.input.Frame) {
             else { g.carry(mut w,a,f,h) }
             continue
         }
+        if down && g.desk.pests+g.desk.flames != 0 && !f.menu_open {
+            let (from,dir) = aim(a,f)
+            if g.swipe(mut w,from,dir) { continue }
+        }
         if down && h.id!=0 && h.id!=g.lifts[1-i].id {
             if g.scene.handles[h.index].lift && h.id!=200 {
                 g.pick_up(w,a,h)
@@ -224,6 +232,8 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     }
     g.scene.present(mut w,g.desk,f)
     g.scene.perform(mut w,g.desk,f)
+    g.folk.live(mut w,g.desk,f)
+    g.havoc(mut w,f)
     if f.view_count>0 {
         g.inputs(mut w,f)
         g.scene.point_to(mut w,g.desk,f)

@@ -215,3 +215,24 @@ pub fn bxr_targets(h: u64, mut data: [f32]) -> u32 {
     close(move lease, move s)
     (at / 8).to_u32()
 }
+
+/// A coworker that the host has loaded and unpacked. `counts` is where the hair starts among the
+/// vertices and among the indices, then how many vertices each expression moves.
+@export("bxr_cast")
+pub fn bxr_cast(h: u64, who: u32, verts: [f32], ties: [u32], pulls: [f32], faces: [u32], bones: [f32], marks: [u32], moves: [f32], counts: [u32]) {
+    let (lease, s) = open(h)
+    s.game.folk.learn(mut s.world, who, verts, ties, pulls, faces, bones, marks, moves, counts)
+    close(move lease, move s)
+}
+
+/// How open the mouth of whoever is speaking is, and how wide. Returns whether nobody is standing
+/// there, which is when another person may take the place.
+@export("bxr_voice")
+pub fn bxr_voice(h: u64, open_: f32, wide: f32) -> u32 {
+    let (lease, s) = open(h)
+    s.game.folk.mouth = open_
+    s.game.folk.vowel = wide
+    let out = flag(s.game.folk.up < 0.02)
+    close(move lease, move s)
+    out
+}

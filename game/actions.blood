@@ -51,7 +51,9 @@ pub fn Desk.act(mut s: Desk, code: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0) {
     }
     if code == ACT_SPIN { s.rotation = (s.rotation + a) % 24; s.say(0, 0); return }
     if code == ACT_ASSIST && s.mode == MODE_COOP { s.stats[5] += 1; s.relax(1); s.say(135, 1); return }
+    if code == ACT_UNWRAP { s.unwrap(); return }
     if s.stage != 0 { return }
+    if code == ACT_THUMP { s.thump(); return }
     if code == ACT_TOOL { s.tool = a % 5; s.selection = 0; s.say(0, 2); return }
     if code == ACT_SCAN {
         s.scanned = 1

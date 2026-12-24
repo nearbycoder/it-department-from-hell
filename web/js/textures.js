@@ -361,8 +361,41 @@ function gloves(){
   rect(c,0,Y(-.1268),S,S,'#08090a')
   return c.canvas
 }
+/** Sixteen small pictures: smoke, foam, dust, flames, a spark, and everything that flies at IT staff. */
+function trouble(){
+  const c=surface(1024,1024),S=256
+  const cell=(i,draw)=>{c.save();c.translate(i%4*S,(i>>2)*S);c.beginPath();c.rect(4,4,S-8,S-8);c.clip();draw();c.restore()}
+  const grain=(i,seed,shade)=>{
+    const image=c.createImageData(S,S),d=image.data,a=noise(4,seed),b=noise(9,seed+3),e=noise(21,seed+7),o=[0,0,0,0]
+    for(let y=0,k=0;y<S;y++)for(let x=0;x<S;x++,k+=4){
+      const u=x/S,v=y/S
+      shade(u*2-1,v*2-1,a(u*4,v*4)*.55+b(u*9,v*9)*.30+e(u*21,v*21)*.15,o)
+      for(let j=0;j<4;j++)d[k+j]=Math.max(0,Math.min(255,o[j]))
+    }
+    c.putImageData(image,i%4*S,(i>>2)*S)
+  }
+  for(const i of [0,1])grain(i,91+i*17,(x,y,n,o)=>{const r=Math.hypot(x,y),f=Math.max(0,1-r/.96),k=Math.max(0,n*2.1-1.05+f*1.1);o[0]=o[1]=o[2]=150+130*(n-y*.22);o[3]=255*Math.min(1,k)*Math.min(1,f*2.1)})
+  grain(2,41,(x,y,n,o)=>{const f=Math.max(0,1-Math.hypot(x,y)/.94);o[0]=o[1]=o[2]=212+60*(n-y*.2);o[3]=255*Math.min(1,f*2.4*(.45+n))})
+  grain(3,57,(x,y,n,o)=>{const f=Math.max(0,1-Math.hypot(x,y)/.94);o[0]=o[1]=o[2]=205;o[3]=255*Math.min(1,f*1.7*Math.max(0,n*3.4-1.35))})
+  for(const i of [4,5,6])grain(i,130+i*29,(x,y,n,o)=>{
+    const v=(1-y)/2,sway=(n-.5)*1.25*v+Math.sin(v*5+i*2)*.13*v,w=.60*Math.pow(Math.max(0,1-v),.72)*Math.min(1,v*5+.10)
+    const k=Math.max(0,1-Math.abs(x-sway)/Math.max(.001,w))*Math.min(1,(1-v)*2.2)*(.62+n*.75),h=Math.min(1,k*1.25)
+    o[0]=255;o[1]=255*Math.min(1,.17+h*.92);o[2]=255*Math.max(0,h*1.5-.72);o[3]=255*Math.min(1,k*1.9)
+  })
+  cell(7,()=>{const g=c.createRadialGradient(128,128,2,128,128,120);g.addColorStop(0,'#fff');g.addColorStop(.22,'rgba(255,255,255,.95)');g.addColorStop(.42,'rgba(255,255,255,.28)');g.addColorStop(1,'rgba(255,255,255,0)');rect(c,0,0,S,S,g)})
+  const box=(x,y,w,h,r,color)=>{c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+  cell(8,()=>{box(42,14,172,228,4,'#efeadd');rect(c,58,32,62,14,red);for(let k=0;k<12;k++)rect(c,58,60+k*14,k%4===3?88:140,5,'#7d7a72');c.save();c.translate(150,206);c.rotate(-.2);c.strokeStyle=red;c.lineWidth=5;c.strokeRect(-46,-17,92,34);say(c,'URGENT',0,1,21,{align:'center',weight:800,color:red});c.restore()})
+  cell(9,()=>{box(14,52,228,152,8,'#e9e2d0');line(c,18,58,128,142,4,'#b9ae95');line(c,238,58,128,142,4,'#b9ae95');line(c,18,200,96,122,3,'#cfc5ae');line(c,238,200,160,122,3,'#cfc5ae');box(166,148,62,44,5,red);say(c,'RE:RE:',197,171,18,{align:'center',weight:800,color:'#fff'})})
+  cell(10,()=>{box(10,66,236,124,6,'#cfe0c6');c.strokeStyle='#33684a';c.lineWidth=5;c.strokeRect(20,76,216,104);c.fillStyle='#33684a';c.beginPath();c.arc(128,128,38,0,7);c.fill();say(c,'$',128,131,58,{align:'center',weight:800,color:'#e6f0df'});say(c,'99k',52,96,21,{align:'center',weight:800,color:'#33684a'});say(c,'99k',204,162,21,{align:'center',weight:800,color:'#33684a'})})
+  cell(11,()=>{line(c,96,8,128,52,9,'#27496a');line(c,160,8,128,52,9,'#27496a');box(52,48,152,196,14,'#f0ece0');rect(c,52,78,152,36,'#27496a');say(c,'HELLCORP',128,97,23,{align:'center',weight:800,color:'#fff'});box(92,124,72,62,8,'#b9b2a2');c.fillStyle='#6f6a5e';c.beginPath();c.arc(128,146,15,0,7);c.fill();box(102,164,52,22,10,'#6f6a5e');say(c,'WHO ARE YOU?',128,212,17,{align:'center',weight:800,color:red})})
+  cell(12,()=>{box(12,38,232,180,6,'#c9c5b8');rect(c,18,44,220,30,'#742d28');say(c,'Fatal error',30,60,18,{color:'#fff',weight:700});say(c,'×',224,60,24,{align:'center',color:'#fff'});c.fillStyle=red;c.beginPath();c.arc(58,118,22,0,7);c.fill();say(c,'!',58,120,30,{align:'center',weight:800,color:'#fff'});say(c,'Something',94,106,24,{weight:700});say(c,'happened.',94,134,24,{weight:700});box(28,168,94,34,4,'#e4e0d4');say(c,'OK',75,186,19,{align:'center'});box(134,168,94,34,4,'#e4e0d4');say(c,'Also OK',181,186,19,{align:'center'})})
+  cell(13,()=>{box(14,34,228,152,28,'#2f6f77');c.beginPath();c.moveTo(66,180);c.lineTo(58,232);c.lineTo(118,182);c.fillStyle='#2f6f77';c.fill();say(c,'As an AI,',128,78,31,{align:'center',weight:800,color:'#fff'});say(c,'I assigned',128,112,28,{align:'center',weight:700,color:'#d8f2f0'});say(c,'this to you.',128,145,28,{align:'center',weight:700,color:'#d8f2f0'})})
+  cell(14,()=>{c.strokeStyle='#f0ece0';c.lineWidth=20;c.beginPath();c.arc(186,140,36,-1.5,1.6);c.stroke();c.fillStyle='#f0ece0';c.beginPath();c.moveTo(40,74);c.lineTo(192,74);c.lineTo(176,224);c.lineTo(56,224);c.closePath();c.fill();c.fillStyle='#4a2c1c';c.beginPath();c.ellipse(116,76,74,18,0,0,7);c.fill();rect(c,49,128,136,40,red);say(c,'STRIKE',117,149,30,{align:'center',weight:800,color:'#fff'})})
+  cell(15,()=>rect(c,0,0,S,S,'#fff'))
+  return c.canvas
+}
 export function textures(renderer) {
-  for(const [id,fn] of [[2,stamps],[5,motherboard],[6,mat],[7,worktop],[8,skyline],[9,soft],[11,legends],[20,posters],[22,gloves]])renderer.setTexture(id,fn())
+  for(const [id,fn] of [[2,stamps],[5,motherboard],[6,mat],[7,worktop],[8,skyline],[9,soft],[11,legends],[20,posters],[22,gloves],[24,trouble]])renderer.setTexture(id,fn())
   const crt=surface(1024,728), mini=surface(1024,378)
   const glass=(c,w,h)=>{
     for(let y=0;y<h;y+=3)rect(c,0,y,w,1,'rgba(0,0,0,.20)')

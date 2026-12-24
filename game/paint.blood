@@ -31,7 +31,7 @@ fn Scene.present(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
         w.set_scale(r.work, math.Vec3.splat(scale))
         w.set_pos(r.work, v(0.0,0.0,dist))
         let lamp = if s.room==2 { v(1.02,2.01,3.74) } else if s.room==1 { v(3.0,2.8,2.69) } else { v(4.4,2.54,1.25) }
-        w.env.lamp.pos = v(-0.465,height+0.727,-0.22)
+        w.env.lamp.pos = v(-0.60,height+0.727,-0.22)
         w.env.lamp.color = if (s.disasters & 512)!=0 { v(0.61,0.12,0.03) } else { lamp }
         w.env.sun_color = if s.room==1 { v(1.39,1.46,1.61) } else { v(0.72,0.81,0.99) }
         for item in r.live {
@@ -54,7 +54,13 @@ fn Scene.present(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
             }
             else if kind == Binding.Wire { w.set_shown(e,(s.wires & bit(n)) != 0) }
             else if kind == Binding.CpuGrease { w.set_shown(e,s.paste != 0) }
-            else if kind == Binding.Screw { w.set_color(e,tint(if (s.latch & bit(n)) != 0 { GREEN } else { ORANGE })) }
+            else if kind == Binding.Screw {
+                let undone = (s.latch & bit(n)) != 0
+                w.set_color(e,tint(if undone { GREEN } else { ORANGE }))
+                let screw = w.parent_of(e) ?? e
+                let p = w.pos(screw)
+                w.set_pos(screw,v(p.x,p.y,if undone { 0.034 } else { 0.021 }))
+            }
             else if kind == Binding.SlotLight { w.set_color(e,tint(if s.selection != 0 && part_kind(s.selection) == n { GREEN } else { 0x224245 })) }
             else if kind == Binding.Tray { w.set_color(e,tint(if s.selection != 0 && part_kind(s.selection) == n { 0x258a78 } else { INK })) }
             else if kind == Binding.PcLight { w.set_color(e,tint(if s.pcOn == 0 { 0x334354 } else if s.boot == 0 { GREEN } else { RED })) }

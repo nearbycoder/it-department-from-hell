@@ -31,6 +31,8 @@ export const KEY_CUT = 2048;
 export const KEY_ROUND = 65536;
 /** `SHADE_MADE`, which is `SHADE_LIT` with more to it, and above this bit the pattern it draws. */
 export const KEY_MADE = 1 << 19;
+/** Alpha is coverage, see `MATF_COVER`. */
+export const KEY_COVER = 1 << 25;
 export const PATTERN_SHIFT = 20;
 export const PATTERNS = 31;
 
@@ -215,7 +217,9 @@ ${OFFICE_VERTEX_MAIN}
   if (m_params.y > 0.5) {
     int label = int(i_scale.w + 0.5);
     vec2 inner = 0.006 + a_uv * 0.988;
-    v_uv = m_params.y > 2.5
+    v_uv = m_params.y > 3.5
+      ? (vec2(label & 3, label >> 2) + inner) * 0.25
+      : m_params.y > 2.5
       ? (vec2(label & 1, label >> 1) + 0.002 + a_uv * 0.996) * 0.5
       : m_params.y > 1.5
       ? (vec2(label & 15, label >> 4) + inner) / vec2(16.0, 8.0)
@@ -621,6 +625,11 @@ void main() {
   c *= texel.rgb;
   alpha *= texel.a;
 #endif
+#ifdef COVER
+  // Sharpened to about one pixel, whatever the distance, and a little fuller in small mips.
+  alpha = clamp((texel.a - 0.42) / max(float(fwidth(texel.a)), 0.0001) + 0.5, 0.0, 1.0);
+  if (alpha < 0.02) discard;
+#endif
 #ifdef CUT
   // Looking past the plane into a closed mesh, the first thing seen is its back, wherever the plane
   // went through it. Shaded as the plane itself, that is exactly the face of the cut.
@@ -710,7 +719,7 @@ void main() {
 #endif
 #endif
 
-#ifndef BLEND
+#if !defined(BLEND) && !defined(COVER)
   alpha = 1.0;
 #endif
 #ifdef FOG
@@ -722,7 +731,11 @@ void main() {
 #endif
 #endif
   // Premultiplied, so a display that ignores alpha and only adds light still dims what is faint.
+#ifdef COVER
+  color = vec4(encode(c), alpha);
+#else
   color = vec4(encode(c), 1.0);
+#endif
 #if defined(BLEND) || defined(DISSOLVE)
   color *= alpha;
 #endif
@@ -791,6 +804,7 @@ export function programSource(key) {
   if (on(KEY_DISSOLVE)) defines.push('#define DISSOLVE');
   if (on(KEY_MORPH)) defines.push('#define MORPH');
   if (on(KEY_CUT)) defines.push('#define CUT');
+  if (on(KEY_COVER)) defines.push('#define COVER');
   if (on(KEY_ROUND)) defines.push('#define ROUND');
   if (made) defines.push('#define MADE', `#define PATTERN ${(key >> PATTERN_SHIFT) & PATTERNS}`);
   const top = [...head, ...defines].join('\n');

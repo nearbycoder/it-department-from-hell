@@ -7,6 +7,7 @@ import * as abi from '../host/abi.js'
 import {textures} from './textures.js'
 import {pages} from './pages.js'
 import {Tablet} from './tablet.js'
+import {People} from './people.js'
 
 const start=[-.04,1.425,.64]
 const look=[0,1.02,-.531]
@@ -35,6 +36,10 @@ export class Workplace{
       document.body.classList.add('no-gl')
       return
     }
+    // Remote desktops, virtual machines and old laptops draw this on the processor. They get a smaller
+    // picture, fewer times a second, so that the desk itself still answers straight away.
+    const info=renderer.gl?.getExtension('WEBGL_debug_renderer_info')
+    renderer.sparing=this.slow=!!info&&/swiftshader|llvmpipe|software|basic render/i.test(renderer.gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
     this.resize()
     this.ctrl=createFlatControls(canvas,view)
     this.center()
@@ -46,6 +51,7 @@ export class Workplace{
     this.paint=textures(renderer)
     this.pages=pages(renderer)
     this.tablet=new Tablet(renderer)
+    this.people=new People(sim,renderer)
     this.paint(sim.d,true)
     this.tablet.repaint(this.game.screen('ticket'),sim.d,this.game)
     renderer.begin(x)
@@ -53,7 +59,7 @@ export class Workplace{
     this.observer=new ResizeObserver(()=>this.resize())
     this.observer.observe(canvas)
     canvas.addEventListener('webglcontextlost',()=>this.game.notice('Graphics interrupted. Your work is saved.'))
-    canvas.addEventListener('webglcontextrestored',()=>{this.paintRevision=-1;this.tablet.dirty=true})
+    canvas.addEventListener('webglcontextrestored',()=>{this.paintRevision=-1;this.tablet.dirty=true;this.people.again()})
     supportedModes().then(v=>{this.canXR=v.vr;this.game.refresh()}).catch(()=>{})
   }
   run(){
@@ -79,7 +85,7 @@ export class Workplace{
   resize(){
     const {canvas,sim}=this
     const area=Math.max(1,canvas.clientWidth*canvas.clientHeight)
-    const budget=[2800000,1500000,5400000][sim.d.quality]??2800000
+    const budget=this.slow?230000:[2800000,1500000,5400000][sim.d.quality]??2800000
     const ratio=Math.min(Math.sqrt(budget/area),devicePixelRatio,2.25)
     const width=Math.max(1,Math.round(canvas.clientWidth*ratio))
     const height=Math.max(1,Math.round(canvas.clientHeight*ratio))
@@ -162,6 +168,7 @@ export class Workplace{
     // The first animation frame can already have a fresh press and release in its queue.
     if(!this.xr&&this.ctrl)this.ctrl.write(x.input,this.canvas.width,this.canvas.height,running?Math.max(dt,1e-6):0)
     x.input[abi.IN_MENU_OPEN]=running?0:1
+    this.people?.step(d,game.sound.mouth())
     sim.frame(running?dt:0,this.time)
     if(this.xr)for(let i=0,at=0;i<x.out[abi.OUT_EVENTS];i++,at+=abi.EVENT_STRIDE){
       if(x.events[at]===abi.EVENT_HAPTIC)this.input.pulse(x.events[at+1],x.eventFloats[at+2],x.eventFloats[at+3])
@@ -171,12 +178,17 @@ export class Workplace{
     game.afterFrame(now)
     if(!gl||gl.lost)return
     const bare=x.input[abi.IN_HANDS+abi.HAND_KIND]===abi.HAND_TRACKED_HAND||x.input[abi.IN_HANDS+abi.HAND_STRIDE+abi.HAND_KIND]===abi.HAND_TRACKED_HAND
-    if(this.paintRevision!==d.revision||this.paintSecond!==d.elapsed||this.xr&&(game.feedback!==this.said||d.advice!==this.advised||d.onCall!==this.calling||bare!==this.bare)){
+    // How much is flying about, burning, and being done about it.
+    const fuss=d.pests*16+d.flames*2+(d.held===361?1:0)
+    if(d.flames&&gl.office?.mood)this.firelight(gl.office.mood,d)
+    else if(this.lit){this.lit=false;this.mood(d)}
+    if(this.paintRevision!==d.revision||this.paintSecond!==d.elapsed||this.xr&&(game.feedback!==this.said||d.advice!==this.advised||d.onCall!==this.calling||bare!==this.bare||fuss!==this.fuss)){
       this.paintRevision=d.revision
       this.paintSecond=d.elapsed
       this.said=game.feedback
       this.advised=d.advice
       this.calling=d.onCall
+      this.fuss=fuss
       this.bare=bare
       this.paint(d,false,game.typed,!!this.xr)
       this.mood(d)
@@ -186,10 +198,18 @@ export class Workplace{
     x.sync(gl)
     gl.begin(x)
   }
+  /** Flames are the brightest thing in the room, and never the same brightness twice. */
+  firelight(m,d){
+    this.lit=true
+    const t=this.time,n=d.flames*(.62+.17*Math.sin(t*11.3)+.12*Math.sin(t*23.7+1)+.09*Math.sin(t*37.1))
+    m.glow=[0,.56+d.deskHeight*.02+.62,-.46]
+    m.glowColor=[.34*n,.135*n,.030*n]
+  }
   /** What the screens, the ceiling and the alarms do to the light in the room. */
   mood(d){
     const m=this.gl.office?.mood
     if(!m)return
+    if(this.lit)return
     const out=(d.disasters&512)&&!d.chill
     m.panels=out?.06:1
     m.keyColor=out?[.16,.11,.08]:d.room===2?[.86,.95,1]:[1,.95,.88]
@@ -205,7 +225,7 @@ export class Workplace{
     if(!document.hidden&&!this.game.asleep&&(!this.game.paused||this.game.dirty||!this.last)){
       try{
         this.advance(now)
-        if(this.gl&&!this.gl.lost)this.gl.drawFlat(this.sim.x)
+        if(this.gl&&!this.gl.lost&&(!this.slow||now-(this.drawn||-1e9)>140)){this.drawn=now;this.gl.drawFlat(this.sim.x)}
       }catch(error){this.game.fail(error);return}
     }else this.last=0
     this.raf=requestAnimationFrame(this.flatFrame)

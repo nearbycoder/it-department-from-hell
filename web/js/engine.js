@@ -95,13 +95,15 @@ export class Simulation {
 export function today(at=new Date()){return Number(at.toISOString().slice(0,10).replaceAll('-',''))}
 export function slot(mode,seed) {return 'hell:v'+version+':'+mode+(mode===12?':'+seed:'')}
 // Saves from before orientation lack the lesson and what the hands were doing.
-const added=new Set(['lesson','stature','arms','posture','advice','tablet','onCall','cue','cues','mark'])
+const mayhem=['pests','flames','thumps']
+const generations=[mayhem,mayhem.concat('lesson','stature','arms','posture','advice','tablet','onCall','cue','cues','mark')].map(list=>new Set(list))
 export function upgrade(data){
-  if(!Array.isArray(data)||data.length!==words-added.size)return data
+  const added=Array.isArray(data)&&generations.find(set=>data.length===words-set.size)
+  if(!added)return data
   let at=0
   const next=scalar.map(name=>added.has(name)?fields[name]:data[at++])
   // Everybody used to be nailed to the chair.
-  if(next[offsets.movement]===3)next[offsets.movement]=0
+  if(added.has('lesson')&&next[offsets.movement]===3)next[offsets.movement]=0
   return next.concat(data.slice(at))
 }
 export class Saves {

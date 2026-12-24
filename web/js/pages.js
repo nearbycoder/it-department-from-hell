@@ -11,6 +11,7 @@ import {modes,ranks} from '../content/catalog.mjs'
 import {responses} from '../content/responses.mjs'
 import {disasters} from '../content/people.mjs'
 import {preferences,followup,styles} from '../content/calls.mjs'
+import {reactions,tips,stars} from '../content/reactions.mjs'
 import {lessons,coach,hired} from '../content/lessons.mjs'
 
 const ink='#1d2026',faint='#6f6c63',red='#b3271e',green='#13693f',stock='#efe9db'
@@ -80,14 +81,25 @@ function slip(c,d){
     let y=226
     const line=(a,b,color=ink)=>{say(c,a,L,y,36,{font:type,color:faint,weight:600});say(c,b,w-L,y,42,{font:type,align:'right',color,weight:700});y+=66}
     if(d.stage===1){
-      fit(c,stories[d.scenario].title,L,168,W,100,[40,34,30],{weight:700});y=316
-      line('FEE',money(d.earned),green);line('EXPERIENCE','+'+d.lastXp);line('TRUST',d.trust+' / 10')
-      line('ERRORS',String(d.errors),d.errors?red:ink);if(d.shortcut)line('METHOD','WORKAROUND',red);if(d.badge)line('PROMOTED',ranks[d.rank][1],green)
+      fit(c,stories[d.scenario].title,L,164,W,96,[40,34,30],{weight:700})
+      rating(c,w/2,322,stars(d))
+      y=378+fit(c,'“'+reactions[d.caller][d.shortcut?'gripe':'praise']+'”',L,378,W,150,[38,34,31,28],{weight:600,lead:1.28})
+      say(c,'— '+person.name+', '+person.role,w-L,y+38,29,{align:'right',color:faint,weight:600});y+=112
+      line('FEE',money(d.earned),green)
+      line('EXPERIENCE','+'+d.lastXp)
+      if(d.errors)line('ERRORS',String(d.errors),red)
+      line('CLEAN STREAK',d.streak?'× '+d.streak:'BROKEN',d.streak?green:red)
+      if(d.badge)line('PROMOTED',ranks[d.rank][1],green)
+      if(d.queue[0]){
+        const next=stories[d.queue[0]-1]
+        rect(c,L,h-430,W,104,'#ded6c3');say(c,'NEXT: '+staff[next.person].name.toUpperCase(),L+22,h-388,27,{font:type,color:red,weight:700})
+        fit(c,next.title,L+22,h-386,W-44,56,[38,33,29,25],{weight:800})
+      }
     }else{
       line('TICKETS CLOSED',String(d.done));line('BALANCE',money(d.cash));line('UPTIME',d.uptime+'%',d.uptime<50?red:ink);line('PATIENCE',d.patience+'%',d.patience<40?red:ink);line('FIRES OUT',String(d.stats[4]))
     }
-    rule(c,L,h-250,W)
-    fit(c,over?(d.mode===0?'Sign here to keep your job. We kept half of your wages.':'This shift is over. Pick another on the tablet.'):d.stage===1?'Return this copy to Accounting.':d.stage===2?'Send this up the tube. Tomorrow starts immediately.':'Well done. Pick your next shift on the tablet.',L,h-236,W,130,[38,34],{weight:600})
+    rule(c,L,h-290,W)
+    fit(c,over?(d.mode===0?'Sign here to keep your job. We kept half of your wages.':'This shift is over. Pick another on the tablet.'):d.stage===1?(d.bonus>=100?'P.S. Somebody left you a present. The duck has it.':sided(d,tips[d.serial%tips.length])):d.stage===2?'Send this up the tube. Tomorrow starts immediately.':'Well done. Pick your next shift on the tablet.',L,h-280,W,150,[38,34,30],{weight:600})
     say(c,'▲  INTO THE TUBE',w/2,h-52,52,{font:head,weight:400,align:'center',color:red})
     return
   }
@@ -113,6 +125,15 @@ function slip(c,d){
   else{
     say(c,'STAMP HERE',w/2,h-101,40,{font:head,weight:400,align:'center',color:'#a79f8d',spacing:'4px'})
     if(d.mode===7||d.complication===3)say(c,d.mode===7?'SIGNATURES  '+d.approval+' / 2':'MANAGER SIGNATURE REQUIRED',w/2,h-66,24,{font:type,align:'center',color:red})
+  }
+}
+
+/** Five stars, filled from the left. */
+function rating(c,x,y,n){
+  for(let i=0;i<5;i++){
+    c.beginPath()
+    for(let k=0;k<10;k++){const r=k%2?17:42,a=k*Math.PI/5-Math.PI/2,px=x+(i-2)*104+Math.cos(a)*r,py=y+Math.sin(a)*r;k?c.lineTo(px,py):c.moveTo(px,py)}
+    c.closePath();c.fillStyle=i<n?'#d89a1c':'#cfc6b2';c.fill();c.lineWidth=4;c.strokeStyle=i<n?'#8a5d08':'#a79f8d';c.stroke()
   }
 }
 
@@ -177,9 +198,24 @@ function readout(c,d){
   put(2,'REACH','+'+d.arms*10+' cm')
 }
 
+// Sides are written for the usual desk. The reversed one has everything on the other hand.
+const sided=(d,text)=>d.layout===1&&text?text.replace(/\b(your) left\b/gi,'$1 right'):text
 // What Bill has to say. One card, one idea, readable across a desk.
-export function speech(d,{feedback='',bare=false}={}){
+export function speech(d,options){
+  const m=words(d,options)
+  for(const part of ['body','task','aside'])m[part]=sided(d,m[part])
+  return m
+}
+function words(d,{feedback='',bare=false}={}){
   const lesson=d.mode===14&&d.lesson?lessons[d.lesson]:null
+  if(d.message===160&&feedback){
+    const p=staff[d.caller]
+    return {who:p.name,role:p.role,caller:d.caller,body:'“'+reactions[d.caller].ouch+'”',task:'',wrong:true}
+  }
+  if(d.stage===1&&!lesson){
+    const p=staff[d.caller]
+    return {who:p.name,role:p.role,caller:d.caller,body:'“'+reactions[d.caller][d.shortcut?'gripe':'praise']+'”',task:'Receipt up the tube. Next one’s waiting.'}
+  }
   if(d.onCall&&!d.stage){
     const p=staff[d.caller]
     if(d.verified)return {who:p.name,role:p.role,caller:d.caller,body:'“'+(d.understood?preferences[d.caller][2]:d.explained?preferences[d.caller][3]:(d.calls[d.caller]>=2?followup[d.style]:preferences[d.caller][1]))+'”',
@@ -194,7 +230,9 @@ export function speech(d,{feedback='',bare=false}={}){
   if(feedback)return {who:'Bill',role:'',body:feedback,task:''}
   if(d.disasters&&!d.chill){
     const v=disasters[d.lastDisaster],r=responses[v.id]
-    return {who:v.name,role:'Incident',body:v.body,task:(r[4]?r[3]+' Or hit the red button':'Hit the red button')+(d.cash>=25?' ($25).':' (costs patience).'),wrong:true}
+    const hands=d.flames?(d.held===361?(bare?'Point the nozzle at the flames.':'Pull the trigger. Aim at the flames.'):'Grab the red extinguisher on your left.'):d.pests?'Swat '+d.pests+' more. By hand.':r[4]??''
+    const button='the red button'+(d.cash>=25?' ($25).':' (costs patience).')
+    return {who:v.name,role:'Incident',body:v.body,task:hands||'Hit '+button,aside:hands?'Or hit '+button:'',wrong:true}
   }
   const n=d.advice
   const key=n>=336&&n<=338?336:n>=340&&n<=342?340:n>=330&&n<=335?330:n
@@ -249,7 +287,7 @@ export function pages(renderer){
     draw();renderer.setTexture(id,c.canvas)
   }
   return (d,state={})=>{
-    once('slip',[d.serial,d.stage,d.scenario,d.scanned,d.verified,d.mark,d.approval,d.complication,d.earned,d.done].join(),()=>slip(paper,d),12,paper)
+    once('slip',[d.serial,d.stage,d.scenario,d.scanned,d.verified,d.mark,d.approval,d.complication,d.earned,d.done,d.bonus>=100,d.queue[0]].join(),()=>slip(paper,d),12,paper)
     const m=speech(d,state)
     once('card',JSON.stringify(m),()=>balloon(card,m),13,card)
     once('watch',[d.patience,d.uptime,d.cash,d.disasters,d.mode===2&&d.seconds].join(),()=>watch(wrist,d),14,wrist)

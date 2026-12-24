@@ -102,12 +102,15 @@ fn Scene.perform(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
     // Bill.
     let flip: f32 = if s.layout == 1 { -1.0 } else { 1.0 }
     // Beside whatever is being worked on, level with the eyes. It makes room for the tablet.
-    let board = v(0.585 * flip, height + (if s.tablet == 1 { 0.80 } else { 0.50 }), -0.50)
+    // On a reversed desk that is where the spares tray stands.
+    let clear: f32 = if s.layout == 1 && s.station == 1 { 0.24 } else { 0.0 }
+    let board = v(0.585 * flip, height + clear + (if s.tablet == 1 { 0.80 } else { 0.50 }), -0.50)
     // On a stroll he only speaks up when there is something to say.
-    let says = s.schooled() || s.lesson == L_DONE || s.onCall != 0 || (s.showHint == 1 && !p.roam) || (s.message != 0 && r.event < 3.4)
+    let says = s.stage == 1 || s.schooled() || s.lesson == L_DONE || s.onCall != 0 || (s.showHint == 1 && !p.roam) || (s.message != 0 && r.event < 3.4)
     let perch = v(0.36 * flip, height + (if s.tablet == 1 { 0.98 } else { 0.70 }), -0.56)
     let goal = perch
-    if p.roam {
+    if s.bonus >= 100 && s.stage == 0 && !p.roam { goal = v(0.17 * flip, height + 0.52, -0.30) }
+    else if p.roam {
         goal = eye.add(ahead.scale(0.86)).sub(right.scale(0.66)).sub(v(0.0, 0.02, 0.0))
         board = eye.add(ahead.scale(0.86)).sub(right.scale(0.34)).sub(v(0.0, 0.24, 0.0))
     } else if s.mode == MODE_TRAINING && s.lesson == L_WALK { goal = v(-0.20, height + 0.50, -0.40) }
