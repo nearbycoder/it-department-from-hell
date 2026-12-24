@@ -83,6 +83,9 @@ fn Desk.issue(mut s: Desk, story: u32) {
     s.chat = 0
     s.trust = s.people[s.caller.to_u64()]
     s.escalated = 0
+    s.explained = 0
+    s.understood = 0
+    s.style = if s.calls[s.caller.to_u64()]>=2 { s.variant%3 } else { preference(s.caller) }
     s.shortcut = 0
     s.errors = 0
     s.paid = 0
@@ -165,6 +168,7 @@ fn Desk.cycle(mut s: Desk, offset: u32, defer: bool) {
 }
 
 fn Desk.dialogue(mut s: Desk, reply: u32) {
+    if reply>=3 && reply<=5 { s.handoff(reply-3); return }
     if reply > 2 || (s.chat & bit(reply)) != 0 { s.say(89, 1); return }
     s.chat = s.chat | bit(reply)
     if reply == 0 {
@@ -238,6 +242,8 @@ fn Desk.close_ticket(mut s: Desk, choice: u32) {
         s.backlog = minus(s.backlog, 1)
         s.stats[0] += 1
     }
+    if !skip && s.understood==1 { s.earned+=15; s.lastXp+=10 }
+    s.calls[s.caller.to_u64()]+=1
     s.people[s.caller.to_u64()] = s.trust
     s.cash += s.earned
     s.xp += s.lastXp
@@ -272,4 +278,20 @@ fn Desk.next(mut s: Desk) {
         s.seconds = 0
     } else { return }
     s.cycle(0, false)
+}
+
+fn Desk.handoff(mut s: Desk, style: u32) {
+    if s.verified!=1 || !s.solved() { s.say(75,1); return }
+    if (s.explained & bit(style))!=0 || s.understood==1 { s.say(155,1); return }
+    s.explained |= bit(style)
+    if style==s.style {
+        s.understood=1
+        s.trust=std.num.min(10,s.trust+1)
+        s.backlog=minus(s.backlog,1)
+        s.say(153,12)
+    } else {
+        s.frustrate(3)
+        s.trust=minus(s.trust,1)
+        s.say(154,1)
+    }
 }

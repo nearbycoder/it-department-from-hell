@@ -78,7 +78,9 @@ body.portal{--nav:74px;--taskbar-size:47px;--gutter:clamp(28px,5.4vw,120px);heig
 .pins button,#tasks button,.tray-status{font-size:13px;font-weight:580;gap:7px;letter-spacing:-.015em;padding:0 12px;white-space:nowrap}
 .pins button:hover,.tray-status:hover,.clock button:hover{background:#f8f6ef80;box-shadow:var(--bevel)}
 .pins button.active{box-shadow:var(--pushed)}
-#tasks{flex:1;gap:6px;overflow:hidden;min-width:0}
+#tasks{flex:1;gap:6px;overflow-x:auto;overflow-y:hidden;min-width:0;scrollbar-width:none}
+#tasks::-webkit-scrollbar{display:none}
+#tasks button{touch-action:pan-x}
 #tasks button{box-shadow:var(--bevel);min-width:40px;max-width:192px;background:#d7d4ca}
 #tasks span{overflow:hidden;text-overflow:ellipsis}
 .tray-status{font:12px/1 var(--mono);padding-inline:7px;color:#851d1b}
@@ -95,6 +97,7 @@ body.portal{--nav:74px;--taskbar-size:47px;--gutter:clamp(28px,5.4vw,120px);heig
 
 #windows{position:absolute;inset:0;pointer-events:none}
 .pane{--width:510px;display:flex;flex-direction:column;position:fixed;top:calc((100svh + var(--nav) - var(--taskbar-size))/2 + var(--cascade,0px) * .22);left:calc(50vw + var(--cascade,0px) * .4);width:min(var(--width),94vw);max-height:calc(100svh - var(--taskbar-size) - var(--nav) - 44px);transform:translate(-50%,-50%);pointer-events:auto}
+.pane.inactive iframe{pointer-events:none}
 .pane.inactive .win-title{background:#454652}
 .pane.maximized{transform:none!important;max-height:none!important;left:6px!important;top:calc(var(--nav) + 4px)!important;width:calc(100% - 12px)!important;height:calc(100svh - var(--nav) - var(--taskbar-size) - 9px)}
 .pane.maximized .pane-body{flex:1}
@@ -249,7 +252,7 @@ body.portal{--nav:74px;--taskbar-size:47px;--gutter:clamp(28px,5.4vw,120px);heig
   #speaker{padding:0 3px}
   #speaker .ico{width:16px}
   #tasks button{padding:0 6px;min-width:34px;max-width:36px;gap:0}
-  #tasks{gap:2px;justify-content:flex-end}
+  #tasks{gap:2px;justify-content:safe flex-end}
   #tasks button span{display:none}
   .pane{top:48svh;left:50%;max-height:calc(100svh - var(--taskbar-size) - 38px);width:min(96vw,var(--width))}
   .pane.maximized{top:4px!important;height:calc(100svh - var(--taskbar-size) - 16px)}

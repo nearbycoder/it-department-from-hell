@@ -1,7 +1,7 @@
 import {createServer} from 'node:http'
 import {createReadStream,statSync} from 'node:fs'
 import {resolve,sep,extname,join} from 'node:path'
-const types={'.css':'text/css','.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.json':'application/json','.woff2':'font/woff2','.mp4':'video/mp4','.mp3':'audio/mpeg','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.webmanifest':'application/manifest+json','.txt':'text/plain'}
+const types={'.vtt':'text/vtt','.css':'text/css','.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.json':'application/json','.woff2':'font/woff2','.mp4':'video/mp4','.mp3':'audio/mpeg','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.webmanifest':'application/manifest+json','.txt':'text/plain'}
 export function serve(options={}){
   const root=resolve(options.root??'dist')
   const server=createServer((req,res)=>{

@@ -1,5 +1,6 @@
 // A window describes its content once. The flat host draws DOM controls, the headset
 // paints a touchable tablet, and both dispatch these same short, numbered game actions.
+import {preferences,followup,styles,explanation as explanations} from '../content/calls.mjs'
 import {responses,orderFor} from '../content/responses.mjs'
 import {lab,editor} from './lab.js'
 import {parts,sockets,kinds,units,eras,modes,decor,systems,ranks,languages,looms,companies,upgrades,environments} from '../content/catalog.mjs'
@@ -108,8 +109,20 @@ export function app(name,d,context={}){
       T('Collect $12 and 6 XP. Lose 15 uptime and some trust. Add two tickets. Every second shortcut can trigger an incident.','warn'),
       B(urgent('Do it anyway','shortcut','bolt'),n('Back to work','ticket','ticket')))
     case 'reply':return W('Send resolution','send',P(d.caller,job.title),T('Checks passed. How much documentation did they buy?','good'),
+      d.understood?T('Caller briefed. +$15 and +10 XP on close.','good'):explanation('Explain the fix','@explain','Match the caller’s request for extra pay and trust.','chat'),
       explanation('“Fixed. Here’s what happened.”','close 0','Write up the case. Extra XP and trust.','file','main'),
       explanation('“Done.”','close 1','Use the remaining characters on yourself. Gain 5 patience.','check'),B(n('Review ticket','ticket','ticket')))
+    case 'explain':{
+      const [,question,good,poor]=preferences[d.caller]
+      const heard=d.calls[d.caller]
+      const reply=d.understood?good:d.explained?poor:''
+      return W('Explain the fix','chat',P(d.caller,heard>=2?followup[d.style]:question,caller.role),
+        reply&&T('“'+reply+'”',d.understood?'good':'warn'),
+        d.understood?[T('A miracle in the field of communication. Earn $15 and 10 XP when you close.','callout'),B(action('Send reply','@reply','send'))]:
+        [T('Choose an explanation. A miss costs 3 patience and one point of trust.','mono'),
+          ...explanations[p.id].map((line,i)=>explanation(styles[i],bit(d.explained,i)?'':'dialogue '+(i+3),line,bit(d.explained,i)?'close':'chat',bit(d.explained,i)?'dim':'')),
+          B(n('Skip','reply','back'))])
+    }
     case 'queue':return W('Incoming requests','mail',
       T('Backlog '+d.backlog+'  /  '+d.done+' closed  /  '+d.avoided+' handled by the team','mono'),
       freePlay||d.mode===12?T('This mode has a fixed schedule.'): [
@@ -269,7 +282,7 @@ export function app(name,d,context={}){
     case 'person':{
       const v=staff[a]
       return W(v.name,'people',P(a,v.bio,v.role),T('“'+(d.people[a]>=4?v.kind:d.escalated&&a===d.caller?v.escalation:v.talk)+'”','callout'),
-        M('Trust',d.people[a],10),B(n('Directory','staff','people'),a===d.caller&&n('Call','chat','chat')),again)
+        M('Trust',d.people[a],10),T('Previous calls   '+d.calls[a]+'     /     Prefers '+styles[preferences[a][0]],'mono'),B(n('Directory','staff','people'),a===d.caller&&n('Call','chat','chat')),again)
     }
     case 'break':return W('Rip off the lanyard','coffee',M('Patience',d.patience,100,'%'),T(d.buzz?'Caffeinated. Reduced stress for '+d.buzz+' more seconds.':'A break restores patience. The backlog keeps growing.'),
       B(b(d.coffee&&d.mode!==11?'Brewing '+d.coffee+'s':'Coffee +'+(bit(d.decor,4)?23:14),'coffee','','coffee'),
@@ -317,7 +330,7 @@ export function app(name,d,context={}){
     case 'report':{
       if(!d.stage)return app('ticket',d,context)
       if(d.stage===1)return W(d.shortcut?'Technically resolved':'Ticket closed',d.shortcut?'bolt':'check',
-        H(job.title),T(d.shortcut?p.consequence:'“'+(d.trust>=2?caller.kind:caller.talk)+'”',d.shortcut?'warn':'good'),
+        H(job.title),T(d.shortcut?p.consequence:'“'+(d.understood?preferences[d.caller][2]:d.trust>=2?caller.kind:caller.talk)+'”',d.shortcut?'warn':'good'),
         G('Receipt',[['Income','+'+money(d.earned)],['XP','+'+d.lastXp],['Streak',d.streak],['Trust',d.trust+'/10']]),
         d.badge&&[H('Promoted · '+grade),T('+$120 in departmental funding. Your personal salary remains unchanged.','good')],
         T((mode.goal?d.done+' / '+mode.goal:d.done)+' closed  /  '+(d.mode===13?'Pass the keyboard to technician '+(d.done%2+1)+'.':d.backlog+' waiting.'),'mono'),

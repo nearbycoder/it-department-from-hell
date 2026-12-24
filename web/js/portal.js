@@ -10,7 +10,7 @@ import {Saves,today} from './engine.js'
 const $=s=>document.querySelector(s)
 const $$=s=>Array.from(document.querySelectorAll(s))
 const time=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'})
-const sound=new Foley()
+const sound=new Foley(false)
 let audible=false,topZ=20,active='',noticeTimer
 const tray=$('#incoming'),bar=$('#taskbar')
 const sessions=new Map()
@@ -58,8 +58,25 @@ function startMenu(show=$('#start').hidden){
   $('#start').hidden=!show
   $('.os-start').setAttribute('aria-expanded',String(show))
 }
+// A minimized exercise owns its in-memory desk until its window is closed.
+function practice(w){
+  w.el.querySelector('iframe')?.contentWindow?.postMessage({
+    desk:'visibility',visible:w.id===active&&!w.el.hidden
+  },location.origin)
+}
+window.addEventListener('message',event=>{
+  if(event.origin!==location.origin||event.data?.desk!=='clock-out')return
+  for(const w of sessions.values()){
+    if(w.el.querySelector('iframe')?.contentWindow===event.source){hide(w.id,true);break}
+  }
+})
 function tasks(){
   $('#tasks').innerHTML=Array.from(sessions,([id,s])=>'<button data-task="'+id+'" aria-pressed="'+(id===active&&!s.el.hidden)+'" title="'+info[id][0]+'">'+pixel(info[id][1],19)+'<span>'+info[id][0]+'</span></button>').join('')
+  const tabs=$('#tasks'),selected=tabs.querySelector('[aria-pressed=true]')
+  if(selected){
+    const here=tabs.getBoundingClientRect(),rect=selected.getBoundingClientRect()
+    tabs.scrollLeft+=Math.min(0,rect.left-here.left)+Math.max(0,rect.right-here.right)
+  }
   for(const link of $$('nav button, .pins button'))link.classList.toggle('active',link.dataset.open===active)
 }
 function focus(id){
@@ -72,6 +89,7 @@ function focus(id){
   for(const [key,other] of sessions){
     other.el.classList.toggle('inactive',key!==id)
     if(key!==id)other.el.querySelector('video')?.pause()
+    practice(other)
   }
   tasks()
 }
@@ -81,7 +99,7 @@ function hide(id,close=false){
   w.el.querySelector('video')?.pause()
   if(close){
     w.el.remove();sessions.delete(id)
-  }else w.el.hidden=true
+  }else{w.el.hidden=true;practice(w)}
   if(id===active){
     active=''
     const back=Array.from(sessions.values()).filter(x=>!x.el.hidden).sort((a,b)=>+b.el.style.zIndex-+a.el.style.zIndex)[0]
@@ -117,10 +135,14 @@ function create(id){
 function render(w,href){
   const [id,arg]=href.split(' ')
   const body=w.body
-  if(w.href===href&&['room','build','trailer'].includes(id))return
+  if(w.href===href&&['room','build','trailer'].includes(id)){
+    if(id==='trailer')body.querySelector('video').play().catch(()=>{})
+    return
+  }
   w.href=href
   body.innerHTML=content(id,arg)
   body.scrollTop=0
+  body.querySelector('iframe')?.addEventListener('load',()=>practice(w))
   if(id==='shell')shell()
   if(id==='status')updateStatus()
   if(id==='trailer'){
@@ -152,6 +174,7 @@ function open(href){
   }
   if(id==='enable'||id==='mute'){
     audible=id==='enable'
+    sound.settings({volume:65},!audible)
     $('#speaker').innerHTML=icon(audible?'volume':'muted')
     soundFX('snap')
     href='sound'

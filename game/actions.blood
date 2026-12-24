@@ -111,6 +111,7 @@ fn Desk.valid(s: Desk) -> bool {
     if !s.console_valid() { return false }
     if s.disasterTime>32 || s.chain>3 { return false }
     for age in s.incidentAge { if age>32 { return false } }
+    if s.style>2 || s.explained>7 || s.understood>1 { return false }
     for v in s.response { if v>2 { return false } }
     for v in s.people { if v > 10 { return false } }
     for v in s.collection { if v > 1 { return false } }

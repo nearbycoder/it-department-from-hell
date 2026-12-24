@@ -161,16 +161,24 @@ export class Tablet{
     this.rect(0,628,W,61,'#282b33')
     this.write(state.feedback||objectName(d.held||d.hovering,d)||messages[d.message]||'Trigger or pinch to choose. A / X opens the ticket.',L,660,26,'#ffe697',W-60)
     this.rect(0,689,W,111,'#c1c1bc')
-    this.key(18,704,145,74,'Apps','@home')
-    this.key(173,704,175,74,d.stage?'Report':'Ticket','@ticket','main')
-    this.key(358,704,185,74,'Stations','@stations')
-    this.key(553,704,194,74,'Controls','@equipment')
+    if(state.paused){
+      this.key(18,704,145,74,'Pause','@pause')
+      this.key(173,704,175,74,'Guide','@guide')
+      this.key(358,704,185,74,'Settings','@settings')
+      this.key(553,704,194,74,'Games','@modes')
+    }else{
+      this.key(18,704,145,74,'Apps','@home')
+      this.key(173,704,175,74,d.stage?'Report':'Ticket','@ticket','main')
+      this.key(358,704,185,74,'Stations','@stations')
+      this.key(553,704,194,74,'Controls','@equipment')
+    }
     this.key(757,704,160,74,state.paused?'Resume':'Center',state.paused?'!resume':'!center')
     if(this.pages>1){
       this.key(930,704,70,74,'‹','!page -1')
       this.write((this.page+1)+'/'+this.pages,1054,745,29,black,90,'center')
       this.key(1110,704,70,74,'›','!page 1')
-    }else this.key(930,704,250,74,d.disasters?'Disasters':'Settings',d.disasters?'@incidents':'@settings',d.disasters?'alert':'')
+    }else if(state.paused)this.key(930,704,250,74,'Recenter','!center')
+    else this.key(930,704,250,74,d.disasters?'Disasters':'Settings',d.disasters?'@incidents':'@settings',d.disasters?'alert':'')
     this.renderer.setTexture(4,c.canvas)
     this.dirty=false
   }

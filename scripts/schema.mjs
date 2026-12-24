@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { parts, modes, ranks, decor, upgrades, companies } from '../content/catalog.mjs'
 import { problems,job } from '../content/problems.mjs'
+import { preferences, explanation } from '../content/calls.mjs'
 import { responses } from '../content/responses.mjs'
 import { apparatus, jobConsole } from '../content/consoles.mjs'
 import { stories } from '../content/stories.mjs'
@@ -14,6 +15,8 @@ export function schema(){
   assert.equal(new Set(stories.map(t=>t.title)).size,stories.length,'Duplicate ticket subject')
   for(const t of stories) assert(Object.hasOwn(job,t.type) && staff[t.person] && t.body, JSON.stringify(t))
   for(const p of problems) assert(stories.some(t=>t.type===p.id),'Missing story for '+p.id)
+  assert.equal(preferences.length,staff.length)
+  for(const p of problems)assert(explanation[p.id]?.length===3,'Missing handoff for '+p.id)
   assert.equal(new Set(problems.map(p=>p.id)).size,problems.length)
   assert(parts.length<=arrays.stock && staff.length<=arrays.people && disasters.length<=30)
   for(const d of disasters)assert(responses[d.id]?.length>=4&&disasters[d.next]&&effects.includes(d.effect),'Invalid incident '+d.id)
@@ -42,6 +45,7 @@ export function schema(){
   table('event_effect',disasters.map(d=>effects.indexOf(d.effect)))
   table('event_next',disasters.map(d=>d.next))
   table('price',upgrades.map(u=>u.price).concat(decor.map(d=>d.price)))
+  table('preference',preferences.map(v=>v[0]))
   table('grade',upgrades.map(u=>u.rank))
   table('rate',companies.map(u=>u.rate))
   table('office',companies.map(u=>u.room))

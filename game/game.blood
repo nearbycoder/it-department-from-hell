@@ -163,9 +163,11 @@ fn Game.inputs(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
             }
             continue
         }
+        if f.menu_open && g.lifts[i].id!=0 { g.release(mut w,i,Target {},false) }
         let down = a.select.down || a.grab.down
         let held = a.select.held || a.grab.held
         let h = g.scene.target(w,g.desk,a,f,g.lifts[i].id)
+        if f.menu_open && h.id!=200 { h=Target {} }
         if h.id!=0 {
             g.desk.hovering=h.id
             if h.id==200 {
@@ -179,7 +181,7 @@ fn Game.inputs(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         } else { g.hands.beams[i].hide(mut w) }
         let buttons = f.hands[i].buttons
         if vr && (buttons & bxr.abi.BTN_SECONDARY)!=0 && (g.pressed[i] & bxr.abi.BTN_SECONDARY)==0 { g.desk.act(ACT_RECENTER) }
-        if vr && (buttons & bxr.abi.BTN_PRIMARY)!=0 && (g.pressed[i] & bxr.abi.BTN_PRIMARY)==0 { g.desk.focus_panel(32,h) }
+        if vr && !f.menu_open && (buttons & bxr.abi.BTN_PRIMARY)!=0 && (g.pressed[i] & bxr.abi.BTN_PRIMARY)==0 { g.desk.focus_panel(32,h) }
         g.pressed[i]=buttons
         if g.lifts[i].id!=0 {
             if !held { g.release(mut w,i,h,true) }

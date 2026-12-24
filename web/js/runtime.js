@@ -155,7 +155,10 @@ export class Workplace{
     this.frames++
     const running=!game.paused&&!game.asleep
     if(running)this.time+=dt
-    if(!this.xr&&this.ctrl)this.ctrl.write(x.input,this.canvas.width,this.canvas.height,running?dt:0)
+    // Blood XR uses a zero control delta to discard stale taps on session changes.
+    // The first animation frame can already have a fresh press and release in its queue.
+    if(!this.xr&&this.ctrl)this.ctrl.write(x.input,this.canvas.width,this.canvas.height,running?Math.max(dt,1e-6):0)
+    x.input[abi.IN_MENU_OPEN]=running?0:1
     sim.frame(running?dt:0,this.time)
     if(this.xr)for(let i=0,at=0;i<x.out[abi.OUT_EVENTS];i++,at+=abi.EVENT_STRIDE){
       if(x.events[at]===abi.EVENT_HAPTIC)this.input.pulse(x.events[at+1],x.eventFloats[at+2],x.eventFloats[at+3])
@@ -173,7 +176,7 @@ export class Workplace{
   }
   flat(now){
     if(this.xr)return
-    if(!document.hidden&&(!this.game.paused||this.game.dirty||!this.last)){
+    if(!document.hidden&&!this.game.asleep&&(!this.game.paused||this.game.dirty||!this.last)){
       try{
         this.advance(now)
         if(this.gl&&!this.gl.lost)this.gl.drawFlat(this.sim.x)

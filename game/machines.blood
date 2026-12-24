@@ -170,6 +170,13 @@ fn Scene.copier(mut room: Scene, mut w: bxr.World) {
     k.b(mut w, page, ZERO, v(0.289, 0.005, 0.121), WHITE)
     k.label(mut w, page, 24, v(0.0, 0.003, 0.0), 0.279, 0.111, rx(-HALF))
     room.bind(w, page, PRINT_HEAD)
+    // The rollers pitch copies onto the two stacks. Reuse three physical sheets.
+    for j in 0..3u32 {
+        let flying = k.group(mut w, p, ZERO)
+        k.b(mut w, flying, ZERO, v(0.217, 0.002, 0.281), WHITE)
+        k.label(mut w, flying, 21+j, v(0.0,0.0018,0.0), 0.211, 0.276, rx(-HALF))
+        room.bind(w, flying, EJECT, j)
+    }
     let inner = k.group(mut w, p, v(-0.087, 0.142, 0.218))
     k.b(mut w, inner, ZERO, v(0.442, 0.174, 0.039), INK, 0.011)
     let toner = k.group(mut w, inner, v(-0.012, 0.02, 0.025))

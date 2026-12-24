@@ -16,7 +16,8 @@ const scenario=params.get('case')
 const demo=params.get('demo')
 const entry=modes.findIndex(v=>v.id===(params.get('mode')||demo))
 const mode=entry<0?0:entry
-const preview=Boolean(demo||scenario!==null)
+const embedded=params.has('embed')&&parent!==window
+const preview=Boolean(embedded||demo||scenario!==null)
 const seedFor=i=>i===12?today():crypto.getRandomValues(new Uint32Array(1))[0]||1
 const canvas=document.getElementById('world')
 const boot=document.getElementById('boot')
@@ -50,7 +51,7 @@ class Shift{
     this.xr=false
     this.saving=0
     this.pan=0
-    this.saved=i=>!!this.saves.read(i,today())
+    this.saved=i=>!embedded&&!!this.saves.read(i,today())
   }
   screen(key=this.panel||'ticket'){
     return app(key,this.d,{...this.rt.metrics,peer:this.peer,saved:this.saved})
@@ -104,6 +105,11 @@ class Shift{
     }
   }
   bind(){
+    if(embedded)window.addEventListener('message',event=>{
+      if(event.origin!==location.origin||event.source!==parent||event.data?.desk!=='visibility')return
+      this.minimized=!event.data.visible
+      this.visibility()
+    })
     document.addEventListener('visibilitychange',()=>this.visibility())
     window.addEventListener('pagehide',()=>{this.save();this.partner?.close()})
     window.addEventListener('pageshow',()=>this.visibility())
@@ -126,7 +132,7 @@ class Shift{
     },true)
   }
   visibility(){
-    this.asleep=this.rt.xr?this.rt.xr.session.visibilityState==='hidden':document.hidden
+    this.asleep=this.rt.xr?this.rt.xr.session.visibilityState==='hidden':document.hidden||!!this.minimized
     this.rt.last=0
     this.sound.settings(this.d,this.asleep||this.paused)
     if(this.asleep)this.save()
@@ -263,17 +269,18 @@ class Shift{
         case '!exitvr':this.rt.xr?.end();break
         case '!home':
           this.save()
-          if(this.rt.xr)this.rt.xr.end().then(()=>location.assign('./'))
-          else location.assign('./')
+          const home=()=>embedded?parent.postMessage({desk:'clock-out'},location.origin):location.assign('./')
+          if(this.rt.xr)this.rt.xr.end().then(home)
+          else home()
           return
         case '!mode':case '!reset':
           this.save()
           this.partner?.close()
-          this.preview=false
-          this.start(a,name==='!reset')
-          history.replaceState(null,'','play.html?mode='+modes[a].id)
+          this.preview=embedded
+          this.start(a,embedded||name==='!reset')
+          history.replaceState(null,'',embedded?'play.html?embed&demo='+modes[a].id:'play.html?mode='+modes[a].id)
           if(this.xr||this.rt.metrics.flat)this.openPanel(this.panel||'ticket',false)
-          this.notice('Clocked in · '+modes[a].name)
+          this.notice((embedded?'Practice · ':'Clocked in · ')+modes[a].name)
           break
         case '!pair':this.pair();break
         default:

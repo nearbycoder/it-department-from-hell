@@ -20,6 +20,7 @@ export const fields = {
   // Printer & terminal
   hatch:0,pages:0,jam:0,guide:1,ink:1,ghost:0,ritual:0,printTest:0,
   step:0,config:0,probe:0,process:0,verified:0,active:0,
+  style:0,explained:0,understood:0,
   // Isolated console editor. A permission mask, ordered conveyor or tiny load balancer.
   changes:0,orderLen:0,fromPool:0,validated:0,cutoff:0,forecast:0,edits:0,
   // Host coordinates are transient. These are excluded from saves and co-op.
@@ -27,7 +28,7 @@ export const fields = {
 }
 export const arrays = {
   queue:4,installed:7,stock:36,collection:36,savedBuild:7,
-  plugs:5,route:5,bays:4,plan:4,load:3,limit:3,people:16,history:8,stats:8,placement:8,layoutKeys:6,readout:6,orderLog:5,traffic:3,headroom:3,response:15,incidentAge:15
+  plugs:5,route:5,bays:4,plan:4,load:3,limit:3,people:16,history:8,stats:8,placement:8,layoutKeys:6,readout:6,orderLog:5,traffic:3,headroom:3,response:15,incidentAge:15,calls:16
 }
 export const actions = [
   'start','station','tool','scan','dialogue','hint','defer','shortcut','close','next','verify','selectCase',
@@ -75,5 +76,6 @@ export const messages = [
  'Open the change editor before applying.', 'Changes staged.', 'That plan fails the check. Review the evidence.', //144
  'Change validated. Apply it at the console.', 'Nothing is running on that worker.', 'Plan reset.', //147
  'Choose the affected node in the trace.', 'Finish the plan before applying.',
- 'Recovery step accepted.', 'Out of order. The incident is spreading.', 'Incident stopped at its source.'
+ 'Recovery step accepted.', 'Out of order. The incident is spreading.', 'Incident stopped at its source.',
+ 'They got it. Trust improved.', 'They asked for that again in another language.', 'Explanation already on file.'
 ]

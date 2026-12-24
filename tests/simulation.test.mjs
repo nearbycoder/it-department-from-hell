@@ -153,3 +153,35 @@ test('ports are exclusive and every dependency goes offline when the UPS trips',
   assert.equal(d.network,255)
   sim.dispose()
 })
+
+test('each caller has a preferred handoff and repeat explanations cannot farm trust',async()=>{
+  const {preferences,explanation}=await import('../content/calls.mjs')
+  const s=game()
+  const visited=new Set()
+  for(const [id,ticket] of stories.entries()){
+    const d=s.start(1,452+id,id)
+    assert.equal(d.style,preferences[ticket.person][0])
+    visited.add(ticket.person)
+    assert(explanation[ticket.type][d.style].length>10)
+    s.send('dialogue',3+d.style)
+    assert.equal(d.understood,0)
+    solve(s,{includeClose:false})
+    const bad=(d.style+1)%3
+    s.send('dialogue',bad+3)
+    assert.equal(d.understood,0)
+    const last=d.patience
+    s.send('dialogue',bad+3)
+    assert.equal(d.patience,last)
+    s.send('dialogue',d.style+3)
+    assert.equal(d.understood,1)
+    const before=d.trust
+    s.send('dialogue',d.style+3)
+    assert.equal(d.trust,before)
+    s.send('close',0)
+    assert.equal(d.calls[ticket.person],1)
+    assert.equal(d.people[ticket.person],d.trust)
+    assert(d.lastXp>=42)
+  }
+  assert.equal(visited.size,preferences.length)
+  s.dispose()
+})
