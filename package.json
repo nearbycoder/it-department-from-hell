@@ -1,0 +1,21 @@
+{
+  "name": "it-department-from-hell",
+  "version": "1.0.0",
+  "description": "Clock in at HellDesk. A satirical IT support simulator built in Blood and Blood XR.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "repository": "github:nearbycoder/it-department-from-hell",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "compile": "node scripts/build.mjs --compile",
+    "dev": "node scripts/dev.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "e2e": "node --test --test-concurrency=1 tests/browser/*.test.mjs"
+  },
+  "devDependencies": {
+    "iwer": "2.10.0",
+    "playwright-core": "1.66.1"
+  }
+}

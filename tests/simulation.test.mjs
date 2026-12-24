@@ -1,0 +1,155 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Experience} from '../dist/host/core.js'
+import {Simulation, offsets, Saves, today} from '../dist/js/engine.js'
+import {stories} from '../content/stories.mjs'
+import {modes,parts} from '../content/catalog.mjs'
+import {problems,job} from '../content/problems.mjs'
+import {solve} from './solver.mjs'
+const module = new WebAssembly.Module(readFileSync('dist/department.wasm'))
+const game = ()=>new Simulation(Experience.of(module))
+test('standalone Blood module, no imports',()=>assert.deepEqual(WebAssembly.Module.imports(module),[]))
+test('all authored tickets can be solved, and all have a shortcut',()=>{
+  const sim=game()
+  assert(stories.length>=250)
+  for(const [id,s] of stories.entries()){
+    for(const seed of [12345+id,71344+id,899134+id]){
+      const d=sim.start(1,seed,id)
+      sim.send('setting',0,0)
+      assert.equal(d.job,job[s.type])
+      assert.equal(d.scenario,id)
+      assert(sim.restore(sim.snapshot()),'valid initial save '+id)
+      sim.send('verify')
+      assert.equal(d.verified,0,s.type+' already solved')
+      solve(sim)
+      assert(d.earned>0)
+      const result=sim.snapshot()
+      assert(sim.restore(result))
+      assert.deepEqual(sim.snapshot(),result)
+    }
+    const d=sim.start(1,id+792,id)
+    sim.send('shortcut')
+    assert.equal(d.workarounds,1)
+    assert(d.uptime<100)
+    assert.equal(d.verified,0)
+  }
+  sim.dispose()
+})
+test('all shifts, including a full career, promotion and takeover',()=>{
+  const sim=game()
+  for(const [i,m] of modes.entries()){
+    const d=sim.start(i,20261224)
+    if(i===10||i===11){assert.equal(d.chill,1);assert.equal(d.backlog,0);continue}
+    sim.send('setting',0,0)
+    const count=m.goal||(i===0?55:17)
+    for(let j=0;j<count;j++){
+      solve(sim)
+      assert.equal(d.done,j+1)
+      sim.send('next')
+      if(d.stage===2)sim.send('next')
+      if(j<count-1)assert.equal(d.stage,0,m.name)
+    }
+    if(m.goal)assert.equal(d.stage,3,m.name)
+    if(i===0){
+      assert.equal(d.rank,8)
+      sim.send('buy',8);sim.send('buy',9)
+      assert.equal(d.company,5)
+      assert.equal(d.room,2)
+    }
+  }
+  sim.dispose()
+})
+test('daily seeds, snapshots, malformed data and independent storage',()=>{
+  const sim=game(), other=game()
+  const storage=new Map()
+  const store=new Saves({setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)})
+  assert.equal(today(new Date('2026-12-25T00:01:00Z')),20261225)
+  const seed=20261225
+  sim.start(12,seed);other.start(12,seed)
+  assert.deepEqual(sim.snapshot(),other.snapshot())
+  sim.send('dialogue',1)
+  sim.send('buy',10)
+  assert(store.write(sim))
+  assert(other.restore(store.read(12,seed)))
+  assert.equal(store.read(12,seed+1),null)
+  assert.deepEqual(sim.snapshot(),other.snapshot())
+  assert(!sim.restore([]));assert(!sim.restore(null))
+  for(const key of ['job','mode','station','stage','caller','room','company','tool','source','rank','deskHeight','trust']){
+    const bad=sim.snapshot()
+    bad[offsets[key]]=0xffffffff
+    assert(!sim.restore(bad))
+  }
+  assert.deepEqual(sim.snapshot(),other.snapshot())
+  sim.dispose();other.dispose()
+})
+test('bench enforces isolation, cooling, family and PSU headroom',()=>{
+  const sim=game(), d=sim.start(10,345)
+  const a=(...args)=>sim.send(...args)
+  a('selectPart',9);a('slot',1);assert.equal(d.message,11)
+  a('selectPart',22);a('slot',0)
+  a('selectPart',9);a('slot',1);assert.equal(d.message,13)
+  for(let i=1;i<6;i++){a('selectPart',i===4?5:22+i);a('slot',i)}
+  a('selectPart',28);a('slot',6);assert.equal(d.message,17)
+  a('paste');a('slot',6)
+  assert.equal(d.boot,4)
+  for(let i=0;i<4;i++)a('wire',i)
+  a('power')
+  assert.equal(d.boot,5);assert.equal(d.pcOn,0)
+  a('slot',4);a('selectPart',26);a('slot',4)
+  for(let i=0;i<4;i++)a('wire',i)
+  a('power');a('bench')
+  assert.equal(d.boot,0)
+  assert.equal(d.points,Array.from(d.installed).reduce((n,id)=>n+parts[id].score,0))
+  a('slot',2);assert.equal(d.message,4)
+  a('saveBuild');a('power');a('slot',2);a('loadBuild')
+  assert.deepEqual(d.installed,d.savedBuild)
+  sim.dispose()
+})
+test('clock, containment, load shedding and stress-free settings',()=>{
+  const sim=game(), d=sim.start(2,1)
+  assert(d.disasters & 8)
+  for(let i=0;i<34;i++)sim.frame(1)
+  assert(d.chain>0 && d.disasters & 1)
+  assert(d.heat>=65)
+  const before=d.patience
+  sim.send('coffee');assert(d.patience>before)
+  sim.send('setting',0,1)
+  assert.equal(d.disasters,0)
+  const sec=d.seconds
+  for(let i=0;i<500;i++)sim.frame(1)
+  assert.equal(d.patience,100)
+  assert.equal(d.stage,0)
+  assert.equal(d.seconds,sec)
+  sim.send('setting',0,0)
+  for(let i=0;i<500;i++)sim.frame(1)
+  assert.equal(d.stage,4)
+  sim.dispose()
+})
+test('each workplace flag is meaningful and the player cannot double-spend',()=>{
+  const sim=game(), d=sim.start(0,999)
+  sim.send('buy',0)
+  assert.equal(d.cash,70)
+  sim.send('buy',0);assert.equal(d.cash,70)
+  sim.send('buy',8);assert.equal(d.perks,1)
+  sim.send('decorate',0);assert.equal(d.cash,55)
+  assert.equal(d.decor,1)
+  sim.send('decorate',0);assert.equal(d.owned,1);assert.equal(d.decor,0)
+  sim.send('dialogue',1)
+  const trust=d.trust
+  sim.send('dialogue',1);assert.equal(d.trust,trust)
+  assert.equal(d.message,89)
+  sim.dispose()
+})
+test('ports are exclusive and every dependency goes offline when the UPS trips',()=>{
+  const sim=game(),d=sim.start(1,71,0)
+  assert.equal(d.network,255)
+  sim.send('source',0);sim.send('port',2)
+  assert.equal(new Set(d.plugs).size,5)
+  assert.equal(d.network & 128,0)
+  sim.send('rack')
+  assert.equal(d.network,0)
+  sim.send('rack');sim.send('source',0);sim.send('port',0)
+  assert.equal(d.network,255)
+  sim.dispose()
+})

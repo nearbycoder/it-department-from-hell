@@ -1,0 +1,272 @@
+/// Queue director, case evidence, branching callers and alternative outcomes.
+namespace hell
+
+fn Desk.accepts(s: Desk, k: u32) -> bool {
+    if s.mode == MODE_PC { return k == JOB_BUILD }
+    if s.mode == MODE_PRINTER { return k == JOB_GHOST }
+    if s.mode == MODE_CABLES { return job_station(k) == 2 }
+    if s.mode == MODE_SERVER { return job_station(k) == 3 || k == JOB_CASCADE || k == JOB_BACKUP }
+    if s.mode == MODE_AI { return k == JOB_AGENT || k == JOB_SHEETS || k == JOB_MINER || k == JOB_CLOUD || k == JOB_BACKUP }
+    if s.mode == MODE_FRIDAY { return k == JOB_DEPLOY || k == JOB_PIPELINE || k == JOB_BACKUP || k == JOB_CASCADE }
+    if s.mode == MODE_ENTERPRISE { return k == JOB_PERMISSION || k == JOB_FIREWALL || k == JOB_MAIL || k == JOB_BOARD || k == JOB_RAID || k == JOB_ROUTE || k == JOB_OS }
+    if s.mode == MODE_CAREER { return job_rank(k) <= s.rank }
+    if s.mode == MODE_STARTUP { return job_rank(k) <= 2 || k == JOB_CLOUD || k == JOB_DEPLOY }
+    true
+}
+
+fn Desk.choose_story(mut s: Desk, desired: u32) -> u32 {
+    // Reservoir sample over eligible stories. Avoid the current problem and recently resolved tickets.
+    let seen: u32 = 0
+    let result: u32 = 0
+    let fallback: u32 = 0
+    for i in 0..STORY_COUNT {
+        let k = story_job(i)
+        if desired < JOB_COUNT { if k != desired { continue } }
+        else if !s.accepts(k) { continue }
+        fallback = i
+        if s.serial > 0 && i == s.scenario { continue }
+        let duplicate = false
+        for item in s.queue { if item == i + 1 { duplicate = true } }
+        for item in s.history { if item == i + 1 { duplicate = true } }
+        if duplicate { continue }
+        if desired >= JOB_COUNT && s.job == k && s.serial > 0 && s.mode != MODE_PRINTER && s.mode != MODE_PC { continue }
+        seen += 1
+        if s.roll(seen) == 0 { result = i }
+    }
+    if seen == 0 { fallback } else { result }
+}
+
+fn Desk.draw_ticket(mut s: Desk) -> u32 {
+    // A short guided induction. All later shifts include the open queue.
+    let n = s.order
+    s.order += 1
+    if s.mode == MODE_CAREER {
+        let intro: [u32; 5] = [JOB_MONITOR, JOB_PRINT, JOB_PASSWORD, JOB_RAM, JOB_CABLE]
+        if n == 0 { return 0 }
+        if n == 1 { return 120 }
+        if n < 5 { return s.choose_story(intro[n.to_u64()]) }
+        if n % 4 == 1 && s.rank > 0 {
+            let promote: [u32; 9] = [JOB_MOUSE, JOB_CPU, JOB_RACK, JOB_DNS, JOB_DEPLOY, JOB_CASCADE, JOB_MIGRATE, JOB_AGENT, JOB_CLOUD]
+            return s.choose_story(promote[s.rank.to_u64()])
+        }
+    }
+    if s.mode == MODE_SERVER && n < 6 {
+        let server: [u32; 6] = [JOB_RACK, JOB_BUS, JOB_HEAT, JOB_RAID, JOB_BACKUP, JOB_CASCADE]
+        return s.choose_story(server[n.to_u64()])
+    }
+    if s.mode == MODE_FRIDAY && n < 4 {
+        let deploys: [u32; 4] = [JOB_DEPLOY, JOB_PIPELINE, JOB_BACKUP, JOB_CASCADE]
+        return s.choose_story(deploys[n.to_u64()])
+    }
+    if s.mode == MODE_AI && n < 5 {
+        let agents: [u32; 5] = [JOB_AGENT, JOB_SHEETS, JOB_CLOUD, JOB_MINER, JOB_BACKUP]
+        return s.choose_story(agents[n.to_u64()])
+    }
+    if s.mode == MODE_PRINTER { return 130 + (s.seed % 5 + n % 5) % 5 }
+    if s.mode == MODE_PC { return 80 + n % 5 }
+    if s.mode == MODE_CABLES && n < 5 {
+        let cables: [u32; 5] = [JOB_CABLE, JOB_SWITCH, JOB_LOOP, JOB_CABLE, JOB_LOOP]
+        return s.choose_story(cables[n.to_u64()])
+    }
+    s.choose_story(JOB_COUNT)
+}
+
+fn Desk.issue(mut s: Desk, story: u32) {
+    s.stage = 0
+    s.serial += 1
+    s.scenario = story % STORY_COUNT
+    s.job = story_job(s.scenario)
+    s.variant = s.roll(1000000)
+    s.caller = story_caller(s.scenario)
+    s.age = 0
+    s.scanned = 0
+    s.chat = 0
+    s.trust = s.people[s.caller.to_u64()]
+    s.escalated = 0
+    s.shortcut = 0
+    s.errors = 0
+    s.paid = 0
+    s.earned = 0
+    s.lastXp = 0
+    s.approval = 0
+    s.complication = 0
+    s.showHint = 0
+    s.active = 0
+    s.badge = 0
+    s.tool = 0
+    s.step = 0
+    s.config = 0
+    s.probe = 1 + s.variant / 9 % 3
+    s.process = 0
+    s.verified = 0
+    s.urgency = if s.mode == MODE_FRIDAY { 3 } else { 1 + s.variant / 19 % 3 }
+    // The caller may have moved desks, booked a demo or tripped a second fault.
+    if s.done > 1 && !s.workshop() && (s.variant % 6 == 0 || s.mode == MODE_ENTERPRISE) {
+        s.complication = 1 + s.variant / 13 % 3
+    }
+    s.station = job_station(s.job)
+    if s.free_build() { s.station = 1 }
+    if job_station(s.job) == 1 || s.free_build() || s.serial == 1 { s.prepare_pc() }
+    s.prepare_network()
+    s.prepare_devices()
+    if s.has_perk(0) == 1 { s.scanned = 1 }
+    if s.urgency == 3 && s.done != 0 { s.frustrate(2) }
+    s.say(0, if s.free_build() { 0 } else { 7 })
+}
+
+fn Desk.reset(mut s: Desk, mode: u32, seed: u32, pick: u32) {
+    let first = Desk {
+        mode: mode % MODE_COUNT, seed: seed, rng: std.num.max(seed, 1), chill: s.chill, volume: s.volume,
+        deskHeight: s.deskHeight, movement: s.movement, turn: s.turn, reach: s.reach, lefty: s.lefty,
+        quality: s.quality, comfort: s.comfort, snap: s.snap, revision: s.revision
+    }
+    s = first
+    s.rank = mode_rank(s.mode)
+    s.xp = promotion(s.rank)
+    s.cash = mode_budget(s.mode)
+    s.company = if mode == MODE_STARTUP { 1 } else if mode == MODE_ENTERPRISE { 2 } else if mode == MODE_SERVER { 3 } else { 0 }
+    s.room = office(s.company)
+    s.os = s.room
+    s.backlog = if s.workshop() { 0 } else if mode == MODE_ENDLESS { 6 } else { 2 }
+    if s.workshop() {
+        s.chill = 1
+        for i in 0..5u32 { s.issue_kit(i) }
+    } else { s.issue_kit(1) }
+    if s.free_build() { s.perks = 1023; s.owned = 65535; s.decor = 15 }
+    s.start_network()
+    let head = if pick > 0 && pick <= STORY_COUNT { pick - 1 } else { s.draw_ticket() }
+    s.issue(head)
+    for i in 0..4u64 {
+        let n = s.draw_ticket()
+        s.queue[i] = n + 1
+    }
+    if mode == MODE_DAILY || mode == MODE_FRIDAY || mode == MODE_AI {
+        let alarm = if mode == MODE_FRIDAY { 3 } else if mode == MODE_AI { 5 } else { s.roll(DISASTER_COUNT) }
+        s.incident(alarm)
+    }
+}
+
+fn Desk.cycle(mut s: Desk, offset: u32, defer: bool) {
+    let slot = std.num.min(offset, 3).to_u64()
+    let next = s.queue[slot] - 1
+    if defer {
+        s.queue[slot] = s.scenario + 1
+        s.backlog = std.num.min(99, s.backlog + 1)
+        s.frustrate(3)
+    } else {
+        for i in slot..3u64 { s.queue[i] = s.queue[i + 1] }
+        let n = s.draw_ticket()
+        s.queue[3] = n + 1
+    }
+    s.issue(next)
+    if defer { s.say(72, 7) }
+}
+
+fn Desk.dialogue(mut s: Desk, reply: u32) {
+    if reply > 2 || (s.chat & bit(reply)) != 0 { s.say(89, 1); return }
+    s.chat = s.chat | bit(reply)
+    if reply == 0 {
+        s.scanned = 1
+        if s.complication == 1 { s.complication = 0 }
+        s.say(71, 1)
+    } else if reply == 1 {
+        s.trust = std.num.min(10, s.trust + 1)
+        s.relax(3)
+        if s.complication == 2 { s.complication = 0 }
+        s.say(69, 1)
+    } else {
+        s.trust = minus(s.trust, 1)
+        s.relax(6)
+        s.escalated = 1
+        if s.caller % 2 == 0 { s.complication = 3 }
+        s.say(70, 7)
+    }
+}
+fn Desk.solved(s: Desk) -> bool {
+    let room = job_station(s.job)
+    if room == 0 { return s.device_done() }
+    if room == 1 { return s.pcOn != 0 && s.boot == 0 && s.points > 0 && s.points >= s.target }
+    if room == 2 { return s.routed() && s.clips == 31 }
+    if room == 3 { return s.rack_ready() }
+    if room == 4 { return s.printer_ready() && s.printTest != 0 }
+    s.step == 3
+}
+
+fn Desk.verify(mut s: Desk) {
+    if s.free_build() { return }
+    if s.mode == MODE_ENTERPRISE && s.approval < 2 { s.say(74, 7); return }
+    if s.complication != 0 { s.say(if s.complication == 3 { 74 } else { 71 }, 1); return }
+    if s.disasters != 0 && s.chill == 0 { s.say(136, 7); return }
+    if !s.solved() {
+        let msg: u32 = 75
+        if s.station == 1 && s.boot == 0 && s.points == 0 { msg = 24 }
+        if s.station == 3 && s.heat >= 65 { msg = 109 }
+        if s.station == 3 && s.rebuild > 0 { msg = 96 }
+        s.say(msg, 1)
+        return
+    }
+    s.verified = 1
+    s.say(76, 6)
+}
+
+fn Desk.close_ticket(mut s: Desk, choice: u32) {
+    if s.free_build() || s.stage != 0 { return }
+    let skip = choice == 2
+    if !skip && (s.verified != 1 || !s.solved()) { s.say(75, 1); return }
+    if skip && s.mode == MODE_PC { s.say(104, 1); return }
+    s.shortcut = flag(skip)
+    let effort = 1 + job_rank(s.job)
+    let pre = s.rank
+    s.lastXp = if skip { 6 } else { 24 + effort * 3 + 5 * flag(s.errors == 0) + 4 * flag(choice == 0) }
+    if skip {
+        s.streak = 0
+        s.workarounds += 1
+        s.earned = 12
+        s.uptime = minus(s.uptime, 15)
+        s.trust = minus(s.trust, 1)
+        s.backlog = std.num.min(99, s.backlog + 2)
+        if s.workarounds % 2 == 0 && s.chill == 0 { s.incident((s.job + s.workarounds) % DISASTER_COUNT) }
+    } else {
+        s.streak += 1
+        s.uptime = std.num.min(100, s.uptime + 8)
+        if choice == 0 { s.trust = std.num.min(10, s.trust + 1) } else { s.relax(5) }
+        s.earned = (34 + effort * 8 + s.trust * 3 + std.num.min(s.streak, 10) * 2 + 15 * flag(s.meeting == 4)) * rate(s.company) / 100
+        s.relax(6 + 5 * flag(s.meeting == 3))
+        s.backlog = minus(s.backlog, 1)
+        s.stats[0] += 1
+    }
+    s.people[s.caller.to_u64()] = s.trust
+    s.cash += s.earned
+    s.xp += s.lastXp
+    s.done += 1
+    s.chill = if s.workshop() { 1 } else { s.chill }
+    if s.mode == MODE_CAREER {
+        while s.rank < 8 && s.xp >= promotion(s.rank + 1) { s.rank += 1 }
+        s.badge = flag(pre < s.rank)
+        if s.badge != 0 {
+            s.cash += 120
+            if s.rank == 3 { s.room = 1 }
+            if s.rank == 5 { s.room = 2 }
+        }
+    }
+    for i in 0..7u64 { s.history[7 - i] = s.history[6 - i] }
+    s.history[0] = s.scenario + 1
+    s.stage = 1
+    s.say(if skip { 77 } else { 60 }, if skip { 7 } else { 12 })
+}
+
+fn Desk.next(mut s: Desk) {
+    if s.stage == 1 {
+        if mode_goal(s.mode) > 0 && s.done >= mode_goal(s.mode) { s.stage = 3; s.say(60, 12); return }
+        if s.mode == MODE_CAREER && s.done % 5 == 0 { s.stage = 2; s.say(60, 12); return }
+    } else if s.stage == 2 {
+        s.day += 1
+        s.meeting = s.roll(6)
+        s.relax(25)
+        s.uptime = std.num.min(100, s.uptime + 12)
+        s.backlog = std.num.max(s.backlog, 2)
+        s.cash += 30
+        s.seconds = 0
+    } else { return }
+    s.cycle(0, false)
+}

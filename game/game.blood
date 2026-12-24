@@ -1,0 +1,21 @@
+/// IT Department From Hell. One Blood world and one simulation on every target.
+namespace hell
+pub const WANTS: u32 = bxr.abi.WANT_VR | bxr.abi.WANT_HANDS | bxr.abi.WANT_NO_MENU
+
+pub struct Game {
+    desk: Desk
+    seconds_left: f32 = 0.0
+}
+
+pub fn setup(mut w: bxr.World) -> Game {
+    let s = Desk {}
+    s.reset(0, 1, 0)
+    Game { desk: s }
+}
+pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    g.seconds_left += f.dt
+    if g.seconds_left >= 1.0 {
+        g.seconds_left -= 1.0
+        g.desk.tick()
+    }
+}

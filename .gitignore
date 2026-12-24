@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.local/
+.blood/
+.vercel/
+.env*
+.DS_Store
+*.log
+*.fresh
+playwright-report/
+test-results/

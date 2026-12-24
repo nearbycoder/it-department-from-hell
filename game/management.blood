@@ -1,0 +1,154 @@
+/// The clock runs only during an active shift. A player can suspend it without losing the case.
+namespace hell
+
+fn Desk.incident(mut s: Desk, index: u32) {
+    if s.chill == 1 || s.workshop() { return }
+    let i = index % DISASTER_COUNT
+    if (s.disasters & bit(i)) != 0 { return }
+    if i == 9 && s.has_perk(5) != 0 { s.avoided += 1; return }
+    s.disasters = s.disasters | bit(i)
+    s.lastDisaster = i
+    s.disasterTime = 0
+    let effect = event_effect(i)
+    if effect == FX_HEAT { s.heat = std.num.max(74, s.heat) }
+    if effect == FX_MONEY { s.replicas = s.cap }
+    if effect == FX_QUEUE { s.backlog = std.num.min(99, s.backlog + 3) }
+    if effect == FX_PAPER { s.pages = 14000; s.jam = 1; s.printTest = 0 }
+    if effect == FX_STRESS { s.frustrate(6) }
+    if effect == FX_OUTAGE { s.uptime = minus(s.uptime, 6) }
+    s.say(if s.chain > 0 { 79 } else { 78 }, if effect == FX_PAPER { 8 } else { 9 })
+}
+
+fn Desk.contain(mut s: Desk, i: u32, response: u32) {
+    if i >= DISASTER_COUNT || (s.disasters & bit(i)) == 0 { s.say(66, 1); return }
+    // Sending an on-call tech is quicker but the invoice is real inside the simulation.
+    if response != 0 {
+        if !s.spend(25) { return }
+    } else { s.frustrate(3) }
+    s.disasters -= bit(i)
+    if s.disasters == 0 { s.chain = 0 }
+    let effect = event_effect(i)
+    if effect == FX_HEAT { s.fan = 1 }
+    if effect == FX_MONEY { s.replicas = 2; s.cap = 3 }
+    if effect == FX_QUEUE { s.backlog = minus(s.backlog, 2) }
+    if effect == FX_PAPER { s.pages = 0; if job_station(s.job) != 4 { s.jam = 0 } }
+    if effect == FX_OUTAGE { s.uptime = std.num.min(100, s.uptime + 5) }
+    s.stats[4] += 1
+    s.say(65, 12)
+}
+
+fn Desk.buy(mut s: Desk, n: u32) {
+    if n >= 26 { return }
+    if n < 10 {
+        if s.has_perk(n) == 1 { s.say(29, 1); return }
+        if s.rank < grade(n) { s.say(28, 1); return }
+        if n == 9 && s.has_perk(8) == 0 { s.say(94, 1); return }
+        if !s.spend(price(n)) { return }
+        s.perks = s.perks | bit(n)
+        if n == 0 { s.scanned = 1 }
+        if n == 2 || n == 7 { s.team += 1 }
+        if n == 8 || n == 9 { s.company = n - 4; s.room = office(s.company) }
+    } else {
+        let f = bit(n - 10)
+        if (s.owned & f) != 0 { s.say(29, 1); return }
+        if !s.spend(price(n)) { return }
+        s.owned = s.owned | f
+        s.decor = s.decor | f
+        s.relax(4)
+        if n == 18 { s.deskHeight = 20 }
+    }
+    s.say(26, 2)
+}
+
+fn Desk.personal(mut s: Desk, action: u32, a: u32, b: u32) {
+    if action == ACT_COFFEE {
+        if (s.disasters & 1024) != 0 { s.say(100, 1); return }
+        if s.coffee > 0 && s.mode != MODE_ASMR { s.say(62, 1); return }
+        s.relax(if s.decorated(4) { 23 } else { 14 })
+        s.coffee = if s.decorated(4) { 40 } else { 65 }
+        s.buzz = 20
+        s.stats[3] += 1
+        s.say(61, 10)
+    } else if action == ACT_BREAK {
+        if s.breakTime > 0 { s.say(64, 1); return }
+        s.relax(26)
+        s.breakTime = 80
+        s.backlog = std.num.min(99, s.backlog + flag(s.chill == 0))
+        if s.mode == MODE_FRIDAY && s.chill == 0 { s.seconds += 20 }
+        s.say(63, 5)
+    } else if action == ACT_CONTAIN { s.contain(a, b) }
+    else if action == ACT_BUY { s.buy(a) }
+    else if action == ACT_DECORATE && a < 16 {
+        if (s.owned & bit(a)) == 0 { s.buy(a + 10); return }
+        s.decor = s.decor ^ bit(a)
+        if a == 8 { s.deskHeight = if s.decorated(8) { 20 } else { 10 } }
+        s.say(123, 2)
+    } else if action == ACT_COMPANY && a < COMPANY_COUNT {
+        if s.has_perk(8) == 0 || (a == 5 && s.has_perk(9) == 0) { s.say(94, 1); return }
+        s.company = a
+        s.room = office(a)
+        s.os = s.room
+        s.say(123, 12)
+    } else if action == ACT_APPROVE {
+        if s.complication == 3 { s.complication = 0 }
+        else if s.mode != MODE_ENTERPRISE || s.approval >= 2 { s.say(118, 1); return }
+        else {
+            if a != (s.caller + s.approval + s.variant) % 3 { s.frustrate(2); s.say(116, 1); return }
+            s.approval += 1
+        }
+        s.say(73, 12)
+    }
+}
+
+fn Desk.tick(mut s: Desk) {
+    if s.stage != 0 { return }
+    s.elapsed += 1
+    s.age += 1
+    s.coffee = minus(s.coffee, 1)
+    s.breakTime = minus(s.breakTime, 1)
+    s.buzz = minus(s.buzz, 1)
+    s.climate()
+    s.route_status()
+    if s.chill != 0 { return }
+    s.seconds += 1
+    if s.seconds % 15 == 0 {
+        let stress = s.backlog / 4 + flag(s.meeting == 1) * 2 + flag(s.urgency == 3)
+        s.frustrate(1 + stress)
+        if s.decor != 0 { s.relax(1) }
+        if s.backlog >= 10 || s.disasters != 0 { s.uptime = minus(s.uptime, 2) }
+    }
+    if s.seconds % 30 == 0 {
+        s.bill += s.cost
+        s.cash = minus(s.cash, s.cost)
+        if s.age >= 60 && s.escalated == 0 { s.escalated = 1; s.frustrate(4); s.say(68, 7) }
+    }
+    let interval = (if s.mode == MODE_ENDLESS { 20u32 } else if s.meeting == 4 { 35u32 } else { 50u32 }) * (1 + s.has_perk(4))
+    if s.seconds % interval == 0 {
+        s.backlog = std.num.min(99, s.backlog + 1 + flag((s.disasters & 68) != 0))
+        s.missed += 1
+    }
+    if s.seconds % 90 == 0 && s.has_perk(2) != 0 && s.backlog > 0 {
+        s.backlog -= 1
+        s.avoided += 1
+        s.say(133, 1)
+    }
+    if s.seconds % 60 == 0 && s.has_perk(7) != 0 { s.cash += 20 }
+    if s.disasters != 0 {
+        s.disasterTime += 1
+        if s.disasterTime >= 32 && s.chain < 3 {
+            s.chain += 1
+            s.disasterTime = 0
+            s.incident(event_next(s.lastDisaster))
+        }
+    }
+    let frequency = if s.mode == MODE_FRIDAY || s.mode == MODE_AI { 48u32 } else { 115u32 - s.rank * 6 }
+    if s.seconds % frequency == 0 && (s.done > 0 || s.mode != MODE_CAREER) {
+        let n = if s.meeting == 5 && s.roll(2) == 0 { 5 } else { s.roll(DISASTER_COUNT) }
+        s.incident(n)
+    }
+    if s.heat >= 91 && s.age > 20 { s.incident(0) }
+    if s.patience == 0 || s.uptime == 0 || (s.mode == MODE_FRIDAY && s.seconds >= 480) {
+        s.stage = 4
+        s.say(79, 9)
+    }
+}

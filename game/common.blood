@@ -1,0 +1,36 @@
+namespace hell
+
+fn bit(at: u32) -> u32 { 1u32 << (at % 31) }
+fn minus(a: u32, b: u32) -> u32 { if a > b { a - b } else { 0 } }
+fn flag(on: bool) -> u32 { if on { 1 } else { 0 } }
+fn Desk.has_perk(s: Desk, id: u32) -> u32 { flag((s.perks & bit(id)) != 0) }
+fn Desk.decorated(s: Desk, id: u32) -> bool { (s.decor & bit(id)) != 0 }
+
+fn Desk.roll(mut s: Desk, count: u32) -> u32 {
+    // Deterministic shifts. All operations are defined for every u32 seed.
+    let x = s.rng
+    x = x ^ (x << 13)
+    x = x ^ (x >> 17)
+    x = x ^ (x << 5)
+    s.rng = std.num.max(x, 1)
+    x % std.num.max(count, 1)
+}
+fn Desk.say(mut s: Desk, message: u32, sound: u32) {
+    s.message = message
+    s.sfx = sound
+    s.revision = s.revision % 10000000 + 1
+}
+fn Desk.frustrate(mut s: Desk, cost: u32) {
+    if s.chill == 0 && !s.workshop() {
+        s.patience = minus(s.patience, if s.buzz > 0 { cost / 2 } else { cost })
+    }
+}
+fn Desk.relax(mut s: Desk, amount: u32) { s.patience = std.num.min(100, s.patience + amount) }
+
+fn Desk.spend(mut s: Desk, amount: u32) -> bool {
+    if s.workshop() { return true }
+    let total = amount + if s.meeting == 2 { 10 } else { 0 }
+    if total > s.cash { s.say(27, 1); return false }
+    s.cash -= total
+    true
+}

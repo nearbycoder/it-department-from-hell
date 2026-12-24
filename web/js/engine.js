@@ -1,0 +1,86 @@
+// Browser and headless tests use the same Blood XR instance. All mutations are Blood actions.
+import { Experience } from '../host/core.js'
+import { actions, fields, arrays, version } from '../content/contract.mjs'
+import * as abi from '../host/abi.js'
+const scalar = Object.keys(fields)
+const packed = Object.entries(arrays)
+const actionMap = new Map(actions.map((key,index)=>[key,index]))
+export const words = scalar.length + packed.reduce((s,[,n])=>s+n,0)
+export const offsets = Object.fromEntries(scalar.map((name,i)=>[name,i]))
+const wi = offsets.hovering
+export class Simulation {
+  static async load(source) { return new Simulation(await Experience.load(source)) }
+  constructor(x) {
+    this.x = x
+    this.d = {...fields}
+    this.data = new Uint32Array(words)
+    this.exposed = new Uint32Array(words)
+    this.offset = x.at.scratch
+    if (words > x.size.scratch) throw Error('State exceeds the ABI scratch buffer')
+    let at=scalar.length
+    for(const [key,length] of packed) {
+      this.d[key]=this.data.subarray(at,at+length)
+      at+=length
+    }
+    this.read()
+  }
+  view(){
+    const b=this.x.e.memory.buffer
+    if(b!==this.memory){this.memory=b;this.stateView=new Uint32Array(b,this.offset,words)}
+    return this.stateView
+  }
+  read(){
+    this.x.e.bxr_state(this.x.h,this.offset,words)
+    this.data.set(this.view())
+    const d=this.d
+    for(let i=0;i<scalar.length;i++)d[scalar[i]]=this.data[i]
+    return d
+  }
+  send(name,a=0,b=0,c=0){
+    const code = actionMap.get(name)
+    if(code===undefined || ![a,b,c].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=4294967295))return this.d
+    this.x.e.bxr_act(this.x.h,code,a,b,c)
+    return this.read()
+  }
+  start(mode=0,seed=1,story=-1){return this.send('start',mode,seed>>>0,story+1)}
+  snapshot(){
+    this.exposed.set(this.data)
+    this.exposed.fill(0,wi,scalar.length)
+    return Array.from(this.exposed)
+  }
+  restore(data){
+    if(!Array.isArray(data)||data.length!==words||data[0]!==version||
+      !data.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=4294967295))return false
+    this.view().set(data)
+    if(!this.x.e.bxr_resume_shift(this.x.h,this.offset,words))return false
+    this.read()
+    return true
+  }
+  frame(dt=1/90,time=0){
+    const input=this.x.input
+    input[abi.IN_DT]=dt
+    input[abi.IN_TIME]=time
+    this.x.frame()
+    return this.read()
+  }
+  dispose(){this.x.e.bxr_free(this.x.h)}
+}
+export function today(at=new Date()){return Number(at.toISOString().slice(0,10).replaceAll('-',''))}
+export function slot(mode,seed) {return 'hell:v'+version+':'+mode+(mode===12?':'+seed:'')}
+export class Saves {
+  constructor(storage){this.storage=storage}
+  read(mode,seed) {
+    try {
+      const data = JSON.parse(this.storage.getItem(slot(mode,seed)))
+      if(data?.length===words && data[0]===version && data[1]===mode && (mode!==12||data[2]===seed)) return data
+    } catch {}
+    return null
+  }
+  write(sim) {
+    try {
+      const {mode,seed}=sim.d
+      this.storage.setItem(slot(mode,seed),JSON.stringify(sim.snapshot()))
+      return true
+    } catch {return false}
+  }
+}

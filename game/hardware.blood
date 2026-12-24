@@ -1,0 +1,223 @@
+/// All parts, electrical readings and faults are fictional properties of this machine.
+namespace hell
+
+fn Desk.free_build(s: Desk) -> bool { s.mode == MODE_SANDBOX || s.mode == MODE_ASMR }
+fn Desk.workshop(s: Desk) -> bool { s.free_build() || s.mode == MODE_PC }
+fn Desk.unlocked(s: Desk) -> u32 {
+    if s.workshop() { return 4 }
+    std.num.min(4, 1 + (s.rank + 1) / 2 + s.has_perk(1) * 2)
+}
+
+fn Desk.issue_kit(mut s: Desk, level: u32) {
+    for i in 0..7u64 {
+        let n = (level % 5) * 7 + i.to_u32() + 1
+        s.stock[n.to_u64()] = std.num.max(s.stock[n.to_u64()], 1)
+        s.collection[n.to_u64()] = 1
+    }
+}
+
+fn Desk.prepare_pc(mut s: Desk) {
+    let level = if s.rank < 3 { 1 } else { 1 + s.variant % std.num.max(1, s.unlocked()) }
+    s.tier = level
+    s.issue_kit(level)
+    for i in 0..7u64 { s.installed[i] = 1 + level * 7 + i.to_u32() }
+    s.pcOn = 1
+    s.wires = 15
+    s.paste = 1
+    s.glass = 1
+    s.latch = 0
+    s.points = 0
+    s.defect = 0
+    s.selection = 0
+    s.target = 0
+    if s.job == JOB_BUILD || s.free_build() {
+        s.installed = [0; 7]
+        s.pcOn = 0
+        s.glass = 0
+        s.latch = 3
+        s.paste = 0
+        s.wires = 0
+        s.tier = if s.mode == MODE_PC { std.num.min(s.done + 1, 4) } else { 1 }
+        if s.mode == MODE_PC {
+            let scores: [u32; 4] = [400, 890, 1750, 3500]
+            s.target = scores[(s.done % 4).to_u64()]
+        } else if !s.free_build() {
+            s.target = 390
+        }
+    } else if s.job == JOB_PASTE {
+        s.paste = 0
+    } else if s.job == JOB_LEADS {
+        s.wires = 15 - bit(s.variant % 2) - bit(2 + s.variant / 3 % 2)
+    } else if s.job == JOB_BOARD {
+        s.defect = 1
+    } else if s.job >= JOB_CPU && s.job <= JOB_FAN {
+        s.defect = bit(s.job - JOB_CPU + 1)
+    }
+    s.readings()
+}
+
+/// 0 means a possible boot. 1 missing, 2 wrong socket, 3 broken, 4 wiring, 5 PSU, 6 cooling.
+fn Desk.readings(mut s: Desk) {
+    let missing = false
+    let bad = false
+    let draw: u32 = 0
+    let capacity = part_capacity(s.installed[4])
+    let cooler = part_capacity(s.installed[6])
+    let cpu = part_watts(s.installed[1])
+    let socket = part_socket(s.installed[0])
+    for i in 0..7u64 {
+        let n = s.installed[i]
+        if n == 0 { missing = true }
+        if n != 0 && i < 3 && part_socket(n) != socket { bad = true }
+        draw += part_watts(n)
+    }
+    s.watts = draw
+    s.supply = capacity
+    let thermal = if s.paste == 0 || (s.defect & 64) != 0 { 0 } else { cooler }
+    s.temp = if s.pcOn == 0 || s.installed[1] == 0 { 24 } else { std.num.min(110, 26 + cpu * 48 / std.num.max(1, thermal)) }
+    s.boot = if missing { 1 } else if bad { 2 } else if s.defect != 0 { 3 } else if s.wires != 15 { 4 }
+        else if draw + draw / 10 > capacity { 5 } else if thermal < cpu { 6 } else { 0 }
+}
+
+fn Desk.power_pc(mut s: Desk) {
+    s.pcOn = 1 - s.pcOn
+    s.readings()
+    if s.pcOn != 0 && s.boot != 0 {
+        s.say(23, 9)
+        if s.boot >= 5 {
+            s.pcOn = 0
+            s.frustrate(2)
+        }
+    } else { s.say(if s.pcOn == 0 { 2 } else { 1 }, 6) }
+}
+
+fn Desk.benchmark(mut s: Desk) {
+    s.readings()
+    if s.pcOn == 0 { s.say(24, 1); return }
+    if s.boot != 0 { s.say(23, 9); return }
+    s.points = 0
+    for n in s.installed { s.points += part_score(n) }
+    s.tests += 1
+    s.high = std.num.max(s.high, s.points)
+    s.say(if s.points < s.target { 25 } else { 22 }, 5)
+}
+
+fn Desk.change_slot(mut s: Desk, i: u64) {
+    if i >= 7 { return }
+    let old = s.installed[i]
+    if old != 0 {
+        if i == 0 {
+            for j in 1..7u64 { if s.installed[j] != 0 { s.say(12, 1); return } }
+        }
+        if i == 1 && s.installed[6] != 0 { s.say(10, 1); return }
+        let flag = bit(i.to_u32())
+        let broken = (s.defect & flag) != 0
+        if broken { s.defect -= flag } else if !s.workshop() { s.stock[old.to_u64()] += 1 }
+        s.installed[i] = 0
+        if i == 1 || i == 6 { s.paste = 0 }
+        if i == 4 || i == 0 { s.wires = 0 }
+        if i == 3 { s.wires &= 11 }
+        if i == 5 { s.wires &= 7 }
+        s.selection = if broken { 0 } else { old }
+        s.tier = part_tier(old)
+        s.say(if broken { 137 } else { 8 }, 2)
+        return
+    }
+    let n = s.selection
+    if n == 0 { s.say(15, 1); return }
+    if part_kind(n) != i.to_u32() { s.say(14, 1); return }
+    if i > 0 && s.installed[0] == 0 { s.say(11, 1); return }
+    if i > 0 && i < 3 && part_socket(n) != part_socket(s.installed[0]) { s.say(13, 1); return }
+    if i == 6 {
+        if s.installed[1] == 0 { s.say(19, 1); return }
+        if s.paste == 0 { s.say(17, 1); return }
+    }
+    if !s.workshop() {
+        if s.stock[n.to_u64()] == 0 { s.say(16, 1); return }
+        s.stock[n.to_u64()] -= 1
+    }
+    s.collection[n.to_u64()] = 1
+    s.installed[i] = n
+    s.selection = 0
+    s.say(9, 2)
+}
+
+fn Desk.hardware(mut s: Desk, action: u32, a: u32, b: u32) {
+    if action == ACT_POWER { s.power_pc(); return }
+    if action == ACT_BENCH { s.benchmark(); return }
+    if action == ACT_KIT {
+        if a > s.unlocked() { s.say(28, 1); return }
+        s.tier = a
+        s.selection = 0
+        s.say(0, 1)
+        return
+    }
+    if action == ACT_SELECT_PART {
+        if a == 0 || a >= PART_COUNT { s.selection = 0; return }
+        if part_tier(a) > s.unlocked() { s.say(28, 1); return }
+        if !s.workshop() && s.stock[a.to_u64()] == 0 { s.say(16, 1); return }
+        s.selection = a
+        s.tier = part_tier(a)
+        s.tool = 0
+        s.say(0, 2)
+        return
+    }
+    if action == ACT_SHOP && a > 0 && a < PART_COUNT {
+        if part_tier(a) > s.unlocked() { s.say(28, 1); return }
+        if !s.spend(part_price(a)) { return }
+        s.stock[a.to_u64()] += 1
+        s.collection[a.to_u64()] = 1
+        s.say(26, 2)
+        return
+    }
+    if action == ACT_SAVE_BUILD {
+        if s.boot != 0 { s.say(127, 1); return }
+        s.savedBuild = s.installed
+        s.say(90, 5)
+        return
+    }
+    if action == ACT_LOAD_BUILD {
+        if !s.free_build() { s.say(93, 1); return }
+        if s.savedBuild[0] == 0 { s.say(92, 1); return }
+        s.installed = s.savedBuild
+        s.pcOn = 0
+        s.paste = 1
+        s.wires = 15
+        s.points = 0
+        s.readings()
+        s.say(91, 2)
+        return
+    }
+    if s.pcOn != 0 { s.say(4, 1); return }
+    if action == ACT_SCREW {
+        if s.glass == 0 { s.say(110, 1); return }
+        if s.tool != 1 { s.say(7, 1); return }
+        s.latch ^= bit(a % 2)
+        s.say(0, 4)
+        return
+    }
+    if action == ACT_GLASS {
+        if s.latch != 3 { s.say(5, 1); return }
+        s.glass = 1 - s.glass
+        s.say(if s.glass == 1 { 122 } else { 0 }, 2)
+        return
+    }
+    if s.glass != 0 { s.say(6, 1); return }
+    s.points = 0
+    if action == ACT_SLOT {
+        s.change_slot(a.to_u64())
+    } else if action == ACT_PASTE {
+        if s.installed[1] == 0 { s.say(19, 1); return }
+        if s.installed[6] != 0 { s.say(10, 1); return }
+        s.paste = 1
+        s.tool = 0
+        s.say(18, 2)
+    } else if action == ACT_WIRE && a < 4 {
+        if b != 0 && b != a + 1 { s.say(113, 1); return }
+        let device: [u32; 4] = [0, 1, 3, 5]
+        if s.installed[4] == 0 || s.installed[device[a.to_u64()].to_u64()] == 0 { s.say(127, 1); return }
+        s.wires ^= bit(a)
+        s.say(if (s.wires & bit(a)) != 0 { 20 } else { 21 }, 3)
+    }
+    s.readings()
+}

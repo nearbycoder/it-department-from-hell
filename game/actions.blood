@@ -1,0 +1,85 @@
+/// Everything that can affect play goes through this boundary, including XR, desktop and cooperative input.
+namespace hell
+
+pub fn Desk.act(mut s: Desk, code: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0) {
+    if code == ACT_START { s.reset(a, b, c); return }
+    if a > 100000 || b > 100000 { return }
+    if code == ACT_SETTING {
+        if a == 0 && s.workshop() { s.say(134, 1); return }
+        s.setting(a, b)
+        if a == 0 && s.chill == 1 {
+            s.disasters = 0
+            s.chain = 0
+            s.patience = 100
+            s.uptime = 100
+        }
+        s.say(0, 1)
+        return
+    }
+    if code == ACT_RECENTER { s.calibrate += 1; s.say(0, 1); return }
+    if code == ACT_NEXT { s.next(); return }
+    if code == ACT_STATION { s.station = a % 6; s.tool = 0; s.rotation = 0; s.say(0, 1); return }
+    if code == ACT_LAYOUT { s.layout = a % 3; s.say(121, 2); return }
+    if code == ACT_SPIN { s.rotation = (s.rotation + a) % 24; s.say(0, 0); return }
+    if code == ACT_ASSIST && s.mode == MODE_COOP { s.stats[5] += 1; s.relax(1); s.say(135, 1); return }
+    if s.stage != 0 { return }
+    if code == ACT_TOOL { s.tool = a % 5; s.selection = 0; s.say(0, 2); return }
+    if code == ACT_SCAN {
+        s.scanned = 1
+        s.readings()
+        if s.station == 2 { s.traced = 1 }
+        s.say(3, 5)
+        return
+    }
+    if code == ACT_HINT { s.showHint = 1 - s.showHint; s.say(0, 1); return }
+    if code == ACT_DIALOGUE { s.dialogue(a); return }
+    if code == ACT_VERIFY { s.verify(); return }
+    if code == ACT_CLOSE { s.close_ticket(a % 2); return }
+    if code == ACT_SHORTCUT { s.close_ticket(2); return }
+    if code == ACT_DEFER || code == ACT_SELECT_CASE {
+        if s.workshop() || s.mode == MODE_DAILY { s.say(104, 1); return }
+        if s.active != 0 && code != ACT_DEFER { s.say(101, 1); return }
+        s.cycle(a, true)
+        return
+    }
+    if code >= ACT_COFFEE { s.personal(code, a, b); s.route_status(); return }
+    s.active = 1
+    s.verified = 0
+    if code == ACT_DEVICE || code == ACT_KEY {
+        s.desk_action(code, a)
+    } else if code >= ACT_POWER && code <= ACT_LOAD_BUILD {
+        s.hardware(code, a, b)
+        if code == ACT_SLOT && s.message == 9 { s.stats[6] += 1 }
+    } else if code >= ACT_SOURCE && code <= ACT_TRACE && a < 5 {
+        s.patch(code, a)
+    } else if code >= ACT_RACK && code <= ACT_CAP {
+        s.rack_action(code, a, b)
+    } else if code >= ACT_HATCH && code <= ACT_PRINT {
+        s.printer(code, a)
+    } else if code == ACT_COMMAND || code == ACT_CONFIG {
+        s.terminal(code, a)
+    }
+    s.route_status()
+}
+
+fn Desk.valid(s: Desk) -> bool {
+    if s.schema != VERSION || s.mode >= MODE_COUNT || s.rank > 8 || s.stage > 4 || s.station > 5 || s.company >= COMPANY_COUNT || s.room > 2 || s.os > 2 { return false }
+    if s.scenario >= STORY_COUNT || s.job != story_job(s.scenario) || s.caller != story_caller(s.scenario) || s.caller >= PERSON_COUNT || s.variant >= 1000000 { return false }
+    if s.source > 5 || s.loadFrom > 3 || s.tier > 4 || s.selection >= PART_COUNT || s.step > 3 || s.probe > 3 || s.people[s.caller.to_u64()] > 10 { return false }
+    if s.chill > 1 || s.pcOn > 1 || s.glass > 1 || s.latch > 3 || s.switchOn > 1 || s.hatch > 1 || s.guide > 1 || s.fan > 1 || s.rackOn > 1 { return false }
+    if s.disasters > 32767 || s.keyTarget > 8 || s.deskHeight > 24 || s.tool > 4 || s.decor > 65535 || s.patience > 100 || s.uptime > 100 || s.heat > 110 { return false }
+    for id in s.queue { if id < 1 || id > STORY_COUNT { return false } }
+    for id in s.history { if id > STORY_COUNT { return false } }
+    for j in 0..7u64 {
+        let n = s.installed[j]
+        let p = s.savedBuild[j]
+        if n >= PART_COUNT || (n != 0 && part_kind(n) != j.to_u32()) { return false }
+        if p >= PART_COUNT || (p != 0 && part_kind(p) != j.to_u32()) { return false }
+    }
+    for n in s.load { if n > 18 { return false } }
+    for n in s.plugs { if n > 5 { return false } }
+    for n in s.route { if n > 5 || n == 0 { return false } }
+    for n in s.bays { if n > 4 { return false } }
+    for n in s.plan { if n > 4 { return false } }
+    true
+}
