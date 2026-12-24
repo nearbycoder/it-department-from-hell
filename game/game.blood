@@ -1,21 +1,205 @@
 /// IT Department From Hell. One Blood world and one simulation on every target.
 namespace hell
+
 pub const WANTS: u32 = bxr.abi.WANT_VR | bxr.abi.WANT_HANDS | bxr.abi.WANT_NO_MENU
 
+@derive(Copy)
+struct Lift {
+    id: u32 = 0
+    index: u64 = 0
+    home: math.Vec3 = ZERO
+    turn: math.Quat = UNIT
+    scale: math.Vec3 = math.Vec3.ONE
+    initial: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    origin: math.Vec3 = ZERO
+    direct: bool = false
+    length: f32 = 0.0
+    angle: f32 = 0.0
+    moved: bool = false
+    age: f32 = 0.0
+    gap: f32 = 0.0
+}
 pub struct Game {
     desk: Desk
+    scene: Scene
+    tracker: bxr.input.Tracker
+    hands: Hands
+    loco: bxr.interact.Locomotion
+    lifts: [Lift;2] = [Lift {};2]
+    pressed: [u32;2] = [0;2]
     seconds_left: f32 = 0.0
+    calibrated: u32 = 0
+    headset: bool = false
 }
 
 pub fn setup(mut w: bxr.World) -> Game {
     let s = Desk {}
     s.reset(0, 1, 0)
-    Game { desk: s }
+    let scene = Scene.new(mut w)
+    let look = bxr.interact.Look.new(mut w)
+    let loco = bxr.interact.Locomotion.new(mut w, look)
+    loco.on_page = false
+    loco.run.on = false
+    loco.hint.on = false
+    loco.teleport.ground.push(bxr.interact.Ground { center: v(0.0,0.0,0.14), half: math.Vec2.new(3.48,3.07) })
+    loco.teleport.walls.push(math.Aabb.new(v(-1.39,0.0,-1.11),v(1.39,1.21,-0.033)))
+    loco.teleport.walls.push(math.Aabb.new(v(-3.24,0.0,-2.8),v(3.24,2.5,-1.75)))
+    let skin = w.material(bxr.Material { color: v(0.48,0.08,0.056), roughness: 0.44 })
+    Game { desk: s, scene, tracker: bxr.input.Tracker.new(), loco, hands: Hands.new(mut w,look,skin) }
 }
+
+/// Called on entry and explicit recenter. Never move the head in response to a ticket or an event.
+fn Game.calibration(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    let vr = f.mode == bxr.abi.MODE_VR
+    if !vr {
+        if g.headset { w.rig = bxr.input.Rig {}; g.headset = false }
+        return
+    }
+    if !g.headset || g.calibrated != g.desk.calibrate {
+        g.headset = true
+        g.calibrated = g.desk.calibrate
+        w.rig = bxr.input.Rig {}
+        let ground = if g.desk.movement==3 { 1.26 - f.head.pos.y } else { 0.0 }
+        w.rig.stand(f.head,v(0.0,ground,0.135),0.0)
+        g.scene.revision = 0
+    }
+}
+
+fn Game.pick_up(mut g: Game, w: bxr.World, a: bxr.interact.Actor, h: Target) {
+    let item = g.scene.handles[h.index]
+    let e = item.root
+    let hand = a.hand.to_u64()
+    let d = if h.direct { a.pinch } else { h.point }
+    g.lifts[hand] = Lift {
+        id: h.id, index: h.index, home: w.pos(e), turn: w.rot(e), scale: w.scale(e),
+        initial: a.grip, origin: d, direct: h.direct, length: h.length
+    }
+    g.desk.held = h.id
+}
+
+fn Game.release(mut g: Game, mut w: bxr.World, i: u64, target: Target, accept: bool) {
+    let lift = g.lifts[i]
+    if lift.id==0 { return }
+    let e = g.scene.handles[lift.index].root
+    let at = w.world_pos(e)
+    w.set_pos(e,lift.home)
+    w.set_rot(e,lift.turn)
+    w.set_scale(e,lift.scale)
+    if accept {
+        g.desk.drop_target(lift.id,target,at,lift.moved)
+        w.haptic(i.to_u32(),0.48,42.0)
+    }
+    g.lifts[i]=Lift {}
+    g.desk.held=g.lifts[1-i].id
+    g.scene.revision=0
+}
+
+fn Game.carry(mut g: Game, mut w: bxr.World, a: bxr.interact.Actor, f: bxr.input.Frame, h: Target) {
+    let i = a.hand.to_u64()
+    let lift = g.lifts[i]
+    let item = g.scene.handles[lift.index]
+    let e = item.root
+    let (from,dir) = aim(a,f)
+    let flat = f.mode==bxr.abi.MODE_FLAT
+    lift.age += f.dt
+    lift.gap = 0.0
+    let grab = if lift.direct { a.pinch } else { from.add(dir.scale(lift.length)) }
+    if grab.distance(lift.origin)>0.014 { lift.moved=true }
+    let p = w.parent_of(e) ?? return
+    let parent = posing(w,p)
+    let ps = w.world_scale(p)
+    let ease = std.f32.min(lift.age*10.0,1.0)
+    let delta = if flat { UNIT } else { a.grip.rot.mul(lift.initial.rot.conjugate()) }
+    let turn = if flat { std.f32.clamp(f.desktop.wheel,-2.0,2.0)*0.26 } else { a.stick.x * f.dt * 2.4 }
+    lift.angle += turn
+    let off = if lift.direct { 0.0 } else { std.f32.min(0.13,lift.length*0.22)*ease }
+    let to = grab.sub(dir.scale(off))
+    let rot = delta.mul(parent.rot).mul(lift.turn).mul(ry(lift.angle))
+    let local = parent.relative(bxr.input.Pose { pos: to, rot })
+    let scale = if lift.id>=50 && lift.id<=56 { 1.0+ease*0.27 } else { 1.0 }
+    let xyz = local.pos.mul(v(1.0/ps.x,1.0/ps.y,1.0/ps.z))
+    let pos = xyz.sub(local.rot.mul_vec3(item.at.mul(lift.scale).scale(scale)))
+    w.set_pos(e,lift.home.lerp(pos,ease))
+    w.set_rot(e,local.rot)
+    w.set_scale(e,lift.scale.scale(scale))
+    if lift.id>=140 && lift.id<=144 {
+        for cable in g.scene.live {
+            if cable.kind==CABLE && cable.index/LINKS==lift.id-140 {
+                cable_link(mut w,cable,g.desk,w.pos(e),true)
+            }
+        }
+    }
+    if h.id!=0 && h.id!=lift.id && g.desk.snap!=0 && lift.moved {
+        if (h.id>=60 && h.id<=66 && lift.id>=50 && lift.id<=56 && lift.id+10==h.id) ||
+           (h.id>=110 && h.id<=113 && lift.id>=150 && lift.id<=153) {
+            let socket = g.scene.handles[h.index].root
+            let spot = parent.relative(posing(w,socket)).pos
+            w.set_pos(e,w.pos(e).lerp(spot,0.54))
+        }
+    }
+    g.lifts[i]=lift
+}
+
+fn Game.inputs(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    g.tracker.update(f)
+    let vr = f.mode==bxr.abi.MODE_VR
+    let actors = bxr.interact.actors(g.tracker,f)
+    for i in 0..2u64 { g.loco.mute[i] = g.lifts[i].id!=0 }
+    g.loco.settings = bxr.interact.Settings.from_numbers(g.desk.movement.to_f32(),g.desk.turn.to_f32(),1.15,1.0,0.0)
+    let moved = g.loco.step(mut w,g.tracker,f)
+    g.hands.draw(mut w,g.tracker,f)
+    g.desk.hovering=0
+    for i in 0..2u64 {
+        let a = actors[i]
+        if moved.jumped || !a.active || (i==0 && !vr) || g.loco.busy[i] {
+            g.hands.beams[i].hide(mut w)
+            if g.lifts[i].id!=0 {
+                g.lifts[i].gap+=f.dt
+                if moved.jumped || g.lifts[i].gap>0.24 { g.release(mut w,i,Target {},false) }
+            }
+            continue
+        }
+        let down = a.select.down || a.grab.down
+        let held = a.select.held || a.grab.held
+        let h = g.scene.target(w,g.desk,a,f,g.lifts[i].id)
+        if h.id!=0 {
+            g.desk.hovering=h.id
+            if h.id==200 {
+                g.desk.screenU=h.u
+                g.desk.screenV=h.v
+            }
+            if vr && !h.direct {
+                let color = if held { tint(GREEN) } else { tint(WHITE) }
+                g.hands.beams[i].show(mut w,f.head.pos,a.aim.pos,h.point,a.aim.forward().neg(),color,held)
+            } else { g.hands.beams[i].hide(mut w) }
+        } else { g.hands.beams[i].hide(mut w) }
+        let buttons = f.hands[i].buttons
+        if vr && (buttons & bxr.abi.BTN_SECONDARY)!=0 && (g.pressed[i] & bxr.abi.BTN_SECONDARY)==0 { g.desk.act(ACT_RECENTER) }
+        if vr && (buttons & bxr.abi.BTN_PRIMARY)!=0 && (g.pressed[i] & bxr.abi.BTN_PRIMARY)==0 { g.desk.focus_panel(32,h) }
+        g.pressed[i]=buttons
+        if g.lifts[i].id!=0 {
+            if !held { g.release(mut w,i,h,true) }
+            else { g.carry(mut w,a,f,h) }
+            continue
+        }
+        if down && h.id!=0 && h.id!=g.lifts[1-i].id {
+            if g.scene.handles[h.index].lift && h.id!=200 {
+                g.pick_up(w,a,h)
+            } else {
+                g.desk.touch(h.id,h)
+            }
+            if vr { w.haptic(a.hand,0.27,26.0) }
+        }
+    }
+}
+
 pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
-    g.seconds_left += f.dt
+    g.desk.actionCount = 0
+    if !g.desk.peer { g.seconds_left += f.dt }
     if g.seconds_left >= 1.0 {
         g.seconds_left -= 1.0
         g.desk.tick()
     }
+    g.scene.present(mut w,g.desk,f)
+    if f.view_count>0 { g.inputs(mut w,f) }
 }

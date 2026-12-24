@@ -1,0 +1,186 @@
+/// The workshop's model kit. All lengths are metres. Tints are sRGB swatches here and
+/// linear bytes in the engine. One mesh and one material for every set of instanced details.
+namespace hell
+
+const WHITE: u32 = 0xf4e8cf
+const SHELL: u32 = 0xdac9a9
+const SAND: u32 = 0x9c907a
+const BLACK: u32 = 0x11141c
+const INK: u32 = 0x222630
+const SLATE: u32 = 0x414959
+const IRON: u32 = 0x747d8b
+const SILVER: u32 = 0xd0d7db
+const GOLD: u32 = 0xffb342
+const YELLOW: u32 = 0xffda39
+const BLOOD: u32 = 0xe02e29
+const RED: u32 = 0xff3621
+const PINK: u32 = 0xff4276
+const ORANGE: u32 = 0xff6621
+const AQUA: u32 = 0x3aeeef
+const GREEN: u32 = 0x72ff79
+const BLUE: u32 = 0x3590ee
+const VIOLET: u32 = 0x9c5cff
+const OPTIC: u32 = 0x16354a
+const PCB: u32 = 0x0f594e
+const COPPER: u32 = 0xd6763d
+const ZERO: math.Vec3 = math.Vec3.ZERO
+const UNIT: math.Quat = math.Quat.IDENTITY
+const HALF: f32 = 1.5707963
+const TAU: f32 = 6.2831853
+const NONE: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+
+fn v(x: f32, y: f32, z: f32) -> math.Vec3 { math.Vec3.new(x, y, z) }
+fn rx(a: f32) -> math.Quat { math.Quat.from_rotation_x(a) }
+fn ry(a: f32) -> math.Quat { math.Quat.from_rotation_y(a) }
+fn rz(a: f32) -> math.Quat { math.Quat.from_rotation_z(a) }
+fn linear(b: u32) -> f32 {
+    let k = (b & 255).to_f32() / 255.0
+    k * k
+}
+fn tint(hex: u32) -> u32 { bxr.rgba(linear(hex >> 16), linear(hex >> 8), linear(hex), 1.0) }
+fn spectrum(n: u32) -> u32 {
+    let c: [u32; 8] = [RED, GOLD, AQUA, VIOLET, GREEN, PINK, BLUE, ORANGE]
+    c[(n % 8).to_u64()]
+}
+fn posing(w: bxr.World, e: bxr.Entity) -> bxr.input.Pose { bxr.input.Pose { pos: w.world_pos(e), rot: w.world_rot(e) } }
+
+@derive(Copy)
+struct Kit {
+    anchor: bxr.MeshId
+    box: bxr.MeshId
+    bevel: bxr.MeshId
+    rod: bxr.MeshId
+    tube: bxr.MeshId
+    ball: bxr.MeshId
+    ring: bxr.MeshId
+    flat: bxr.MeshId
+    plastic: bxr.MaterialId
+    smooth: bxr.MaterialId
+    metal: bxr.MaterialId
+    glow: bxr.MaterialId
+    pane: bxr.MaterialId
+    atlas: bxr.MaterialId
+    screen: bxr.MaterialId
+    tablet: bxr.MaterialId
+    trace: bxr.MaterialId
+    mat: bxr.MaterialId
+    grain: bxr.MaterialId
+    city: bxr.MaterialId
+    shadow: bxr.MaterialId
+    halo: bxr.MaterialId
+    mini: bxr.MaterialId
+}
+
+fn Kit.new(mut w: bxr.World) -> Kit {
+    let tile = bxr.geo.quad(1.0, 1.0)
+    for i in 0..tile.vertex_count() {
+        let uv = tile.uv(i)
+        tile.set_uv(i, math.Vec2.new(uv.x, 1.0 - uv.y))
+    }
+    let l = bxr.abi.SHADE_UNLIT
+    let exact = math.Vec4.new(1.0, 0.0, 0.0, 0.0)
+    let trans = bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE
+    Kit {
+        anchor: w.mesh(bxr.geo.cuboid(math.Vec3.splat(0.0001)))
+        box: w.mesh(bxr.geo.cuboid(math.Vec3.ONE))
+        bevel: w.mesh(bxr.geo.soft_box(1))
+        rod: w.mesh(bxr.geo.cylinder(0.5, 1.0, 20))
+        tube: w.mesh(bxr.geo.cylinder(0.5, 1.0, 7))
+        ball: w.mesh(bxr.geo.sphere(0.5, 14, 8))
+        ring: w.mesh(bxr.geo.torus(0.458, 0.042, 36, 6))
+        flat: w.mesh(move tile)
+        plastic: w.material(bxr.Material { roughness: 0.63 })
+        smooth: w.material(bxr.Material { roughness: 0.46, flags: bxr.abi.MATF_ROUND })
+        metal: w.material(bxr.Material { metallic: 0.52, roughness: 0.35 })
+        glow: w.material(bxr.Material { shade: l, color: math.Vec3.splat(3.9) })
+        pane: w.material(bxr.Material { metallic: 0.12, roughness: 0.16, flags: trans, opacity: 0.23 })
+        atlas: w.material(bxr.Material { shade: l, texture: 2, params: math.Vec4.new(0.38, 1.0, 0.0, 0.0) })
+        screen: w.material(bxr.Material { shade: l, texture: 3, params: exact })
+        tablet: w.material(bxr.Material { shade: l, texture: 4, params: exact })
+        trace: w.material(bxr.Material { texture: 5, roughness: 0.44, metallic: 0.20 })
+        mat: w.material(bxr.Material { texture: 6, roughness: 0.94 })
+        grain: w.material(bxr.Material { texture: 7, roughness: 0.61 })
+        city: w.material(bxr.Material { shade: l, texture: 8, params: exact })
+        shadow: w.material(bxr.Material { shade: l, flags: trans, texture: 9, opacity: 0.86 })
+        halo: w.material(bxr.Material { shade: l, flags: bxr.abi.MATF_ADDITIVE | bxr.abi.MATF_NO_DEPTH_WRITE, texture: 9, opacity: 0.36 })
+        mini: w.material(bxr.Material { shade: l, texture: 10, params: exact })
+    }
+}
+
+fn Kit.mesh(k: Kit, mut w: bxr.World, parent: bxr.Entity, shape: bxr.MeshId, material: bxr.MaterialId, at: math.Vec3,
+            size: math.Vec3, rgb: u32, rot: math.Quat = UNIT, param: f32 = 0.0) -> bxr.Entity {
+    let e = w.spawn(shape, material, at)
+    w.set_scale(e, size)
+    w.set_rot(e, rot)
+    w.set_color(e, tint(rgb))
+    if param != 0.0 { w.set_param(e, param) }
+    if parent.gen != 0 { w.set_parent(e, .Some(parent)) }
+    e
+}
+fn Kit.group(k: Kit, mut w: bxr.World, parent: bxr.Entity, at: math.Vec3, rot: math.Quat = UNIT) -> bxr.Entity {
+    k.mesh(mut w, parent, k.anchor, k.plastic, at, math.Vec3.ONE, BLACK, rot)
+}
+fn Kit.block(k: Kit, mut w: bxr.World, parent: bxr.Entity, at: math.Vec3, size: math.Vec3, rgb: u32,
+             edge: f32 = 0.0, rot: math.Quat = UNIT) -> bxr.Entity {
+    if edge > 0.0 {
+        let radius = std.f32.min(edge, 0.49 * std.f32.min(size.x, std.f32.min(size.y, size.z)))
+        return k.mesh(mut w, parent, k.bevel, k.smooth, at, size, rgb, rot, radius)
+    }
+    k.mesh(mut w, parent, k.box, k.plastic, at, size, rgb, rot)
+}
+fn Kit.b(k: Kit, mut w: bxr.World, p: bxr.Entity, at: math.Vec3, size: math.Vec3, rgb: u32,
+         edge: f32 = 0.0, rot: math.Quat = UNIT) {
+    let _ = k.block(mut w, p, at, size, rgb, edge, rot)
+}
+fn Kit.bulb(k: Kit, mut w: bxr.World, p: bxr.Entity, at: math.Vec3, size: math.Vec3, rgb: u32, rot: math.Quat = UNIT) -> bxr.Entity {
+    k.mesh(mut w, p, k.box, k.glow, at, size, rgb, rot)
+}
+fn Kit.light(k: Kit, mut w: bxr.World, p: bxr.Entity, at: math.Vec3, size: math.Vec3, rgb: u32, rot: math.Quat = UNIT) {
+    let _ = k.bulb(mut w, p, at, size, rgb, rot)
+}
+fn Kit.disc(k: Kit, mut w: bxr.World, p: bxr.Entity, at: math.Vec3, diameter: f32, depth: f32, rgb: u32,
+            rot: math.Quat = UNIT, metal: bool = false) {
+    let _ = k.mesh(mut w, p, k.rod, if metal { k.metal } else { k.plastic }, at, v(diameter, depth, diameter), rgb, rot)
+}
+fn Kit.orb(k: Kit, mut w: bxr.World, p: bxr.Entity, at: math.Vec3, size: math.Vec3, rgb: u32, rot: math.Quat = UNIT) {
+    let _ = k.mesh(mut w, p, k.ball, k.smooth_sphere(), at, size, rgb, rot)
+}
+fn Kit.smooth_sphere(k: Kit) -> bxr.MaterialId { k.plastic }
+fn Kit.loop(k: Kit, mut w: bxr.World, p: bxr.Entity, at: math.Vec3, diameter: f32, rgb: u32, rot: math.Quat = UNIT, bright: bool = false) -> bxr.Entity {
+    k.mesh(mut w, p, k.ring, if bright { k.glow } else { k.plastic }, at, math.Vec3.splat(diameter), rgb, rot)
+}
+fn Kit.face(k: Kit, mut w: bxr.World, p: bxr.Entity, material: bxr.MaterialId, at: math.Vec3, width: f32, height: f32,
+            rot: math.Quat = UNIT, rgb: u32 = 0xffffff, param: f32 = 0.0) -> bxr.Entity {
+    k.mesh(mut w, p, k.flat, material, at, v(width, height, 1.0), rgb, rot, param)
+}
+fn Kit.label(k: Kit, mut w: bxr.World, p: bxr.Entity, id: u32, at: math.Vec3, width: f32, height: f32, rot: math.Quat = UNIT) {
+    let _ = k.face(mut w, p, k.atlas, at, width, height, rot, 0xffffff, id.to_f32())
+}
+fn Kit.shade(k: Kit, mut w: bxr.World, p: bxr.Entity, x: f32, y: f32, z: f32, width: f32, depth: f32) {
+    let _ = k.face(mut w, p, k.shadow, v(x, y, z), width, depth, rx(-HALF), 0x000000)
+}
+fn Kit.line(k: Kit, mut w: bxr.World, p: bxr.Entity, a: math.Vec3, b: math.Vec3, d: f32, rgb: u32) -> bxr.Entity {
+    let diff = b.sub(a)
+    let q = math.Quat.from_rotation_arc(math.Vec3.Y, diff.normalize_or_zero())
+    k.mesh(mut w, p, k.tube, k.plastic, a.lerp(b, 0.5), v(d, diff.length() + d * 0.14, d), rgb, q)
+}
+fn Kit.cord(k: Kit, mut w: bxr.World, p: bxr.Entity, a: math.Vec3, b: math.Vec3, c: math.Vec3, d: math.Vec3, width: f32, rgb: u32, n: u64 = 16) {
+    let prev = a
+    for i in 1..=n {
+        let t = i.to_f32() / n.to_f32()
+        let next = bezier(a, b, c, d, t)
+        let _ = k.line(mut w, p, prev, next, width, rgb)
+        prev = next
+    }
+}
+fn bezier(a: math.Vec3, b: math.Vec3, c: math.Vec3, d: math.Vec3, t: f32) -> math.Vec3 {
+    let mid = b.lerp(c, t)
+    a.lerp(b, t).lerp(mid, t).lerp(mid.lerp(c.lerp(d, t), t), t)
+}
+
+fn stretch(mut w: bxr.World, e: bxr.Entity, a: math.Vec3, b: math.Vec3, width: f32) {
+    let dir = b.sub(a)
+    w.set_pos(e, a.lerp(b, 0.5))
+    w.set_rot(e, math.Quat.from_rotation_arc(math.Vec3.Y, dir.normalize_or_zero()))
+    w.set_scale(e, v(width, dir.length() + width * 0.16, width))
+}

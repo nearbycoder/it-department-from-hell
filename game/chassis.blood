@@ -1,0 +1,229 @@
+/// Vertical cradle for seated assembly. Bench parts and tray parts are built by the same functions.
+namespace hell
+
+fn socket(n: u32) -> math.Vec3 {
+    if n == 0 { return v(-0.069, 0.064, -0.050) }
+    if n == 1 { return v(-0.106, 0.123, -0.021) }
+    if n == 2 { return v(0.046, 0.126, -0.015) }
+    if n == 3 { return v(-0.083, -0.046, 0.048) }
+    if n == 4 { return v(-0.150, -0.190, 0.023) }
+    if n == 5 { return v(0.131, -0.185, 0.018) }
+    v(-0.106, 0.123, 0.038)
+}
+fn size_of(n: u32) -> math.Vec3 {
+    if n == 0 { return v(0.324, 0.34, 0.026) }
+    if n == 1 { return v(0.085, 0.085, 0.018) }
+    if n == 2 { return v(0.063, 0.166, 0.04) }
+    if n == 3 { return v(0.303, 0.101, 0.085) }
+    if n == 4 { return v(0.181, 0.116, 0.153) }
+    if n == 5 { return v(0.133, 0.097, 0.041) }
+    v(0.124, 0.125, 0.102)
+}
+
+fn Scene.rotor(mut room: Scene, mut w: bxr.World, p: bxr.Entity, at: math.Vec3, diameter: f32, hue: u32, always: bool = false) {
+    let k = room.k
+    let hub = k.group(mut w, p, at)
+    k.disc(mut w, hub, ZERO, diameter, 0.008, BLACK, rx(HALF))
+    let rim = k.loop(mut w, hub, v(0.0, 0.0, 0.009), diameter * 0.984, hue, rx(HALF), true)
+    if !always { room.bind(w, rim, FANLIGHT, hue) }
+    let blades = k.group(mut w, hub, v(0.0, 0.0, 0.009))
+    room.bind(w, blades, FAN, flag(always))
+    for i in 0..9u64 {
+        let q = rz(TAU * i.to_f32() / 9.0)
+        let pos = q.mul_vec3(v(diameter * 0.261, 0.0, 0.0))
+        k.b(mut w, blades, pos, v(diameter * 0.317, diameter * 0.114, 0.005), if i%2 == 0 { SLATE } else { 0x364053 }, 0.001, q.mul(rz(0.43)).mul(rx(0.33)))
+    }
+    k.disc(mut w, hub, v(0.0, 0.0, 0.013), diameter * 0.307, 0.019, INK, rx(HALF), true)
+    k.disc(mut w, hub, v(0.0, 0.0, 0.023), diameter * 0.19, 0.002, hue, rx(HALF))
+    k.b(mut w, blades, v(0.0, 0.0, 0.016), v(diameter * 0.145, 0.004, 0.002), BLACK)
+}
+fn Scene.board(mut room: Scene, mut w: bxr.World, p: bxr.Entity) {
+    let k = room.k
+    k.b(mut w, p, ZERO, v(0.324, 0.338, 0.008), PCB, 0.002)
+    let _ = k.face(mut w, p, k.trace, v(0.0, 0.0, 0.0045), 0.321, 0.335)
+    for i in 0..5u64 {
+        let y = 0.137 - i.to_f32() * 0.043
+        k.b(mut w, p, v(-0.15, y, 0.019), v(0.033, 0.035, 0.035), if i == 3 { BLUE } else { IRON }, 0.002)
+        k.b(mut w, p, v(-0.15, y, 0.0365), v(0.026, 0.012, 0.001), BLACK)
+    }
+    // CPU socket and contacts
+    k.b(mut w, p, v(-0.037, 0.059, 0.008), v(0.094, 0.094, 0.011), INK, 0.003)
+    k.b(mut w, p, v(-0.037, 0.059, 0.015), v(0.079, 0.079, 0.003), GOLD)
+    for i in 0..12u64 {
+        let offset = i.to_f32() * 0.0058
+        k.b(mut w, p, v(-0.069 + offset, 0.059, 0.017), v(0.002, 0.068, 0.001), 0x795123)
+        k.b(mut w, p, v(-0.037, 0.027 + offset, 0.017), v(0.068, 0.002, 0.001), 0x6d4524)
+        k.b(mut w, p, v(-0.083 + offset, 0.135, 0.015), v(0.004, 0.034, 0.025), IRON)
+        k.b(mut w, p, v(-0.111, 0.019 + offset, 0.012), v(0.022, 0.0037, 0.019), 0x405364)
+        k.disc(mut w, p, v(-0.111 + offset * 1.9, -0.015, 0.014), 0.0097, 0.021, INK, rx(HALF))
+        k.disc(mut w, p, v(-0.111 + offset * 1.9, -0.015, 0.0252), 0.0085, 0.001, SILVER, rx(HALF), true)
+    }
+    for i in 0..4u64 {
+        let x = 0.089 + 0.016*i.to_f32()
+        k.b(mut w, p, v(x, 0.062, 0.012), v(0.012, 0.175, 0.013), if i%2 == 0 { BLACK } else { SLATE })
+        k.b(mut w, p, v(x, 0.062, 0.019), v(0.003, 0.172, 0.003), GOLD)
+        k.b(mut w, p, v(x, 0.152, 0.02), v(0.012, 0.011, 0.012), WHITE)
+        let y = -0.047 - i.to_f32() * 0.031
+        k.b(mut w, p, v(-0.026, y, 0.013), v(0.215, 0.019, 0.016), if i == 2 { BLOOD } else { BLACK }, 0.002)
+        k.b(mut w, p, v(-0.026, y, 0.021), v(0.192, 0.004, 0.002), GOLD)
+    }
+    for i in 0..8u64 {
+        let y = -0.139 + (i%4).to_f32() * 0.024
+        let x = 0.115 + (i/4).to_f32() * 0.024
+        k.b(mut w, p, v(x, y, 0.014), v(0.019, 0.019, 0.017), if i == 5 { BLOOD } else { SLATE })
+    }
+    k.label(mut w, p, 31, v(0.033, 0.143, 0.006), 0.063, 0.029)
+    for i in 0..4u64 {
+        let x = if i%2==0 { -0.153 } else { 0.153 }
+        let y = if i<2 { -0.16 } else { 0.16 }
+        k.disc(mut w, p, v(x, y, 0.005), 0.012, 0.007, GOLD, rx(HALF), true)
+    }
+}
+
+fn Scene.make_part(mut room: Scene, mut w: bxr.World, p: bxr.Entity, n: u32, tray: bool) {
+    let k = room.k
+    if n == 0 {
+        room.board(mut w, p)
+    } else if n == 1 {
+        k.b(mut w, p, ZERO, v(0.078, 0.078, 0.009), PCB, 0.002)
+        k.b(mut w, p, v(0.0, 0.0, 0.006), v(0.066, 0.066, 0.011), SILVER, 0.003)
+        k.label(mut w, p, 9, v(0.0, 0.005, 0.012), 0.052, 0.019)
+        k.b(mut w, p, v(-0.033, 0.033, 0.009), v(0.006, 0.006, 0.002), GOLD)
+        for i in 0..8u64 {
+            k.b(mut w, p, v(-0.028 + i.to_f32() * 0.008, 0.0, -0.005), v(0.004, 0.064, 0.003), GOLD)
+        }
+    } else if n == 2 {
+        for j in 0..2u64 {
+            let x = j.to_f32() * 0.031 - 0.014
+            k.b(mut w, p, v(x, 0.0, 0.0), v(0.024, 0.156, 0.035), INK, 0.003)
+            k.b(mut w, p, v(x - 0.012, 0.0, -0.011), v(0.003, 0.147, 0.011), GOLD)
+            for i in 0..7u64 {
+                k.b(mut w, p, v(x, i.to_f32() * 0.02 - 0.059, 0.018), v(0.022, 0.014, 0.003), SLATE)
+            }
+            let rgb = k.bulb(mut w, p, v(x, 0.0, 0.021), v(0.008, 0.144, 0.004), if j == 0 { AQUA } else { PINK })
+            if !tray { room.bind(w, rgb, FANLIGHT, if j == 0 { AQUA } else { PINK }) }
+        }
+    } else if n == 3 {
+        k.b(mut w, p, ZERO, v(0.292, 0.099, 0.065), INK, 0.009)
+        k.b(mut w, p, v(-0.137, 0.0, 0.001), v(0.015, 0.107, 0.087), IRON, 0.004)
+        for i in 0..2u64 {
+            room.rotor(mut w, p, v(-0.072 + i.to_f32() * 0.112, 0.0, 0.033), 0.085, if i == 0 { VIOLET } else { BLUE }, tray)
+        }
+        for i in 0..12u64 {
+            k.b(mut w, p, v(0.119, 0.041 - i.to_f32() * 0.007, 0.034), v(0.03, 0.003, 0.003), SLATE, 0.0, rz(-0.20))
+        }
+        let stripe = k.block(mut w, p, v(-0.008, 0.048, 0.022), v(0.255, 0.009, 0.014), RED, 0.001)
+        room.bind(w, stripe, PART_SWATCH, n + 7 * flag(tray))
+        k.b(mut w, p, v(-0.015, -0.042, -0.041), v(0.223, 0.01, 0.024), GOLD)
+    } else if n == 4 {
+        k.b(mut w, p, ZERO, v(0.174, 0.107, 0.132), 0x272b37, 0.004)
+        k.label(mut w, p, 25, v(-0.025, 0.0, 0.0665), 0.109, 0.088)
+        k.label(mut w, p, 12, v(0.059, 0.0, 0.067), 0.071, 0.036, rz(-HALF))
+        for i in 0..4u64 {
+            let y = 0.048 - i.to_f32()*0.026
+            k.b(mut w, p, v(0.086, y, 0.018), v(0.013, 0.016, 0.04), BLACK)
+        }
+    } else if n == 5 {
+        k.b(mut w, p, ZERO, v(0.138, 0.095, 0.028), SLATE, 0.008)
+        k.b(mut w, p, v(0.0, 0.0, 0.014), v(0.118, 0.085, 0.004), BLACK)
+        k.label(mut w, p, 13, v(0.0, 0.0, 0.017), 0.10, 0.061)
+        k.b(mut w, p, v(-0.067, -0.016, -0.006), v(0.013, 0.047, 0.006), GOLD)
+    } else {
+        k.b(mut w, p, ZERO, v(0.126, 0.126, 0.075), SLATE, 0.009)
+        for i in 0..12u64 {
+            k.b(mut w, p, v(0.0, 0.052 - i.to_f32()*0.0097, -0.007), v(0.139, 0.004, 0.05), IRON)
+        }
+        room.rotor(mut w, p, v(0.0, 0.0, 0.038), 0.121, AQUA, tray)
+    }
+}
+
+fn Scene.workbench(mut room: Scene, mut w: bxr.World) {
+    let k = room.k
+    let p = room.station(mut w, 1, v(0.008, 0.323, -0.566), rx(-0.112))
+    k.shade(mut w, room.table, 0.0, 0.0071, -0.568, 0.91, 0.486)
+    k.b(mut w, p, v(0.0, 0.0, -0.081), v(0.561, 0.57, 0.032), 0x222932, 0.009)
+    for i in 0..2u64 {
+        let sign: f32 = if i == 0 { -1.0 } else { 1.0 }
+        k.b(mut w, p, v(0.272*sign, 0.0, 0.012), v(0.021, 0.562, 0.224), SLATE, 0.006)
+        k.b(mut w, p, v(0.0, 0.279*sign, 0.014), v(0.564, 0.018, 0.227), SLATE, 0.007)
+        k.b(mut w, p, v(0.21*sign, -0.299, 0.0), v(0.079, 0.028, 0.185), BLACK, 0.006)
+        k.b(mut w, p, v(0.276*sign, 0.0, 0.117), v(0.023, 0.567, 0.021), BLACK, 0.004)
+        let bar = k.bulb(mut w, p, v(0.278*sign, 0.0, 0.129), v(0.004, 0.494, 0.002), if i == 0 { PINK } else { AQUA })
+        room.bind(w, bar, FANLIGHT, if i == 0 { PINK } else { AQUA })
+        room.rotor(mut w, p, v(0.18, 0.158-0.143*i.to_f32(), -0.043), 0.132, if i == 0 { PINK } else { VIOLET })
+    }
+    for i in 0..7u64 {
+        let n = i.to_u32()
+        let at = socket(n)
+        let size = size_of(n)
+        let target = k.group(mut w, p, at)
+        let hardware = k.group(mut w, target, ZERO)
+        room.make_part(mut w, hardware, n, false)
+        room.bind(w, hardware, COMPONENT, n)
+        let lug = k.group(mut w, target, v(0.0, 0.0, if n == 0 { 0.0 } else { 0.004 }))
+        room.bind(w, lug, INSTALL, n)
+        let socket_color = k.bulb(mut w, lug, ZERO, v(size.x, size.y, 0.003), 0x23484a)
+        room.bind(w, socket_color, SLOT_LIGHT, n)
+        k.b(mut w, lug, v(0.0, 0.0, 0.002), v(size.x - 0.006, size.y - 0.006, 0.002), 0x14232b)
+        let width = std.f32.min(0.095, size.x * 0.88)
+        k.label(mut w, lug, 8 + n, v(0.0, 0.0, 0.004), width, width * 0.32)
+        room.mark(60+n, target, size, true)
+        let dot = k.bulb(mut w, target, v(0.0, size.y*0.42, size.z*0.5 + 0.013), v(0.019, 0.008, 0.005), RED)
+        room.bind(w, dot, DEFECT, n)
+    }
+    let paste = k.group(mut w, p, v(-0.106, 0.123, -0.004))
+    k.disc(mut w, paste, ZERO, 0.031, 0.006, 0xc5e1eb, rx(HALF))
+    room.bind(w, paste, CPU_GREASE)
+    let door = k.group(mut w, p, v(0.0, 0.0, 0.137))
+    let _ = k.mesh(mut w, door, k.box, k.pane, ZERO, v(0.545, 0.53, 0.012), 0x8399ae)
+    k.label(mut w, door, 15, v(0.161, 0.216, 0.008), 0.161, 0.043, rz(-0.052))
+    k.label(mut w, door, 0, v(-0.159, -0.215, 0.008), 0.146, 0.045)
+    room.mark(44, door, v(0.535, 0.525, 0.009), true)
+    room.bind(w, door, COVER)
+    for i in 0..2u64 {
+        let x = -0.245 + 0.49*i.to_f32()
+        let screw = k.group(mut w, door, v(x, 0.0, 0.021))
+        k.disc(mut w, screw, ZERO, 0.033, 0.023, IRON, rx(HALF), true)
+        k.b(mut w, screw, v(0.0, 0.0, 0.012), v(0.024, 0.005, 0.002), INK)
+        k.b(mut w, screw, v(0.0, 0.0, 0.012), v(0.005, 0.024, 0.002), INK)
+        let ring = k.loop(mut w, screw, v(0.0, 0.0, 0.011), 0.044, GOLD, rx(HALF), true)
+        room.bind(w, ring, SCREW, i.to_u32())
+        room.mark(42+i.to_u32(), screw, v(0.064, 0.069, 0.042))
+    }
+    for i in 0..4u64 {
+        let plug = k.group(mut w, p, v(-0.074 + 0.087*i.to_f32(), -0.263, 0.088))
+        k.b(mut w, plug, ZERO, v(0.069, 0.027, 0.042), BLACK, 0.004)
+        let cord = k.group(mut w, plug, ZERO)
+        let color = spectrum(i.to_u32())
+        k.b(mut w, cord, v(0.0, 0.0, 0.022), v(0.058, 0.022, 0.018), color, 0.003)
+        let to = if i == 0 { v(-0.139, 0.41, -0.1) } else if i == 1 { v(-0.234, 0.46, -0.1) }
+            else if i == 2 { v(-0.051, 0.17, -0.05) } else { v(0.032, 0.113, -0.048) }
+        let bend = if i < 2 { -0.091 } else { 0.077 }
+        k.cord(mut w, cord, v(0.0, 0.0, 0.025), v(bend, 0.026, 0.05), v(bend + to.x, to.y * 0.33, 0.022), to, 0.006, color, 18)
+        room.bind(w, cord, WIRE, i.to_u32())
+        room.mark(70+i.to_u32(), plug, v(0.074, 0.04, 0.059), true)
+    }
+    let power = k.group(mut w, p, v(0.243, 0.271, 0.141))
+    k.disc(mut w, power, ZERO, 0.048, 0.021, BLACK, rx(HALF))
+    let lamp = k.loop(mut w, power, v(0.0, 0.0, 0.012), 0.036, GREEN, rx(HALF), true)
+    room.bind(w, lamp, PC_LIGHT)
+    k.b(mut w, power, v(0.0, 0.011, 0.014), v(0.005, 0.019, 0.002), WHITE)
+    room.mark(41, power, v(0.074, 0.065, 0.047))
+    let tray = k.group(mut w, p, v(-0.435, -0.004, 0.071), ry(0.38))
+    k.b(mut w, tray, v(0.0, 0.0, -0.066), v(0.209, 0.566, 0.061), 0x303943, 0.011)
+    k.label(mut w, tray, 19, v(0.0, 0.259, -0.034), 0.168, 0.031)
+    for i in 0..7u64 {
+        let n = i.to_u32()
+        let y = 0.203 - i.to_f32() * 0.073
+        let part = k.group(mut w, tray, v(0.0, y, 0.0))
+        let rack = k.block(mut w, tray, v(0.0, y, -0.038), v(0.196, 0.067, 0.018), INK, 0.005)
+        room.bind(w, rack, TRAY, n)
+        let model = k.group(mut w, part, v(-0.034, 0.0, 0.0), if n == 2 { rz(HALF) } else { UNIT })
+        let size = size_of(n)
+        let s = if n == 2 { 0.58 } else { std.f32.min(0.055/size.y, 0.116/size.x) }
+        w.set_scale(model, math.Vec3.splat(s))
+        room.make_part(mut w, model, n, true)
+        k.label(mut w, part, 8 + n, v(0.054, 0.0, 0.016), 0.074, 0.029)
+        room.mark(50+n, part, v(0.193, 0.067, 0.061), true)
+    }
+}

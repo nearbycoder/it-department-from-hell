@@ -1,0 +1,37 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {setup,ready,cmd,state,settle,drag} from './fixture.mjs'
+
+test('physical mouse receiver, reply, next ticket, save and resume',async t=>{
+  const {page,url}=await setup(t)
+  await ready(page,url)
+  assert.equal(await page.evaluate(()=>!!shift.rt.gl),true)
+  await drag(page,[450,696],[642,626])
+  assert.equal((await state(page,'device')).device,2047)
+  await cmd(page,'verify','#context')
+  await cmd(page,'close 0')
+  assert.match(await page.locator('#app-title').innerText(),/closed/)
+  await cmd(page,'next')
+  assert.deepEqual(await state(page,'serial station pages'),{serial:2,station:4,pages:14000})
+  await page.reload()
+  await page.waitForFunction(()=>window.shift)
+  assert.deepEqual(await state(page,'serial station pages'),{serial:2,station:4,pages:14000})
+  await cmd(page,'@equipment','#dock')
+  for(const k of ['cancel','hatch','clear','hatch','print','@ticket','verify','close 1'])await cmd(page,k)
+  assert.deepEqual(await state(page,'stage done'),{stage:1,done:2})
+  await settle(page)
+})
+test('tickets can be operated by a touchscreen in portrait',async t=>{
+  const {page,url}=await setup(t,{context:{viewport:{width:390,height:844},isMobile:true,hasTouch:true}})
+  await ready(page,url)
+  await page.touchscreen.tap(67,538)
+  await page.waitForFunction(()=>shift.d.device===2047)
+  await page.locator('#context [data-run=verify]').tap()
+  await page.locator('#window [data-run="close 0"]').tap()
+  await page.waitForFunction(()=>shift.d.stage===1)
+  await cmd(page,'next')
+  await cmd(page,'@settings','#hud-top')
+  await cmd(page,'setting 0 1')
+  assert.equal((await state(page,'chill')).chill,1)
+  assert.equal(await page.evaluate(()=>document.body.scrollWidth===innerWidth),true)
+})

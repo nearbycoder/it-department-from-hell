@@ -1,0 +1,185 @@
+/// One pointing and grabbing path for a mouse, touch, a tracked controller or a pinch.
+/// Handles stay in local coordinates and are transformed through their parents for each ray.
+namespace hell
+
+@derive(Copy)
+struct Target {
+    id: u32 = 0
+    index: u64 = 0
+    length: f32 = 3.5
+    point: math.Vec3 = ZERO
+    direct: bool = false
+    u: u32 = 0
+    v: u32 = 0
+}
+
+fn visible(w: bxr.World, e: bxr.Entity) -> bool {
+    let at = e
+    while w.shown(at) {
+        if w.parent_of(at) is .Some(p) { at = p } else { return true }
+    }
+    false
+}
+
+fn enabled(s: Desk, id: u32) -> bool {
+    if id >= 60 && id <= 66 {
+        if s.glass != 0 { return false }
+        if id != 60 && s.installed[0] == 0 { return false }
+        if id == 66 && s.installed[6] == 0 && (s.paste == 0 || s.installed[1] == 0) { return false }
+        if id == 61 && s.installed[6] != 0 { return false }
+    }
+    if id >= 70 && id < 74 && s.glass != 0 { return false }
+    if id >= 131 && id <= 133 && s.hatch == 0 { return false }
+    true
+}
+
+fn aim(a: bxr.interact.Actor, f: bxr.input.Frame) -> (math.Vec3, math.Vec3) {
+    if f.mode != bxr.abi.MODE_FLAT { return (a.aim.pos, a.aim.forward()) }
+    let lens = f.views[0].proj
+    let cursor = f.desktop.cursor
+    let dir = v(cursor.x / std.f32.max(lens.x_axis.x, 0.01), cursor.y / std.f32.max(lens.y_axis.y, 0.01), -1.0)
+    (f.head.pos, f.head.rot.mul_vec3(dir.normalize_or_zero()))
+}
+
+fn Scene.target(r: Scene, w: bxr.World, s: Desk, a: bxr.interact.Actor, f: bxr.input.Frame, ignore: u32) -> Target {
+    let hit = Target {}
+    let (origin, ray) = aim(a, f)
+    let desk = if s.station==5 { 0 } else { s.station }
+    let flat = f.mode==bxr.abi.MODE_FLAT
+    for i in 0..r.handles.len() {
+        let h = r.handles[i]
+        if (h.desk != ALWAYS && h.desk != desk) || h.id == ignore || !enabled(s,h.id) || !visible(w,h.root) { continue }
+        // While patching, the socket behind a plug is the intended target.
+        if h.id>=140 && h.id<145 && (s.source!=0 || (ignore>=140 && ignore<145)) { continue }
+        let rot = w.world_rot(h.root)
+        let scale = w.world_scale(h.root)
+        let where = w.world_pos(h.root).add(rot.mul_vec3(h.at.mul(scale)))
+        let pose = bxr.input.Pose { pos: where, rot }
+        let pad = if h.id==200 || flat || s.snap==0 { 0.0 } else { 0.005 }
+        let size = h.half.mul(scale).add(math.Vec3.splat(pad))
+        let shape = bxr.interact.Shape.Box { half: size }
+        let near = if flat { 999.0 } else { shape.distance(pose,math.Vec3.ONE,a.pinch) }
+        let direct = near < (if s.snap==0 { 0.009 } else { 0.032 })
+        if hit.direct && !direct { continue }
+        let distance = if direct { near + where.distance(a.pinch)*0.03 }
+            else { shape.raycast(pose,math.Vec3.ONE,origin,ray) ?? 99.0 }
+        if distance >= hit.length && direct == hit.direct { continue }
+        if distance > 3.5 { continue }
+        let point = if direct { a.pinch } else { origin.add(ray.scale(distance)) }
+        let local = rot.conjugate().mul_vec3(point.sub(where))
+        let u = std.f32.clamp(0.5 + local.x / (2.0*size.x),0.0,1.0)
+        let y = std.f32.clamp(0.5 - local.y / (2.0*size.y),0.0,1.0)
+        hit = Target { id: h.id, index: i, length: distance, point, direct, u: (u*1000.0).to_u32(), v: (y*1000.0).to_u32() }
+    }
+    hit
+}
+
+fn Desk.focus_panel(mut s: Desk, id: u32, at: Target) {
+    s.focus = id
+    s.screenU = at.u
+    s.screenV = at.v
+    s.pointerDown = s.pointerDown % 9000000 + 1
+}
+
+fn Desk.touch(mut s: Desk, id: u32, at: Target) {
+    if id==200 || id==30 || id==32 || id==34 || id==39 || id==40 {
+        s.focus_panel(id,at)
+        return
+    }
+    if id==31 || id==160 { s.act(ACT_COFFEE); return }
+    if id>=35 && id<=38 {
+        if id==36 { s.act(ACT_TOOL,2); s.act(ACT_SCAN); return }
+        if id==38 { s.act(ACT_TOOL,4); s.act(ACT_TRACE); return }
+        s.act(ACT_TOOL,if s.tool==id-34 { 0 } else { id-34 })
+        return
+    }
+    if id==180 || id==181 || id==182 { s.act(ACT_DEVICE,if id==180 { 0 } else if id==181 { 5 } else { 1 }); return }
+    if id>0 && id<12 { s.act(ACT_DEVICE,id-1); return }
+    if id>=21 && id<=29 { s.act(ACT_KEY,id-21); return }
+    if id==33 {
+        if (s.device & 2)==0 { s.act(ACT_SCAN) } else { s.focus_panel(30,at) }
+        return
+    }
+    if id==41 { s.act(ACT_POWER); return }
+    if id==42 || id==43 { s.act(ACT_SCREW,id-42); return }
+    if id==44 { s.act(ACT_GLASS); return }
+    if id>=50 && id<=56 { s.act(ACT_SELECT_PART,s.tier*7+id-49); return }
+    if id>=60 && id<=66 {
+        if s.tool==3 && (id==61 || id==66) { s.act(ACT_PASTE) }
+        else if s.tool==2 { s.act(ACT_SCAN); s.act(ACT_TOOL,0) }
+        else { s.act(ACT_SLOT,id-60) }
+        return
+    }
+    if id>=70 && id<=73 { s.act(ACT_WIRE,id-70); return }
+    if id>=80 && id<=84 { s.act(ACT_SOURCE,id-80); return }
+    if id>=90 && id<=94 { s.act(ACT_PORT,id-90); return }
+    if id>=100 && id<=104 { s.act(ACT_CLIP,id-100); return }
+    if id==105 { s.act(ACT_SWITCH); return }
+    if id==106 { s.act(ACT_TRACE); return }
+    if id==107 { s.act(ACT_REPLACE); return }
+    if id>=110 && id<=113 { s.act(ACT_BAY,id-110); return }
+    if id==114 { s.act(ACT_RACK); return }
+    if id==115 { s.act(ACT_BLOWER); return }
+    if id==116 { s.act(ACT_REBUILD); return }
+    if id>=120 && id<=122 { s.act(ACT_LOAD,id-120); return }
+    if id==130 { s.act(ACT_HATCH); return }
+    if id==131 { s.act(ACT_CLEAR); return }
+    if id==132 { s.act(ACT_TONER); return }
+    if id==133 { s.act(ACT_GUIDE); return }
+    if id==134 { s.act(ACT_CANCEL); return }
+    if id==135 { s.act(ACT_PRINT); return }
+    if id>=136 && id<=138 { s.act(ACT_RITE,id-136); return }
+    if id>=140 && id<=144 { s.act(ACT_SOURCE,id-140); return }
+    if id>=150 && id<=153 { s.focus_panel(id,at) }
+}
+
+fn decor_id(n: u32) -> u32 {
+    if n==31 { return 0 }
+    if n==32 { return 1 }
+    if n==39 { return 3 }
+    if n==40 { return 4 }
+    if n==161 { return 5 }
+    if n==162 { return 6 }
+    8
+}
+
+fn Desk.drop_target(mut s: Desk, source: u32, target: Target, pos: math.Vec3, dragged: bool) {
+    let to = target.id
+    if dragged {
+        if source>=50 && source<=56 && to>=60 && to<=66 {
+            let chosen = s.tier*7+source-49
+            if s.installed[(to-60).to_u64()]!=0 { s.say(112,1); return }
+            s.act(ACT_SELECT_PART,chosen)
+            if s.selection==chosen { s.act(ACT_SLOT,to-60) }
+            return
+        }
+        if source>=150 && source<=153 && to>=110 && to<=113 {
+            s.act(ACT_BAY,to-110,source-149)
+            return
+        }
+        if source>=140 && source<=144 {
+            if s.source!=source-139 { s.act(ACT_SOURCE,source-140) }
+            if to>=90 && to<=94 { s.act(ACT_PORT,to-90) }
+            else if to==107 { s.act(ACT_REPLACE) }
+            else { s.act(ACT_SOURCE,source-140) }
+            return
+        }
+        if source==35 && (to==42 || to==43) { s.act(ACT_TOOL,1); s.act(ACT_SCREW,to-42); return }
+        if source==37 && (to==61 || to==66) { s.act(ACT_PASTE); return }
+        if source>=180 && source<=182 {
+            let want = if source==180 { 1 } else if source==181 { 6 } else { 2 }
+            if to!=want { s.say(113,1); return }
+        }
+        if source>=70 && source<=73 && to>=70 && to<=73 { s.act(ACT_WIRE,source-70,to-69); return }
+        let index = decor_id(source)
+        if index<8 {
+            let x = std.f32.clamp(pos.x,-1.20,1.20)
+            let z = std.f32.clamp(-pos.z,0.14,1.00)
+            s.act(ACT_PLACE,index,((x+1.20)*1000.0).to_u32(),(z*1000.0).to_u32())
+            return
+        }
+        if source==33 && to==2 { s.act(ACT_DEVICE,1); return }
+        if source==5 && to==4 { s.act(ACT_DEVICE,4); return }
+    }
+    s.touch(source,target)
+}

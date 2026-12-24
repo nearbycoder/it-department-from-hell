@@ -53,6 +53,8 @@ export function schema(){
     unpack+='    for j in 0..'+n+'u64 { s.'+key+'[j] = data['+i+' + j] }\n'
     i+=n
   }
+  // Physical actions are recorded for co-op only. They never go in a save.
+  src+='    peer: bool = false\n    actionCount: u32 = 0\n    pending: [u32; 32] = [0;32]\n'
   src+='}\n\nfn Desk.pack(s: Desk, mut data: [u32]) {\n    if data.len() != SAVE_WORDS { return }\n'+pack+'}\n'
   src+='\nfn unpack(data: [u32]) -> Desk {\n    let s = Desk {}\n'+unpack+'    s\n}\n'
   src+='\nfn Desk.setting(mut s: Desk, id: u32, v: u32) {\n'

@@ -41,8 +41,8 @@ fn Desk.draw_ticket(mut s: Desk) -> u32 {
     let n = s.order
     s.order += 1
     if s.mode == MODE_CAREER {
-        let intro: [u32; 5] = [JOB_MONITOR, JOB_PRINT, JOB_PASSWORD, JOB_RAM, JOB_CABLE]
-        if n == 0 { return 0 }
+        let intro: [u32; 5] = [JOB_MOUSE, JOB_PRINT, JOB_MONITOR, JOB_RAM, JOB_CABLE]
+        if n == 0 { return 5 }
         if n == 1 { return 120 }
         if n < 5 { return s.choose_story(intro[n.to_u64()]) }
         if n % 4 == 1 && s.rank > 0 {
@@ -109,6 +109,7 @@ fn Desk.issue(mut s: Desk, story: u32) {
     if job_station(s.job) == 1 || s.free_build() || s.serial == 1 { s.prepare_pc() }
     s.prepare_network()
     s.prepare_devices()
+    s.route_status()
     if s.has_perk(0) == 1 { s.scanned = 1 }
     if s.urgency == 3 && s.done != 0 { s.frustrate(2) }
     s.say(0, if s.free_build() { 0 } else { 7 })
@@ -116,7 +117,7 @@ fn Desk.issue(mut s: Desk, story: u32) {
 
 fn Desk.reset(mut s: Desk, mode: u32, seed: u32, pick: u32) {
     let first = Desk {
-        mode: mode % MODE_COUNT, seed: seed, rng: std.num.max(seed, 1), chill: s.chill, volume: s.volume,
+        mode: mode % MODE_COUNT, seed: seed, rng: std.num.max(seed, 1), chill: if s.workshop() { 0 } else { s.chill }, volume: s.volume,
         deskHeight: s.deskHeight, movement: s.movement, turn: s.turn, reach: s.reach, lefty: s.lefty,
         quality: s.quality, comfort: s.comfort, snap: s.snap, revision: s.revision
     }

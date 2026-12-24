@@ -25,14 +25,14 @@ export const fields = {
 }
 export const arrays = {
   queue:4,installed:7,stock:36,collection:36,savedBuild:7,
-  plugs:5,route:5,bays:4,plan:4,load:3,limit:3,people:16,history:8,stats:8
+  plugs:5,route:5,bays:4,plan:4,load:3,limit:3,people:16,history:8,stats:8,placement:8
 }
 export const actions = [
   'start','station','tool','scan','dialogue','hint','defer','shortcut','close','next','verify','selectCase',
   'device','key','power','screw','glass','selectPart','slot','paste','wire','bench','shop','kit','saveBuild','loadBuild',
   'source','port','clip','replace','switch','trace','rack','bay','blower','load','rebuild','scale','cap',
   'hatch','cancel','clear','guide','toner','rite','print','command','config','process',
-  'coffee','break','contain','buy','decorate','company','setting','approve','back','pause','recenter','layout','spin','assist','advanceClock'
+  'coffee','break','contain','buy','decorate','company','setting','approve','back','pause','recenter','layout','spin','assist','place','recover'
 ]
 export const settings = ['chill','volume','deskHeight','movement','turn','reach','lefty','quality','snap','comfort','os','room']
 export const limits = [1,100,24,3,2,2,1,2,1,1,2,2]

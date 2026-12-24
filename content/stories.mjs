@@ -132,7 +132,7 @@ export const inbox = {
  '5|Every packet arrives a thousand times.|One of the plugs has a little brown scorch mark.',
  '2|The network finished its first lap.|It appears to be training for a marathon.',
  '9|Two paths to everywhere|Unfortunately that includes two paths back to the beginning.',
- '3|A patch cord melted during stand-up.|Please check everything I marked with a tiny skull.'
+ '14|A patch cord melted during stand-up.|Please check everything I marked with a tiny skull.'
  ],
  switch: [
  '4|I borrowed a power brick.|My desk fan works beautifully. The north wing is offline.',
@@ -143,7 +143,7 @@ export const inbox = {
  ],
  rack: [
  '9|Four servers arrived without a plan.|Actually there is a plan. It is on the back of the delivery note.',
- '4|Server Tetris went badly.|I am fairly sure the storage shelf was not at the top.',
+ '4|I filed the servers by shape.|I am fairly sure the storage shelf was not at the top.',
  '0|Build me a private cloud.|It must look substantial on the office tour.',
  '3|The rack is missing two jobs.|One is the database. The other might be my job.',
  '6|Sold another data center.|The client was very specific about owning at least one server.'
@@ -185,7 +185,7 @@ export const inbox = {
  ],
  ghost: [
  '13|The printer is making threatening noises.|It printed my childhood nickname. Nobody here knows that.',
- '4|I said its name three times.|Now it wants a sacrifice and A4 paper.',
+ '15|YOUR COPIER HAS A NEW TENANT.|I REQUIRE A SACRIFICE AND A4 PAPER.',
  '5|A ghost is in the secure print queue.|I need its employee number for the access review.',
  '1|The copier scheduled my funeral.|It has also invited all my direct reports.',
  '12|Printer says FEED ME, KAREN.|I already gave it an entire ream.'

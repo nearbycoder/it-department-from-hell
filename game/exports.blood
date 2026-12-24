@@ -44,6 +44,7 @@ pub fn bxr_frame(
 ) {
     let (lease, s) = open(h)
     let f = bxr.input.Frame.decode(input)
+    s.game.calibration(mut s.world, f)
     // The host draws and listens from the poses this puts back.
     s.world.rig.apply(mut f)
     bxr.input.write_views(f, mut input)
@@ -122,7 +123,58 @@ pub fn bxr_resume_shift(h: u64, data: [u32]) -> u32 {
     let desk = unpack(data)
     if !desk.valid() { return 0 }
     let (lease, s) = open(h)
+    for i in 0..2u64 { s.game.release(mut s.world, i, Target {}, false) }
     s.game.desk = desk
+    s.game.scene.revision = 0
+    s.game.seconds_left = 0.0
     close(move lease, move s)
     1
+}
+
+/// A remote technician has a separate head, hands, comfort options and tracking.
+/// The lead owns time, progression and equipment. Updates never move a held object
+/// unless the team actually changes workstation or accepts another case.
+@export("bxr_follow")
+pub fn bxr_follow(h: u64, data: [u32]) -> u32 {
+    if data.len() != SAVE_WORDS { return 0 }
+    for i in 4..data.len() { if data[i] > 100000000 { return 0 } }
+    let next = unpack(data)
+    if next.mode != MODE_COOP || !next.valid() { return 0 }
+    let (lease, s) = open(h)
+    let old = s.game.desk
+    if !old.peer || old.station != next.station || old.serial != next.serial {
+        for i in 0..2u64 { s.game.release(mut s.world, i, Target {}, false) }
+    } else {
+        next.held = old.held
+        next.hovering = old.hovering
+    }
+    next.peer = true
+    next.volume = old.volume
+    next.deskHeight = old.deskHeight
+    next.movement = old.movement
+    next.turn = old.turn
+    next.reach = old.reach
+    next.lefty = old.lefty
+    next.quality = old.quality
+    next.snap = old.snap
+    next.comfort = old.comfort
+    next.pointerDown = old.pointerDown
+    next.focus = old.focus
+    next.calibrate = old.calibrate
+    s.game.desk = next
+    s.game.scene.revision = 0
+    s.game.seconds_left = 0.0
+    close(move lease, move s)
+    1
+}
+
+@export("bxr_actions")
+pub fn bxr_actions(h: u64, mut data: [u32]) -> u32 {
+    if data.len() < 32 { return 0 }
+    let (lease, s) = open(h)
+    let count = s.game.desk.actionCount
+    for i in 0..(count.to_u64() * 4) { data[i] = s.game.desk.pending[i] }
+    s.game.desk.actionCount = 0
+    close(move lease, move s)
+    count
 }

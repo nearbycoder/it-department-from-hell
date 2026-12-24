@@ -1,0 +1,367 @@
+import {Simulation,Saves,today} from './engine.js'
+import {app} from './apps.js'
+import {Foley} from './audio.js'
+import {Desktop} from './desktop.js'
+import {Workplace} from './runtime.js'
+import {scriptInput,free} from './cases.js'
+import {modes,languages} from '../content/catalog.mjs'
+import {stories} from '../content/stories.mjs'
+import {problems} from '../content/problems.mjs'
+import {messages} from '../content/contract.mjs'
+
+const params=new URLSearchParams(location.search)
+const scenario=params.get('case')
+const demo=params.get('demo')
+const entry=modes.findIndex(v=>v.id===(params.get('mode')||demo))
+const mode=entry<0?0:entry
+const preview=Boolean(demo||scenario!==null)
+const seedFor=i=>i===12?today():crypto.getRandomValues(new Uint32Array(1))[0]||1
+const canvas=document.getElementById('world')
+const boot=document.getElementById('boot')
+function trouble(error){
+  console.error(error)
+  boot.hidden=false
+  boot.innerHTML='<img width="62" src="icon.svg" alt=""><h1>PLEASE HOLD</h1><p>We hit a problem loading the office. Your local saves are still here.</p><a href="">Retry</a><a href="./">Help desk</a>'
+}
+class Shift{
+  constructor(sim){
+    this.sim=sim
+    this.d=sim.d
+    try{this.saves=new Saves(localStorage)}catch{this.saves=new Saves(null)}
+    this.sound=new Foley()
+    this.rt=new Workplace(this,canvas)
+    this.view=new Desktop(this)
+    this.panel=''
+    this.trail=[]
+    this.paused=false
+    this.preview=preview
+    this.peer=''
+    this.feedback=''
+    this.until=0
+    this.dirty=true
+    this.asleep=false
+    this.output=[]
+    this.volume=65
+    this.timer=0
+    this.moved=false
+    this.xr=false
+    this.saving=0
+    this.pan=0
+    this.saved=i=>!!this.saves.read(i,today())
+  }
+  screen(key=this.panel||'ticket'){
+    return app(key,this.d,{...this.rt.metrics,peer:this.peer,saved:this.saved})
+  }
+  start(i,reset=false,pick=-1){
+    const seed=seedFor(i),d=this.d
+    const data=reset?null:this.saves.read(i,seed)
+    let restored=false
+    if(data)restored=this.sim.restore(data)
+    if(!restored)this.sim.start(i,seed,pick)
+    this.paused=false
+    this.lastPointer=d.pointerDown
+    this.serial=d.serial
+    this.revision=d.revision
+    this.elapsed=d.elapsed
+    this.stage=d.stage
+    this.station=d.station
+    this.trail=[]
+    this.output=[]
+    this.view.pinned=true
+    this.view.hidden=d.mode===11
+    this.view.window.removeAttribute('style')
+    this.view.ticket.removeAttribute('style')
+    this.rt.center()
+    this.rt.setQuality()
+    this.panel=d.stage?'report':d.mode===13?'coop':d.station===5&&!free(d)?'terminal':''
+    this.volume=d.volume||65
+    this.sound.settings(d)
+    this.save()
+    this.refresh()
+  }
+  async open(){
+    const pick=scenario!==null&&/^\d+$/.test(scenario)&&Number(scenario)<stories.length?Number(scenario):-1
+    this.start(mode,preview,pick)
+    await this.rt.open()
+    if(this.rt.metrics.flat)this.panel=this.panel||'ticket'
+    this.bind()
+    boot.hidden=true
+    if(this.preview)this.notice('Practice shift • Your saves are safe.')
+    else if(this.rt.metrics.flat)this.notice('WebGL 2 unavailable. Button controls are active.')
+    this.draw()
+    this.rt.run()
+    const key=location.hash.slice(6)
+    if(this.d.mode===13&&location.hash.startsWith('#desk=')&&/^[A-Z0-9]{1,7}-[A-Z0-9]{1,7}$/.test(key)){
+      history.replaceState(null,'',location.pathname+location.search)
+      await this.pair(key)
+    }
+  }
+  bind(){
+    document.addEventListener('visibilitychange',()=>this.visibility())
+    window.addEventListener('pagehide',()=>{this.save();this.partner?.close()})
+    window.addEventListener('pageshow',()=>this.visibility())
+    const start=()=>{this.sound.start().catch(()=>{})}
+    window.addEventListener('pointerdown',start,{once:true,capture:true})
+    window.addEventListener('keydown',start,{once:true,capture:true})
+    canvas.addEventListener('pointermove',e=>{this.pan=e.clientX/innerWidth*2-1})
+    window.addEventListener('keydown',event=>{
+      const el=event.target
+      if(event.repeat||event.ctrlKey||event.altKey||event.metaKey||el.closest('dialog'))return
+      const letter=event.key.toLowerCase()
+      if(letter!=='escape'&&(el.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(el.tagName)))return
+      const run=({escape:this.panel||this.view.hidden?'!dismiss':'!pause',t:'!ticket',c:'@equipment',r:'!center',m:'!mute',h:'!hud',f:'scan'})[letter]
+        ||(/^[1-6]$/.test(letter)?'!to '+(Number(letter)-1):'')
+      if(run){
+        event.preventDefault()
+        if(this.paused&&letter!=='escape'&&letter!=='m')return
+        this.run(run)
+      }
+    },true)
+  }
+  visibility(){
+    this.asleep=this.rt.xr?this.rt.xr.session.visibilityState==='hidden':document.hidden
+    this.rt.last=0
+    this.sound.settings(this.d,this.asleep||this.paused)
+    if(this.asleep)this.save()
+  }
+  save(){
+    if(this.preview||this.partner?.guest)return
+    this.unsaved=!this.saves.write(this.sim)
+    this.saving=this.d.elapsed
+  }
+  schedule(){
+    clearTimeout(this.timer)
+    this.timer=setTimeout(()=>this.save(),220)
+  }
+  notice(message,ms=2900){
+    this.feedback=message
+    this.until=performance.now()+ms
+    this.refresh()
+  }
+  refresh(){
+    this.dirty=true
+    if(this.rt.tablet)this.rt.tablet.dirty=true
+  }
+  draw(){
+    if(!this.holdingUI||this.xr){
+      if(!this.xr)this.view.draw()
+      this.dirty=false
+    }
+  }
+  openPanel(key,trail=true){
+    this.view.hidden=false
+    if(trail&&this.panel&&key!==this.panel){
+      if(this.trail.at(-1)===key)this.trail.pop()
+      else this.trail.push(this.panel)
+      if(this.trail.length>18)this.trail.shift()
+    }else if(!trail)this.trail.length=0
+    if(this.rt.tablet&&this.panel!==key)this.rt.tablet.page=0
+    this.panel=key
+    this.refresh()
+  }
+  dismiss(){
+    this.paused=false
+    this.sound.settings(this.d,this.asleep)
+    this.openPanel(this.xr||this.rt.metrics.flat?'ticket':'',false)
+  }
+  headset(on){
+    this.xr=on
+    this.lastPointer=this.d.pointerDown
+    this.visibility()
+    this.openPanel(this.d.stage?'report':this.paused?'pause':on?(this.panel||'ticket'):'',false)
+    this.view.draw()
+    this.refresh()
+  }
+  shell(input){
+    const value=input.trim()
+    if(!value)return
+    const reply=scriptInput(value,this.d)
+    if(reply==='clear')this.output=[]
+    else{
+      this.output.push('> '+value)
+      const [key]=reply.split(' ')
+      if(['manual','topology','ticket','history','telemetry'].includes(key))this.openPanel(key)
+      else if(!reply)this.output.push('Unknown. Try help or a numbered action.')
+      else this.run(reply==='dismiss'?'!dismiss':reply)
+      this.output=this.output.slice(-4)
+    }
+    this.refresh()
+    this.draw()
+  }
+  remote(name,args){
+    if(this.d.mode!==13||this.d.stage===4)return
+    this.sim.send(name,...args)
+    this.changed()
+  }
+  command(name,args){
+    if(this.partner?.guest&&this.partner.connected&&this.partner.action(name,args))return
+    this.sim.send(name,...args)
+    this.changed()
+  }
+  run(code){
+    if(!code)return
+    const g=this,d=g.d
+    if(code[0]==='@'){
+      this.sound.play('keys',-.12)
+      this.openPanel(code.slice(1))
+    }else{
+      const [name,...raw]=code.split(' '),args=raw.map(Number),[a,b]=args
+      switch(name){
+        case '!page':{
+          const tablet=this.rt.tablet
+          tablet.page=(tablet.page+a+tablet.pages)%tablet.pages
+          this.sound.play('paper')
+          break
+        }
+        case '!back':{
+          const key=this.trail.pop()
+          if(!key)this.dismiss()
+          else{this.panel=key;if(this.rt.tablet)this.rt.tablet.page=0}
+          break
+        }
+        case '!zoom':this.view.zoom();break
+        case '!pause':this.paused=true;this.openPanel('pause',false);this.sound.settings(d,true);break
+        case '!resume':case '!dismiss':this.dismiss();break
+        case '!ticket':
+          this.view.pinned=true
+          if(this.panel==='ticket'&&!this.xr)this.dismiss()
+          else this.openPanel('ticket',false)
+          break
+        case '!unpin':this.view.pinned=false;break
+        case '!center':
+          this.rt.center()
+          this.sim.send('recenter')
+          this.notice('Centered on the work mat.',1400)
+          break
+        case '!to':
+          this.command('station',[a])
+          this.paused=false
+          this.openPanel(a===5?'terminal':this.xr||this.rt.metrics.flat?'equipment':'',false)
+          this.sound.settings(d,this.asleep)
+          break
+        case '!full':
+          if(document.fullscreenElement)document.exitFullscreen()
+          else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>this.notice('Fullscreen unavailable in this browser.'))
+          else this.notice('Fullscreen unavailable in this browser.')
+          break
+        case '!hud':this.view.hidden=!this.view.hidden;if(this.view.hidden)this.panel='';break
+        case '!mute':
+          if(d.volume)this.volume=d.volume
+          this.command('setting',[1,d.volume?0:this.volume])
+          break
+        case '!vr':
+          if(!this.rt.gl)this.notice('A WebGL 2 browser is required for a headset.')
+          else this.rt.enter()
+          break
+        case '!exitvr':this.rt.xr?.end();break
+        case '!home':
+          this.save()
+          if(this.rt.xr)this.rt.xr.end().then(()=>location.assign('./'))
+          else location.assign('./')
+          return
+        case '!mode':case '!reset':
+          this.save()
+          this.partner?.close()
+          this.preview=false
+          this.start(a,name==='!reset')
+          history.replaceState(null,'','play.html?mode='+modes[a].id)
+          if(this.xr||this.rt.metrics.flat)this.openPanel(this.panel||'ticket',false)
+          this.notice('Clocked in · '+modes[a].name)
+          break
+        case '!pair':this.pair();break
+        default:
+          this.command(name,args)
+          if(name==='setting'){
+            this.sound.settings(d,this.paused)
+            if(a===7)this.rt.setQuality()
+            if(a===2||a===3){this.rt.center();this.sim.send('recenter')}
+          }
+          if(name==='verify'&&d.verified)this.openPanel('reply',false)
+          if(name==='verify'&&!d.verified&&d.disasters)this.openPanel('incidents')
+          if(name==='selectPart'&&this.panel.startsWith('part ')&&d.selection)this.openPanel('slots')
+          if(name==='bay'&&d.message===9&&this.panel.startsWith('bay '))this.openPanel('rack')
+          if(name==='approve'&&d.message===73&&(d.mode!==7||d.approval>=2))this.openPanel('ticket')
+          if(name==='contain'&&!d.disasters&&this.panel==='incidents')this.openPanel('ticket')
+          if(name==='command'&&d.step===3)this.notice('Service restored. Verify the fix.')
+      }
+    }
+    this.refresh()
+    this.draw()
+  }
+  changed(){
+    const d=this.d
+    if(d.revision!==this.revision){
+      this.revision=d.revision
+      if(d.sfx)this.sound.event(d,this.pan)
+      if(d.message&&messages[d.message])this.notice(messages[d.message])
+      else this.feedback=''
+      this.sound.settings(d,this.paused||this.asleep)
+      this.schedule()
+      this.refresh()
+      this.partner?.broadcast()
+    }
+    if(d.station!==this.station){
+      this.station=d.station
+      this.rt.center()
+      this.feedback=''
+      this.refresh()
+    }
+    if(d.stage!==this.stage||d.serial!==this.serial){
+      this.serial=d.serial
+      this.stage=d.stage
+      this.view.pinned=true
+      this.output.length=0
+      this.feedback=''
+      this.save()
+      this.openPanel(d.stage?'report':d.station===5?'terminal':this.xr||this.rt.metrics.flat?'ticket':'',false)
+    }
+  }
+  focus(id){
+    const d=this.d
+    if(id===200)this.run(this.rt.tablet.hit(d.screenU,d.screenV))
+    else if(id===30)this.openPanel(d.station===5?'terminal':'home')
+    else if(id===34)this.openPanel('terminal')
+    else if(id===32)this.openPanel('ticket')
+    else if(id===39||id===40)this.notice(languages[(d.elapsed+d.serial+id)%languages.length])
+    else if(id>=150&&id<154)this.notice('Drag the blade into a bay. Tap a bay to cycle types.')
+  }
+  afterFrame(now){
+    const d=this.d
+    if(this.partner?.guest)this.partner.sendPhysical()
+    if(this.revision!==d.revision||this.stage!==d.stage||d.serial!==this.serial)this.changed()
+    if(d.pointerDown!==this.lastPointer){
+      this.lastPointer=d.pointerDown
+      if(this.paused&&d.focus!==200)this.dismiss()
+      else this.focus(d.focus)
+    }
+    if(this.feedback&&performance.now()>=this.until){this.feedback='';this.refresh()}
+    if(this.elapsed!==d.elapsed){
+      this.elapsed=d.elapsed
+      if(d.elapsed-this.saving>=5)this.save()
+      this.partner?.broadcast()
+      this.refresh()
+    }
+    if(this.xr&&d.hovering!==this.lastObject){
+      this.lastObject=d.hovering
+      this.rt.tablet.dirty=true
+    }
+    if(this.dirty)this.draw()
+    if(!this.xr)this.view.pointer()
+  }
+  async pair(key){
+    if(this.d.mode!==13)return
+    const {Partner}=await import('./partner.js')
+    this.partner??=new Partner(this)
+    if(key)this.partner.tab(key,true)
+    else this.partner.menu()
+  }
+  fail(error){this.save();trouble(error)}
+}
+async function main(){
+  const sim=await Simulation.load(fetch('department.wasm'))
+  const shift=new Shift(sim)
+  await shift.open()
+  // The optional inspector is local-only and excluded from production sessions.
+  if(location.hostname==='127.0.0.1'&&params.has('inspect'))window.shift=shift
+}
+main().catch(trouble)

@@ -1,0 +1,176 @@
+/// The company-standard yellowing beige workstation. Everything inconvenient is at the front.
+namespace hell
+
+fn Scene.computer(mut room: Scene, mut w: bxr.World) {
+    let k = room.k
+    let p = room.station(mut w, 0, v(0.0, 0.007, -0.655))
+    room.stations[5] = p
+    let crt = k.group(mut w, p, ZERO)
+    room.bind(w, crt, TERMINAL)
+    k.shade(mut w, crt, 0.0, 0.001, 0.04, 0.968, 0.732)
+    k.b(mut w, crt, v(0.0, 0.062, 0.0), v(0.564, 0.119, 0.398), 0xac9d82, 0.009)
+    k.b(mut w, crt, v(0.0, 0.065, 0.202), v(0.568, 0.12, 0.034), SHELL, 0.008)
+    for i in 0..17u64 {
+        k.b(mut w, crt, v(i.to_f32()*0.0067 - 0.258, 0.068, 0.220), v(0.0038, 0.066, 0.0025), 0x4b4035)
+    }
+    k.b(mut w, crt, v(0.125, 0.092, 0.221), v(0.173, 0.036, 0.008), 0x93866d, 0.002)
+    k.b(mut w, crt, v(0.125, 0.095, 0.226), v(0.158, 0.004, 0.004), BLACK)
+    k.b(mut w, crt, v(0.18, 0.085, 0.227), v(0.023, 0.007, 0.006), SHELL)
+    k.b(mut w, crt, v(0.123, 0.047, 0.221), v(0.17, 0.036, 0.007), INK)
+    k.label(mut w, crt, 16, v(0.102, 0.047, 0.226), 0.108, 0.026)
+    let hdd = k.bulb(mut w, crt, v(0.191, 0.045, 0.226), v(0.012, 0.004, 0.004), GOLD)
+    room.bind(w, hdd, LEDS, 7)
+    k.label(mut w, crt, 0, v(-0.066, 0.096, 0.220), 0.093, 0.024)
+    k.disc(mut w, crt, v(0.245, 0.066, 0.223), 0.045, 0.014, INK, rx(HALF))
+    let power = k.bulb(mut w, crt, v(0.245, 0.066, 0.233), v(0.023, 0.024, 0.009), GREEN)
+    room.mark(9, power, v(1.84, 1.76, 1.79))
+    room.bind(w, power, POWER_LIGHT, 8)
+    // Monitor foot, neck, rear shell, front bezel and tube.
+    k.b(mut w, crt, v(0.0, 0.139, -0.015), v(0.304, 0.032, 0.277), SAND, 0.014)
+    k.disc(mut w, crt, v(0.0, 0.162, -0.006), 0.186, 0.025, INK)
+    let screen = k.group(mut w, crt, v(0.0, 0.383, 0.018), rx(-0.048))
+    room.bind(w, screen, MONITOR)
+    k.b(mut w, screen, v(0.0, 0.0, -0.095), v(0.395, 0.344, 0.239), SAND, 0.045)
+    k.b(mut w, screen, v(0.0, 0.0, 0.031), v(0.497, 0.413, 0.148), 0xb9a886, 0.032)
+    k.b(mut w, screen, v(0.0, 0.0, 0.101), v(0.504, 0.416, 0.075), SHELL, 0.022)
+    k.b(mut w, screen, v(0.0, 0.019, 0.137), v(0.457, 0.332, 0.026), 0x655d4c, 0.012)
+    k.b(mut w, screen, v(0.0, 0.019, 0.148), v(0.444, 0.322, 0.019), 0x11141e, 0.009)
+    let _ = k.face(mut w, screen, k.screen, v(0.0, 0.019, 0.1581), 0.429, 0.305)
+    room.mark(30, screen, v(0.438, 0.315, 0.012), false, v(0.0, 0.019, 0.157))
+    for i in 0..3u64 {
+        k.disc(mut w, screen, v(0.047 + i.to_f32() * 0.034, -0.176, 0.14), 0.017, 0.009, SAND, rx(HALF))
+    }
+    k.label(mut w, screen, 0, v(-0.133, -0.175, 0.139), 0.123, 0.031)
+    k.b(mut w, screen, v(0.202, -0.172, 0.14), v(0.047, 0.035, 0.012), SAND, 0.004)
+    let standby = k.bulb(mut w, screen, v(0.173, -0.173, 0.142), v(0.007, 0.006, 0.004), GREEN)
+    room.bind(w, standby, POWER_LIGHT, 0)
+    k.label(mut w, screen, 2, v(0.221, -0.117, 0.167), 0.082, 0.081, rz(0.12))
+    for i in 0..13u64 {
+        let n = i.to_f32()
+        for j in 0..2u64 {
+            let x = if j == 0 { -0.179 } else { 0.094 }
+            k.b(mut w, screen, v(x + n * 0.0073, 0.207, 0.036), v(0.0032, 0.002, 0.079), 0x594b39)
+        }
+    }
+    // USB slots and mouse receiver in the chassis, two leads out to the right.
+    for i in 0..2u64 {
+        let x = -0.103 + i.to_f32() * 0.068
+        let usb = k.group(mut w, crt, v(x, 0.048, 0.23))
+        k.b(mut w, usb, v(0.0, 0.0, -0.009), v(0.047, 0.023, 0.012), BLACK)
+        k.b(mut w, usb, v(0.0, 0.002, -0.002), v(0.036, 0.006, 0.002), BLUE)
+        let id: u32 = if i == 0 { 1 } else { 10 }
+        let plug = k.group(mut w, usb, ZERO)
+        room.bind(w, plug, BIT, id)
+        k.b(mut w, plug, v(0.0, 0.0, 0.011), v(0.027, 0.016, if i == 0 { 0.021 } else { 0.068 }), if i == 0 { INK } else { RED }, 0.003)
+        room.mark(id + 1, usb, v(0.059, 0.055, 0.048), true)
+    }
+    let strip = k.group(mut w, crt, v(0.342, 0.089, 0.166), ry(-0.39))
+    k.b(mut w, strip, ZERO, v(0.103, 0.173, 0.092), INK, 0.012)
+    for i in 0..2u64 {
+        let y: f32 = if i == 0 { 0.034 } else { -0.039 }
+        let j: u32 = if i == 0 { 0 } else { 5 }
+        k.label(mut w, strip, if i == 0 { 5 } else { 7 }, v(0.0, y + 0.026, 0.047), 0.074, 0.018)
+        k.b(mut w, strip, v(0.0, y, 0.046), v(0.054, 0.024, 0.008), BLACK, 0.003)
+        let wire = k.group(mut w, strip, v(0.0, y, 0.061))
+        room.bind(w, wire, BIT, j)
+        k.b(mut w, wire, ZERO, v(0.045, 0.024, 0.033), if i == 0 { ORANGE } else { BLUE }, 0.004)
+        k.cord(mut w, wire, v(0.0, 0.0, 0.014), v(0.024, 0.0, 0.125), v(0.152, 0.129, -0.201), v(-0.132, 0.034, -0.399), 0.008, BLACK)
+        let socket = k.group(mut w, strip, v(0.0, y, 0.058))
+        room.mark(j + 1, socket, v(0.081, 0.066, 0.051))
+        let tip = k.group(mut w, crt, v(0.392, 0.027, 0.318), ry(0.46))
+        room.bind(w, tip, BIT_OFF, j)
+        k.b(mut w, tip, ZERO, v(0.046, 0.034, 0.062), if i == 0 { ORANGE } else { BLUE }, 0.006)
+        k.b(mut w, tip, v(0.0, 0.0, -0.037), v(0.031, 0.017, 0.022), SILVER)
+        k.cord(mut w, tip, v(0.0, 0.0, 0.02), v(0.05, 0.0, 0.17), v(0.181, 0.0, -0.3), v(0.0, 0.0, -0.36), 0.012, BLACK)
+        room.mark(180 + i.to_u32(), tip, v(0.074, 0.055, 0.098), true)
+    }
+    let ups = k.group(mut w, crt, v(-0.372, 0.125, 0.032), ry(0.25))
+    k.b(mut w, ups, ZERO, v(0.132, 0.242, 0.281), INK, 0.011)
+    k.b(mut w, ups, v(0.0, 0.018, 0.138), v(0.117, 0.197, 0.025), SLATE, 0.006)
+    k.label(mut w, ups, 28, v(0.0, 0.076, 0.153), 0.084, 0.038)
+    for i in 0..2u64 {
+        let y = 0.019 - i.to_f32() * 0.054
+        let key = k.group(mut w, ups, v(0.0, y, 0.161))
+        k.b(mut w, key, ZERO, v(0.076, 0.032, 0.017), if i == 0 { BLOOD } else { INK }, 0.003)
+        let led = k.bulb(mut w, key, v(0.0, 0.0, 0.009), v(0.043, 0.004, 0.002), GREEN)
+        room.bind(w, led, POWER_LIGHT, 6 + i.to_u32())
+        room.mark(7 + i.to_u32(), key, v(0.093, 0.049, 0.018))
+    }
+    k.shade(mut w, crt, -0.373, 0.001, 0.042, 0.301, 0.54)
+    room.keyboard(mut w, crt)
+    room.laptop(mut w, p)
+}
+
+fn Scene.keyboard(mut room: Scene, mut w: bxr.World, p: bxr.Entity) {
+    let k = room.k
+    let q = k.group(mut w, p, v(-0.03, 0.017, 0.388), rx(0.055).mul(ry(-0.038)))
+    k.shade(mut w, p, -0.03, 0.003, 0.387, 0.89, 0.325)
+    k.b(mut w, q, ZERO, v(0.489, 0.029, 0.168), SHELL, 0.009)
+    k.b(mut w, q, v(0.0, 0.015, 0.0), v(0.47, 0.008, 0.147), 0x514738, 0.003)
+    for row in 0..5u64 {
+        for col in 0..17u64 {
+            let x = col.to_f32()*0.0274 - 0.2192
+            let z = row.to_f32()*0.027 - 0.054
+            if row == 4 && col > 2 && col < 10 { continue }
+            let pos = if row == 4 && col == 2 { v(-0.0693, 0.027, z) } else { v(x, 0.027, z) }
+            let size = v(if row == 4 && col == 2 { 0.216 } else { 0.0245 }, 0.017, 0.024)
+            let rgb = if row == 0 && col == 0 { BLOOD } else if row == 0 || col == 0 || col == 12 || row == 4 { SAND } else { WHITE }
+            let key = k.block(mut w, q, pos, size, rgb, 0.002)
+            if row >= 1 && row <= 3 && col >= 14 {
+                let id = ((row - 1) * 3 + col - 14).to_u32()
+                room.mark(21 + id, key, v(1.05, 1.1, 1.05))
+                room.bind(w, key, KEYCAP, id)
+            } else if row < 4 {
+                k.b(mut w, q, pos.add(v(-0.004, 0.0087, -0.004)), v(0.004, 0.0005, 0.0018), INK)
+            }
+        }
+    }
+    room.mark(34, q, v(0.36, 0.057, 0.157), false, v(-0.049, 0.013, 0.0))
+    let mouse = k.group(mut w, p, v(0.266, 0.025, 0.391), ry(-0.17))
+    k.shade(mut w, p, 0.267, 0.002, 0.392, 0.158, 0.231)
+    k.orb(mut w, mouse, ZERO, v(0.078, 0.049, 0.133), SHELL)
+    k.b(mut w, mouse, v(0.0, 0.019, -0.032), v(0.002, 0.004, 0.038), INK)
+    k.disc(mut w, mouse, v(0.0, 0.021, -0.018), 0.020, 0.008, BLACK, rz(HALF))
+    room.mark(33, mouse, v(0.085, 0.063, 0.149), true)
+    let receiver = k.group(mut w, p, v(-0.325, 0.025, 0.35), ry(-0.28))
+    k.b(mut w, receiver, ZERO, v(0.032, 0.021, 0.032), BLACK, 0.003)
+    k.b(mut w, receiver, v(0.0, 0.0, -0.023), v(0.023, 0.014, 0.022), SILVER, 0.001)
+    k.light(mut w, receiver, v(0.0, 0.011, 0.009), v(0.019, 0.002, 0.004), GOLD)
+    room.mark(182, receiver, v(0.061, 0.048, 0.071), true)
+    room.bind(w, receiver, BIT_OFF, 1)
+    let brush = k.group(mut w, p, v(-0.334, 0.022, 0.272), ry(0.4))
+    k.b(mut w, brush, ZERO, v(0.08, 0.014, 0.018), BLOOD, 0.005)
+    k.b(mut w, brush, v(0.048, 0.0, 0.0), v(0.03, 0.012, 0.023), WHITE)
+    room.mark(10, brush, v(0.112, 0.042, 0.051), true)
+    room.bind(w, brush, BIT_OFF, 9)
+}
+
+fn Scene.laptop(mut room: Scene, mut w: bxr.World, p: bxr.Entity) {
+    let k = room.k
+    let laptop = k.group(mut w, p, v(0.0, 0.025, 0.227))
+    room.bind(w, laptop, LAPTOP)
+    k.b(mut w, laptop, ZERO, v(0.51, 0.035, 0.329), SLATE, 0.014)
+    k.b(mut w, laptop, v(0.0, 0.018, 0.098), v(0.142, 0.004, 0.078), INK, 0.002)
+    let screen = k.group(mut w, laptop, v(0.0, 0.17, -0.186), rx(-0.21))
+    k.b(mut w, screen, ZERO, v(0.51, 0.334, 0.022), INK, 0.011)
+    let _ = k.face(mut w, screen, k.screen, v(0.0, 0.0, 0.012), 0.478, 0.294)
+    for i in 0..60u64 {
+        k.b(mut w, laptop, v((i % 12).to_f32()*0.037 - 0.204, 0.021, (i / 12).to_f32()*0.033 - 0.106), v(0.034, 0.009, 0.031), BLACK, 0.002)
+    }
+    let spill = k.group(mut w, laptop, v(-0.054, 0.025, -0.005))
+    room.bind(w, spill, BIT_OFF, 3)
+    for i in 0..7u64 {
+        let f = i.to_f32()
+        k.orb(mut w, spill, v(0.061*std.f32.sin(f*4.4), 0.003, 0.04*std.f32.cos(f*1.7)), v(0.172, 0.009, 0.124), 0xb7bd3a)
+    }
+    room.mark(4, spill, v(0.286, 0.071, 0.178))
+    let cord = k.group(mut w, laptop, v(-0.284, 0.0, -0.088))
+    k.b(mut w, cord, ZERO, v(0.056, 0.031, 0.04), BLACK, 0.006)
+    k.cord(mut w, cord, ZERO, v(-0.24, 0.077, 0.10), v(-0.16, 0.0, -0.4), v(0.1, 0.01, -0.55), 0.009, BLACK)
+    room.mark(3, cord, v(0.091, 0.079, 0.081), true)
+    room.bind(w, cord, LOOSE_CORD)
+    let towel = k.group(mut w, laptop, v(0.333, 0.0, 0.054), ry(-0.21))
+    k.b(mut w, towel, ZERO, v(0.122, 0.042, 0.17), AQUA, 0.016)
+    k.b(mut w, towel, v(-0.048, 0.022, 0.0), v(0.009, 0.003, 0.15), WHITE)
+    room.mark(5, towel, v(0.13, 0.071, 0.176), true)
+}

@@ -1,0 +1,219 @@
+/// A rented floor beneath the head office. Furniture and fixtures share the same lighting as the hardware.
+namespace hell
+
+fn Scene.walls(mut room: Scene, mut w: bxr.World) {
+    let k = room.k
+    w.env.sun_dir = v(-0.28, -0.80, -0.56)
+    w.env.sun_color = v(1.11, 1.08, 1.02)
+    w.env.exposure = 1.08
+    w.env.sky_top = v(0.15, 0.24, 0.37)
+    w.env.sky_ground = v(0.052, 0.038, 0.058)
+    w.env.sky_horizon = v(0.06, 0.095, 0.15)
+    w.env.fog_start = 2.8
+    w.env.fog_end = 12.0
+    w.env.lamp = bxr.Lamp { pos: v(-0.43, 1.72, -0.33), color: v(4.1, 2.65, 1.55), reach: 3.5 }
+    k.b(mut w, NONE, v(0.0, -0.071, 0.0), v(8.0, 0.12, 7.5), INK)
+    for i in 0..14u64 {
+        for j in 0..13u64 {
+            let at = v(i.to_f32() * 0.57 - 3.71, -0.006, j.to_f32() * 0.57 - 3.50)
+            k.b(mut w, NONE, at, v(0.568, 0.012, 0.568), if (i + j) % 2 == 0 { 0x414450 } else { 0x343942 })
+        }
+    }
+    k.b(mut w, NONE, v(0.0, 1.55, -3.71), v(8.0, 3.1, 0.10), 0x4b5363)
+    k.b(mut w, NONE, v(0.0, 1.55, 3.69), v(8.0, 3.1, 0.10), 0x394958)
+    k.b(mut w, NONE, v(0.0, 3.09, 0.0), v(8.0, 0.16, 7.5), SLATE)
+    for side in 0..2u64 {
+        let s: f32 = if side == 0 { -1.0 } else { 1.0 }
+        k.b(mut w, NONE, v(s * 3.95, 1.55, 0.0), v(0.1, 3.1, 7.5), 0x424359)
+        k.b(mut w, NONE, v(s * 3.85, 1.06, 0.0), v(0.12, 0.11, 7.5), SLATE)
+        for i in 0..4u64 {
+            let z = -2.8 + 1.8 * i.to_f32()
+            let p = k.group(mut w, NONE, v(s * 3.81, 1.79, z), ry(-s * HALF))
+            k.b(mut w, p, ZERO, v(0.84, 1.10, 0.056), INK)
+            k.label(mut w, p, 35 + i.to_u32(), v(0.0, 0.0, 0.031), 0.79, 1.04)
+        }
+    }
+    for i in 0..12u64 {
+        let offset = i.to_f32() * 0.66 - 3.6
+        k.b(mut w, NONE, v(offset, 3.0, 0.0), v(0.023, 0.024, 7.45), BLACK)
+        k.b(mut w, NONE, v(0.0, 2.997, offset), v(8.0, 0.017, 0.026), BLACK)
+    }
+    for i in 0..3u64 {
+        for j in 0..3u64 {
+            let x = (i.to_f32() - 1.0) * 2.6
+            let z = (j.to_f32() - 1.0) * 2.4
+            k.b(mut w, NONE, v(x, 2.97, z), v(1.22, 0.08, 0.40), INK)
+            for tube in 0..3u64 {
+                let lamp = k.bulb(mut w, NONE, v(x, 2.916, z + tube.to_f32() * 0.098 - 0.098), v(1.12, 0.022, 0.056), 0xaffbff)
+                if i == 1 && j == 0 { room.bind(w, lamp, LAMP, tube.to_u32()) }
+            }
+            let _ = k.face(mut w, NONE, k.halo, v(x, 2.898, z), 2.5, 1.3, rx(HALF), AQUA)
+        }
+    }
+    let rear = k.group(mut w, NONE, v(0.0, 0.0, 3.55), ry(3.1415927))
+    k.b(mut w, rear, v(0.0, 1.08, 0.0), v(1.15, 2.16, 0.06), INK)
+    k.b(mut w, rear, v(0.0, 1.04, 0.045), v(1.0, 2.08, 0.039), 0x795044)
+    k.b(mut w, rear, v(0.0, 1.47, 0.077), v(0.64, 0.56, 0.02), OPTIC)
+    k.label(mut w, rear, 1, v(0.0, 1.49, 0.091), 0.53, 0.123)
+    k.label(mut w, rear, 39, v(0.0, 2.32, 0.05), 0.43, 0.14)
+    k.disc(mut w, rear, v(0.38, 0.94, 0.094), 0.095, 0.10, GOLD, rx(HALF), true)
+    for i in 0..2u64 {
+        let x: f32 = if i == 0 { -2.0 } else { 2.0 }
+        room.cabinet(mut w, rear, x, 0.32)
+        room.cabinet(mut w, rear, x + 0.64, 0.32)
+        k.label(mut w, rear, 36 + i.to_u32(), v(x, 2.0, 0.05), 0.64, 0.84)
+    }
+    for i in 0..3u64 { room.zones[i] = k.group(mut w, NONE, ZERO) }
+    let basement = room.zones[0]
+    // Cubicle partitions, fabric panels, blinds and notice board.
+    for i in 0..5u64 {
+        let x = (i.to_f32() - 2.0) * 1.22
+        k.b(mut w, basement, v(x, 0.78, -1.87), v(1.2, 1.56, 0.094), 0x434c55)
+        k.b(mut w, basement, v(x, 1.564, -1.87), v(1.23, 0.039, 0.115), INK)
+        k.b(mut w, basement, v(x - 0.6, 0.8, -1.86), v(0.045, 1.57, 0.123), BLACK)
+    }
+    let pinboard = k.group(mut w, basement, v(0.06, 1.24, -1.799))
+    k.b(mut w, pinboard, ZERO, v(1.04, 0.562, 0.043), 0x927255, 0.01)
+    k.b(mut w, pinboard, v(0.0, 0.0, 0.024), v(0.986, 0.51, 0.011), 0x624534)
+    for i in 0..11u64 {
+        let x = (i % 6).to_f32() * 0.159 - 0.39
+        let y = 0.115 - (i / 6).to_f32() * 0.225
+        k.label(mut w, pinboard, 20 + i.to_u32() % 5, v(x, y, 0.031 + i.to_f32() * 0.0004), 0.146, 0.18, rz(std.f32.sin(i.to_f32() * 4.1) * 0.14))
+        k.orb(mut w, pinboard, v(x, y + 0.072, 0.038), math.Vec3.splat(0.015), spectrum(i.to_u32()))
+    }
+    for i in 0..3u64 {
+        let x = -0.3 + i.to_f32() * 1.43
+        let panes = k.group(mut w, basement, v(x, 1.9, -3.54))
+        k.b(mut w, panes, ZERO, v(1.417, 1.68, 0.063), INK)
+        let _ = k.face(mut w, panes, k.city, v(0.0, 0.0, 0.037), 1.35, 1.61)
+        for j in 0..20u64 {
+            k.b(mut w, panes, v(0.0, j.to_f32() * 0.074 - 0.70, 0.08), v(1.35, 0.013, 0.074), 0x506077, 0.0, rx(0.74))
+        }
+    }
+    for i in 0..3u64 {
+        k.disc(mut w, basement, v(0.0, 2.64 + i.to_f32() * 0.12, -2.28), 0.081, 7.8, if i == 0 { BLOOD } else { IRON }, rz(HALF), true)
+    }
+    room.rack_wall(mut w, basement, v(-1.62, 0.0, -2.05), 0.23, RED)
+    room.cabinet(mut w, basement, 1.38, -1.52)
+    room.cabinet(mut w, basement, 2.08, -1.52)
+    k.label(mut w, basement, 36, v(1.48, 1.82, -1.52), 0.60, 0.80)
+    let modern = room.zones[1]
+    let _ = k.face(mut w, modern, k.city, v(0.0, 1.52, -3.54), 7.76, 2.92)
+    for i in 0..7u64 { k.b(mut w, modern, v(i.to_f32() * 1.22 - 3.66, 1.52, -3.49), v(0.082, 3.02, 0.14), BLACK) }
+    k.b(mut w, modern, v(0.0, 0.73, -2.38), v(4.1, 0.11, 1.4), WHITE, 0.029)
+    for i in 0..5u64 {
+        let x = i.to_f32() * 0.80 - 1.6
+        k.b(mut w, modern, v(x, 1.14, -2.16), v(0.63, 0.38, 0.052), BLACK, 0.024)
+        k.b(mut w, modern, v(x, 0.91, -2.16), v(0.070, 0.28, 0.049), SLATE)
+        k.label(mut w, modern, if i == 2 { 3 } else { 4 }, v(x, 1.14, -2.131), 0.603, 0.341)
+        k.b(mut w, modern, v(x, 0.36, -2.51), v(0.09, 0.72, 0.8), INK)
+    }
+    room.plant(mut w, modern, v(2.37, 0.0, -1.82), 3.4)
+    room.plant(mut w, modern, v(-2.37, 0.0, -1.82), 3.4)
+    let cold = room.zones[2]
+    for i in 0..5u64 { room.rack_wall(mut w, cold, v(i.to_f32() * 0.81 - 1.62, 0.0, -2.3), 0.0, if i % 2 == 1 { RED } else { AQUA }) }
+    for i in 0..2u64 {
+        let x: f32 = if i == 0 { -2.25 } else { 2.25 }
+        k.light(mut w, cold, v(x, 0.011, 0.0), v(0.047, 0.017, 6.2), AQUA)
+        k.light(mut w, cold, v(x, 2.71, -2.08), v(0.041, 0.059, 2.9), RED)
+        room.rack_wall(mut w, cold, v(x, 0.0, -1.16), if i == 0 { HALF } else { -HALF }, RED)
+    }
+}
+
+fn Scene.cabinet(room: Scene, mut w: bxr.World, parent: bxr.Entity, x: f32, z: f32) {
+    let k = room.k
+    let p = k.group(mut w, parent, v(x, 0.0, z))
+    k.b(mut w, p, v(0.0, 0.692, 0.0), v(0.61, 1.38, 0.54), INK, 0.019)
+    for i in 0..4u64 {
+        let y = 0.219 + i.to_f32() * 0.32
+        k.b(mut w, p, v(0.0, y, 0.28), v(0.576, 0.302, 0.054), 0x56606b, 0.008)
+        k.b(mut w, p, v(0.0, y - 0.02, 0.33), v(0.19, 0.027, 0.044), BLACK, 0.009)
+        k.label(mut w, p, 17, v(0.0, y + 0.063, 0.311), 0.14, 0.052)
+    }
+}
+fn Scene.rack_wall(mut room: Scene, mut w: bxr.World, parent: bxr.Entity, at: math.Vec3, turn: f32, rgb: u32) {
+    let k = room.k
+    let p = k.group(mut w, parent, at, ry(turn))
+    k.b(mut w, p, v(0.0, 1.12, 0.0), v(0.766, 2.22, 0.73), INK, 0.024)
+    for i in 0..2u64 { k.b(mut w, p, v(i.to_f32() * 0.68 - 0.34, 1.13, 0.39), v(0.042, 2.2, 0.12), SLATE) }
+    k.label(mut w, p, 34, v(0.0, 2.139, 0.37), 0.54, 0.093)
+    for i in 0..15u64 {
+        let y = 0.163 + i.to_f32() * 0.128
+        k.b(mut w, p, v(0.0, y, 0.385), v(0.627, 0.115, 0.068), if i%3 == 1 { SLATE } else { 0x202431 })
+        k.label(mut w, p, 25, v(-0.047, y, 0.42), 0.455, 0.089)
+        for j in 0..3u64 {
+            let l = k.bulb(mut w, p, v(0.21 + j.to_f32()*0.031, y + 0.012, 0.427), v(0.016, 0.009, 0.009), if j == 1 { GREEN } else { rgb })
+            if j == 2 { room.bind(w, l, LEDS, i.to_u32()) }
+        }
+        if i % 4 == 0 { k.light(mut w, p, v(0.0, y - 0.062, 0.398), v(0.56, 0.005, 0.026), rgb) }
+    }
+    let _ = k.face(mut w, p, k.halo, v(0.23, 1.35, 0.48), 0.78, 2.82, UNIT, rgb)
+    k.shade(mut w, p, 0.0, 0.004, 0.26, 1.4, 1.28)
+    for i in 0..4u64 {
+        let n = i.to_f32()
+        k.cord(mut w, p, v(-0.30, 1.93, 0.43), v(-0.24 + n * 0.076, 1.1, 0.52), v(-0.23, 0.33, 0.533), v(0.21 - n*0.06, 1.19 - n * 0.13, 0.43), 0.012, if i == 1 { rgb } else { BLACK }, 10)
+    }
+}
+fn Scene.plant(room: Scene, mut w: bxr.World, parent: bxr.Entity, pos: math.Vec3, size: f32) {
+    let k = room.k
+    let p = k.group(mut w, parent, pos)
+    w.set_scale(p, math.Vec3.splat(size))
+    k.disc(mut w, p, v(0.0, 0.062, 0.0), 0.158, 0.122, 0xa35839)
+    k.disc(mut w, p, v(0.0, 0.119, 0.0), 0.176, 0.024, 0xc47d53)
+    k.disc(mut w, p, v(0.0, 0.132, 0.0), 0.151, 0.003, 0x302421)
+    k.shade(mut w, p, 0.0, 0.001, 0.0, 0.38, 0.371)
+    for i in 0..15u64 {
+        let a = i.to_f32() * 2.401
+        let reach = (i % 6).to_f32() * 0.017
+        let rot = ry(a).mul(rz(0.23 + reach * 10.0))
+        let at = rot.mul_vec3(v(0.0, 0.123 - reach * 0.24, 0.0)).add(v(0.0, 0.10, 0.0))
+        k.orb(mut w, p, at, v(0.043 + reach * 0.32, 0.281 - reach, 0.017), if i % 2 == 0 { 0x4b9360 } else { 0x98bb4c }, rot)
+    }
+}
+
+fn Scene.furniture(mut room: Scene, mut w: bxr.World) {
+    let k = room.k
+    let p = room.table
+    k.b(mut w, p, v(0.0, -0.038, -0.55), v(2.68, 0.073, 1.08), 0x744732, 0.015)
+    let _ = k.face(mut w, p, k.grain, v(0.0, 0.0, -0.55), 2.65, 1.058, rx(-HALF))
+    k.b(mut w, p, v(0.0, -0.053, -0.009), v(2.655, 0.019, 0.018), INK)
+    for i in 0..2u64 {
+        let x = 2.2*i.to_f32() - 1.1
+        k.b(mut w, p, v(x, -0.505, -0.59), v(0.394, 0.86, 0.84), 0x33343b, 0.025)
+        for j in 0..3u64 {
+            let y = -0.198 - j.to_f32()*0.214
+            k.b(mut w, p, v(x, y, -0.15), v(0.37, 0.206, 0.051), SLATE, 0.008)
+            k.b(mut w, p, v(x, y + 0.048, -0.102), v(0.11, 0.014, 0.065), INK, 0.005)
+        }
+    }
+    k.b(mut w, p, v(0.0, 0.003, -0.524), v(1.37, 0.005, 0.851), INK, 0.003)
+    let _ = k.face(mut w, p, k.mat, v(0.0, 0.006, -0.524), 1.354, 0.836, rx(-HALF))
+    k.b(mut w, p, v(0.0, 0.007, -0.102), v(1.356, 0.006, 0.006), BLOOD)
+    // Lamp with sprung double-arm and reflector.
+    let lamp = k.group(mut w, p, v(-0.84, 0.0, -0.81))
+    k.disc(mut w, lamp, v(0.0, 0.020, 0.0), 0.25, 0.038, BLACK)
+    k.shade(mut w, lamp, 0.0, 0.001, 0.0, 0.48, 0.46)
+    for i in 0..2u64 {
+        let z = i.to_f32() * 0.051 - 0.026
+        let _ = k.line(mut w, lamp, v(0.0, 0.035, z), v(-0.16, 0.48, z+0.11), 0.023, SLATE)
+        let _ = k.line(mut w, lamp, v(-0.16, 0.48, z+0.11), v(0.20, 0.862, z+0.19), 0.023, INK)
+    }
+    k.disc(mut w, lamp, v(-0.16, 0.48, 0.11), 0.076, 0.095, INK, rx(HALF))
+    k.disc(mut w, lamp, v(-0.16, 0.48, 0.16), 0.036, 0.015, SILVER, rx(HALF), true)
+    let head = k.group(mut w, lamp, v(0.226, 0.796, 0.206), rz(0.58))
+    k.disc(mut w, head, v(0.0, 0.037, 0.0), 0.144, 0.098, INK)
+    k.disc(mut w, head, v(0.0, -0.025, 0.0), 0.224, 0.064, BLOOD)
+    let _ = k.mesh(mut w, head, k.rod, k.glow, v(0.0, -0.058, 0.0), v(0.205, 0.004, 0.205), 0xffe09b)
+    let _ = k.face(mut w, head, k.halo, v(0.0, -0.089, 0.0), 0.54, 0.44, rx(HALF * 0.35), 0xffb852)
+    // Cables coming out of the north edge and curving into the bench.
+    for i in 0..7u64 {
+        let t = i.to_f32()
+        let x = t * 0.21 - 0.68
+        k.cord(mut w, p, v(x, -0.2, -1.16), v(x + 0.26, 0.51, -1.1), v(-0.44 + t * 0.19, 0.01, -0.71), v(x * 0.32, 0.034, -0.62), 0.009, if i == 5 { ORANGE } else { BLACK })
+    }
+    for i in 0..5u64 {
+        let pile = k.group(mut w, p, v(0.79 + 0.076 * (i % 3).to_f32(), 0.012 + 0.026*i.to_f32(), -0.78), ry(0.24 * std.f32.cos(i.to_f32() * 2.33)))
+        k.b(mut w, pile, ZERO, v(0.25, 0.021, 0.32), if i % 2 == 0 { SHELL } else { SAND }, 0.003)
+        k.label(mut w, pile, 20 + i.to_u32(), v(0.0, 0.011, 0.0), 0.244, 0.31, rx(-HALF))
+    }
+}

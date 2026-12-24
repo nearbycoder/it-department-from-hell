@@ -1,0 +1,140 @@
+/// Bindings from the simulated equipment to the scene. In a quiet frame only animated
+/// fixtures, input rays and the player rig change. The large assembly list is never rebuilt.
+namespace hell
+
+fn table_height(s: Desk) -> f32 { 0.56 + s.deskHeight.to_f32()*0.02 }
+fn Scene.present(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
+    let vr = f.mode == bxr.abi.MODE_VR
+    let interactive = if s.station == 5 { 0 } else { s.station }
+    let height = table_height(s)
+    let stamp = s.elapsed * 2 + flag(vr)
+    let changed = r.revision != s.revision || r.stamp != stamp
+    if r.revision != s.revision { r.event = 0.0 }
+    r.event += f.dt
+    r.phase += f.dt
+    if r.phase > 1000.0 { r.phase -= 1000.0 }
+    if changed {
+        r.revision = s.revision
+        r.stamp = stamp
+        w.set_pos(r.table,v(0.0,height,0.0))
+        let mode = s.room.to_u64()
+        for i in 0..3u64 { w.set_shown(r.zones[i], i == mode) }
+        for i in 0..5u64 { w.set_shown(r.stations[i], i.to_u32() == interactive) }
+        let dist = if !vr { 0.0 } else if s.reach==0 { -0.12 } else if s.reach==1 { -0.006 } else { 0.067 }
+        let scale = if vr && s.reach==2 { 0.84 } else { 1.0 }
+        w.set_scale(r.work, math.Vec3.splat(scale))
+        w.set_pos(r.work, v(0.0,0.0,dist))
+        w.set_shown(r.pad, vr)
+        let side: f32 = if s.lefty==1 { -1.0 } else { 1.0 }
+        w.set_pos(r.pad, v(side*0.69,0.487,-0.581))
+        w.set_rot(r.pad, ry(-side*0.82).mul(rx(-0.02)))
+        let lamp = if s.room==2 { v(1.02,2.01,3.74) } else if s.room==1 { v(3.0,2.8,2.69) } else { v(4.4,2.54,1.25) }
+        w.env.lamp.pos = v(-0.465,height+0.727,-0.22)
+        w.env.lamp.color = if (s.disasters & 512)!=0 { v(0.61,0.12,0.03) } else { lamp }
+        w.env.sun_color = if s.room==1 { v(1.39,1.46,1.61) } else { v(0.72,0.81,0.99) }
+        for item in r.live {
+            let n = item.index
+            let e = item.root
+            let kind = item.kind
+            if kind == TERMINAL { w.set_shown(e,s.job != JOB_SPILL || s.station == 5) }
+            else if kind == LAPTOP { w.set_shown(e,s.job == JOB_SPILL && s.station != 5) }
+            else if kind == BIT { w.set_shown(e,(s.device & bit(n)) != 0) }
+            else if kind == BIT_OFF { w.set_shown(e,(s.device & bit(n)) == 0) }
+            else if kind == COMPONENT { w.set_shown(e,s.installed[n.to_u64()] != 0) }
+            else if kind == INSTALL { w.set_shown(e,s.installed[n.to_u64()] == 0 && (n == 0 || s.installed[0] != 0) && (n != 6 || s.installed[1] != 0)) }
+            else if kind == DEFECT { w.set_shown(e,s.scanned != 0 && (s.defect & bit(n)) != 0) }
+            else if kind == COVER { w.set_shown(e,s.glass != 0) }
+            else if kind == WIRE { w.set_shown(e,(s.wires & bit(n)) != 0) }
+            else if kind == CPU_GREASE { w.set_shown(e,s.paste != 0) }
+            else if kind == SCREW { w.set_color(e,tint(if (s.latch & bit(n)) != 0 { GREEN } else { ORANGE })) }
+            else if kind == SLOT_LIGHT { w.set_color(e,tint(if s.selection != 0 && part_kind(s.selection) == n { GREEN } else { 0x224245 })) }
+            else if kind == TRAY { w.set_color(e,tint(if s.selection != 0 && part_kind(s.selection) == n { 0x258a78 } else { INK })) }
+            else if kind == PC_LIGHT { w.set_color(e,tint(if s.pcOn == 0 { 0x334354 } else if s.boot == 0 { GREEN } else { RED })) }
+            else if kind == POWER_LIGHT { w.set_color(e,tint(if (s.device & bit(n)) != 0 { GREEN } else { RED })) }
+            else if kind == FANLIGHT { w.set_color(e,tint(if s.pcOn == 0 { 0x232737 } else if s.temp > 90 { RED } else { n })) }
+            else if kind == PART_SWATCH {
+                let t = if n < 7 { part_tier(s.installed[n.to_u64()]) } else { s.tier }
+                w.set_color(e,tint(spectrum(t+1)))
+            } else if kind == CABLE {
+                let end = cable_tip(s,n/LINKS).add(v(0.0,0.0,0.047))
+                cable_link(mut w,item,s,end,false)
+            } else if kind == PLUG {
+                w.set_pos(e,cable_tip(s,n))
+            } else if kind == LINK_LED {
+                let success = s.plugs[n.to_u64()] == s.route[n.to_u64()] && s.broken != n+1
+                w.set_color(e,tint(if s.switchOn==0 { BLACK } else if success { GREEN } else { RED }))
+            } else if kind == ZONE_TAG {
+                w.set_param(e, if s.traced==1 { 44.0 + s.route[n.to_u64()].to_f32() } else { 25.0 })
+            } else if kind == CLIP {
+                w.set_color(e,tint(if (s.clips & bit(n)) != 0 { GREEN } else { ORANGE }))
+            } else if kind == NETWORK_OK {
+                w.set_color(e,tint(if s.switchOn==0 { RED } else { GREEN }))
+            } else if kind == RACK_BAY { w.set_shown(e,s.bays[n.to_u64()] != 0) }
+            else if kind == BLADE {
+                w.set_param(e,49.0+s.bays[n.to_u64()].to_f32())
+            } else if kind == RACK_LED {
+                let bad = s.bays[n.to_u64()] != s.plan[n.to_u64()] || s.badBay == n+1
+                w.set_color(e,tint(if s.rackOn==0 { BLACK } else if bad { RED } else { GREEN }))
+            } else if kind == WORKERS {
+                let h = std.f32.min(s.load[n.to_u64()].to_f32()*0.012,0.115)
+                w.set_scale(e,v(0.031,h+0.002,0.007))
+                w.set_pos(e,item.home.add(v(0.0,-0.033+h*0.5,0.0)))
+                w.set_color(e,tint(if s.load[n.to_u64()]>s.limit[n.to_u64()] { RED } else if s.loadFrom==n+1 { GOLD } else { GREEN }))
+            } else if kind == PRINT_HATCH {
+                let open = s.hatch == 1
+                w.set_pos(e,if open { v(-0.084,0.026,0.368) } else { item.home })
+                w.set_rot(e,if open { rx(-1.45) } else { item.rot })
+            } else if kind == PAPER { w.set_shown(e, s.pages>0 || n < 3 + s.rank) }
+            else if kind == PHANTOM { w.set_shown(e,s.ghost==1 || (s.disasters & 8192) != 0) }
+            else if kind == PAPER_JAM { w.set_shown(e,s.jam!=0) }
+            else if kind == CARTRIDGE { w.set_pos(e,if s.ink==0 { v(0.0,0.0,0.031) } else { item.home }) }
+            else if kind == LOOSE_CORD { w.set_pos(e,if (s.device & 4)==0 { item.home.add(v(-0.091,0.0,0.06)) } else { item.home }) }
+            else if kind == TOOL { w.set_color(e,tint(if s.tool==n { GREEN } else { 0x262932 })) }
+            else if kind == MOVE_TOOL { w.set_pos(e,if s.tool==n+1 { item.home.add(v(0.0,0.071,0.019)) } else { item.home }) }
+            else if kind == DECO { w.set_shown(e,s.decorated(n)) }
+            else if kind == IMPROVEMENT { w.set_shown(e,s.has_perk(n)==1) }
+            else if kind == KEYCAP { w.set_color(e,tint(if s.keyHits<2 && s.keyTarget==n { RED } else if s.decorated(3) { AQUA } else { WHITE })) }
+            else if kind == POSITION {
+                let pos = s.placement[n.to_u64()]
+                let h = item.home
+                if pos != 0 {
+                    w.set_pos(e,v((pos/2048).to_f32()*0.001-1.2,h.y,-(pos%2048).to_f32()*0.001))
+                } else {
+                    let x = if s.layout == 1 { -h.x } else if s.layout == 2 { h.x*1.25 } else { h.x }
+                    w.set_pos(e,v(x,h.y,h.z))
+                }
+                w.set_rot(e,if s.layout == 1 { item.rot.conjugate() } else { item.rot })
+            }
+        }
+    }
+    let time = r.phase
+    let sparks = s.sfx==9 && r.event < 0.65 && s.comfort == 0
+    for item in r.anim {
+        let e = item.root
+        let n = item.index
+        if item.kind == FAN {
+            if (interactive == 1 && (s.pcOn == 1 || n==1)) || (interactive==3 && s.rackOn==1 && s.fan==1) {
+                w.set_rot(e,rz(-time * (if n==1 { 2.17 } else { 5.49 })))
+            }
+        } else if item.kind == LEDS {
+            let on = ((time*3.5).to_u32()+n)%7
+            w.set_shown(e,on!=0 && on!=3 && (s.disasters & 512)==0)
+        } else if item.kind == LAMP {
+            let skip = s.comfort == 0 && (time*6.0).to_u32()%85 == 1 && n!=1
+            w.set_shown(e,!skip && (s.disasters & 512)==0)
+        } else if item.kind == PRINT_HEAD {
+            let amount = if s.pages>0 { 0.06*std.f32.sin(time*7.0) } else if s.printTest==1 { 0.11 } else { -0.045 }
+            w.set_pos(e,item.home.add(v(0.0,-amount*0.33,amount)))
+            w.set_shown(e,s.pages>0 || s.printTest==1 || s.jam==1)
+        } else if item.kind == SPARK {
+            let dt = r.event - (n%6).to_f32()*0.03
+            let live = sparks && dt>0.0 && dt<0.37
+            w.set_shown(e,live)
+            if live {
+                let a = n.to_f32()*2.4
+                w.set_pos(e,v(0.22 + dt*std.f32.cos(a),height+0.36+dt*(1.21+std.f32.sin(a)-4.7*dt),-0.41+dt*0.42))
+                w.set_rot(e,rz(a+dt*5.0))
+            }
+        }
+    }
+}

@@ -4,6 +4,14 @@ namespace hell
 pub fn Desk.act(mut s: Desk, code: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0) {
     if code == ACT_START { s.reset(a, b, c); return }
     if a > 100000 || b > 100000 { return }
+    if s.peer && s.actionCount < 8 && code != ACT_RECENTER && code != ACT_SETTING {
+        let at = s.actionCount.to_u64() * 4
+        s.pending[at] = code
+        s.pending[at + 1] = a
+        s.pending[at + 2] = b
+        s.pending[at + 3] = c
+        s.actionCount += 1
+    }
     if code == ACT_SETTING {
         if a == 0 && s.workshop() { s.say(134, 1); return }
         s.setting(a, b)
@@ -17,9 +25,30 @@ pub fn Desk.act(mut s: Desk, code: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0) {
         return
     }
     if code == ACT_RECENTER { s.calibrate += 1; s.say(0, 1); return }
+    if code == ACT_RECOVER && s.stage == 4 && s.mode == MODE_CAREER {
+        // A written warning, not a lost career. Keep the machine, inventory and case.
+        s.stage = 0
+        s.streak = 0
+        s.patience = 85
+        s.uptime = 90
+        s.disasters = 0
+        s.chain = 0
+        s.seconds = 0
+        s.cash = minus(s.cash, 40)
+        s.backlog = 4
+        s.meeting = 1
+        s.route_status()
+        s.say(60, 12)
+        return
+    }
     if code == ACT_NEXT { s.next(); return }
     if code == ACT_STATION { s.station = a % 6; s.tool = 0; s.rotation = 0; s.say(0, 1); return }
-    if code == ACT_LAYOUT { s.layout = a % 3; s.say(121, 2); return }
+    if code == ACT_LAYOUT { s.layout = a % 3; s.placement = [0; 8]; s.say(121, 2); return }
+    if code == ACT_PLACE && a < 8 && b <= 2400 && c <= 1020 {
+        s.placement[a.to_u64()] = b * 2048 + c
+        s.say(121, 2)
+        return
+    }
     if code == ACT_SPIN { s.rotation = (s.rotation + a) % 24; s.say(0, 0); return }
     if code == ACT_ASSIST && s.mode == MODE_COOP { s.stats[5] += 1; s.relax(1); s.say(135, 1); return }
     if s.stage != 0 { return }
@@ -68,6 +97,13 @@ fn Desk.valid(s: Desk) -> bool {
     if s.source > 5 || s.loadFrom > 3 || s.tier > 4 || s.selection >= PART_COUNT || s.step > 3 || s.probe > 3 || s.people[s.caller.to_u64()] > 10 { return false }
     if s.chill > 1 || s.pcOn > 1 || s.glass > 1 || s.latch > 3 || s.switchOn > 1 || s.hatch > 1 || s.guide > 1 || s.fan > 1 || s.rackOn > 1 { return false }
     if s.disasters > 32767 || s.keyTarget > 8 || s.deskHeight > 24 || s.tool > 4 || s.decor > 65535 || s.patience > 100 || s.uptime > 100 || s.heat > 110 { return false }
+    if s.reach > 2 || s.movement > 3 || s.turn > 2 || s.quality > 2 || s.volume > 100 || s.lefty > 1 || s.snap > 1 || s.comfort > 1 { return false }
+    if s.trust > 10 || s.meeting >= 6 || s.urgency > 3 || s.layout > 2 || s.complication > 3 || s.approval > 2 || s.chat > 7 || s.showHint > 1 { return false }
+    if s.device > 2047 || s.keyHits > 2 || s.boot > 6 || s.defect > 127 || s.wires > 15 || s.paste > 1 || s.verified > 1 || s.rotation >= 24 { return false }
+    if s.network > 255 || s.lastDisaster >= DISASTER_COUNT || s.broken > 5 || s.clips > 31 || s.badBay > 4 || s.replicas > s.cap || s.cap > 12 || s.ritual > 6 { return false }
+    for v in s.people { if v > 10 { return false } }
+    for v in s.collection { if v > 1 { return false } }
+    for v in s.placement { if v > 4916220 { return false } }
     for id in s.queue { if id < 1 || id > STORY_COUNT { return false } }
     for id in s.history { if id > STORY_COUNT { return false } }
     for j in 0..7u64 {

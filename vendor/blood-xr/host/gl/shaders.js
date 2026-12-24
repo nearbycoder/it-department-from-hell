@@ -81,6 +81,9 @@ layout(location=8) in vec4 b_normal;
 #endif
 
 flat out mediump vec4 v_color;
+#if SHADE == LIT
+out highp vec3 v_office;
+#endif
 #ifdef NEEDS_VIEW
 out highp vec3 v_view;
 #endif
@@ -150,6 +153,9 @@ void main() {
   v_param = i_scale.w;
 #endif
   gl_Position = VIEW.viewproj * vec4(world, 1.0);
+#if SHADE == LIT
+  v_office = world;
+#endif
   v_color = m_color * i_tint;
 #if SHADE == WET
   v_skin = a_pos * i_scale.xyz * m_params.y;
@@ -201,6 +207,13 @@ void main() {
   v_uv = vec2(floor(a_uv.y / 256.0), mod(a_uv.y, 256.0)) / 255.0;
 #elif defined(NEEDS_UV)
   v_uv = a_uv;
+#if SHADE == UNLIT
+  // HellDesk screen-printed equipment decals, inset two texels to avoid bleeding between mips.
+  if (m_params.y > 0.5) {
+    int label = int(i_scale.w + 0.5);
+    v_uv = (vec2(label & 7, label >> 3) + 0.012 + a_uv * 0.976) * 0.125;
+  }
+#endif
 #endif
 #ifdef GORE
 ${GORE_VERTEX_MAIN}
@@ -226,6 +239,9 @@ vec3 encode(vec3 c) {
 
 const FRAGMENT = `
 flat in mediump vec4 v_color;
+#if SHADE == LIT
+in highp vec3 v_office;
+#endif
 #ifdef NEEDS_VIEW
 in highp vec3 v_view;
 #endif
@@ -337,6 +353,29 @@ vec3 lit(vec3 base, vec3 n, vec3 v) {
   vec3 mirror = around(reflect(-v, n), rough);
 #else
   vec3 mirror = mix(sky(ry, rough), mix(e_below.rgb, e_above.rgb, ry * 0.5 + 0.5), rough * rough);
+#endif
+#if SHADE == LIT
+  // One moving work light, the cool bank of blinds and a red practical in the server bay.
+  // World space keeps the spill stationary in stereo and during snap turns.
+  highp vec3 bench = e_lamp.xyz - v_office;
+  highp float radius = dot(bench, bench);
+  vec3 warmDir = bench * inversesqrt(radius + 0.0005);
+  float warm = 1.0 / (1.0 + 3.95 * radius);
+  highp vec3 rack = vec3(-1.86, 1.36, -1.92) - v_office;
+  float ember = 2.35 / (1.0 + 2.4 * dot(rack,rack));
+  highp vec3 skybox = vec3(1.42, 1.68, -2.14) - v_office;
+  float cool = 2.3 / (1.0 + 2.0 * dot(skybox,skybox));
+  float edge = 1.0 - nv;
+  float rim = edge * edge * (1.0 - rough * 0.72);
+  vec3 spill = e_lamp_color.rgb * warm * (0.085 + max(dot(n,warmDir),0.0))
+    + vec3(0.18,0.54,1.0) * cool * (0.62 + 0.35*n.x + 0.16*n.y)
+    + vec3(1.0,0.11,0.04) * ember * (0.65 - 0.27*n.x - 0.22*n.z);
+  float ceiling = smoothstep(0.1,0.73,v_office.y);
+  float key = smoothstep(0.0,1.0,warm * 2.4);
+  c = c * (0.07 + 0.55*key) + base * spill;
+  c += (0.022 + 0.045*metal)*rim*(spill + vec3(0.21,0.31,0.43));
+  c *= 0.35 + 0.65*ceiling;
+  mirror *= 0.10 + 0.26 * key;
 #endif
   return c + mirror * (f0 * (r.z - 1.04 * k) + (r.w + 1.04 * k));
 }

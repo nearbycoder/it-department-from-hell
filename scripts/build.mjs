@@ -1,5 +1,5 @@
 import {spawnSync} from 'node:child_process'
-import {cpSync, mkdirSync, renameSync, existsSync, readFileSync, writeFileSync} from 'node:fs'
+import {cpSync, chmodSync, mkdirSync, renameSync, existsSync, readFileSync, writeFileSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {delimiter,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -22,6 +22,7 @@ if(process.argv.includes('--compile')||process.argv.includes('--symbols')||!exis
   const m=new WebAssembly.Module(readFileSync(wasm+'.fresh'))
   if(WebAssembly.Module.imports(m).length)throw new Error('Unexpected imports in the simulation')
   renameSync(wasm+'.fresh',wasm)
+  chmodSync(wasm,0o644)
   console.log('Built Blood XR module',sha(wasm).slice(0,12))
 }
 mkdirSync('dist',{recursive:true})

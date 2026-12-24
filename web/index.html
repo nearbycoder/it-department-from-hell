@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>IT Department From Hell — HellDesk Support Portal</title>
+  <meta name="description" content="The servers are on fire. The printer is possessed. You’re the entire IT department. Play a free open-source IT support simulator in your browser or WebXR headset.">
+  <meta name="theme-color" content="#101115">
+  <meta property="og:title" content="IT Department From Hell">
+  <meta property="og:description" content="An IT support simulator for people who haven’t suffered enough.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="media/meltdown.webp">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="media/meltdown.webp" as="image">
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="portal.css">
+  <script type="module" src="js/portal.js"></script>
+</head>
+<body class="portal">
+  <a class="skip" href="#play">Skip to play</a>
+  <header class="nav">
+    <button class="wordmark" data-open="about" title="About HellDesk"><span data-icon="logo"></span>HellDesk</button>
+    <nav aria-label="Employee portal">
+      <button data-open="tickets">Support Tickets <span class="count">99+</span></button>
+      <button data-open="modes">Game Modes</button>
+      <button data-open="staff">Staff Directory</button>
+      <button data-open="reports">Incident Reports</button>
+    </nav>
+    <div class="nav-tools">
+      <a href="https://github.com/nearbycoder/it-department-from-hell" target="_blank" rel="noopener" class="source"><span data-icon="github"></span>GitHub<span data-icon="arrowUp"></span></a>
+      <button data-open="start" class="mobile-open" aria-label="Open menu"><span data-icon="menu"></span></button>
+    </div>
+  </header>
+  <main class="desk" id="main">
+    <div class="wall" aria-hidden="true">
+      <img src="media/meltdown.webp" fetchpriority="high" alt="">
+      <div class="glare"></div>
+      <div id="sparks"></div>
+    </div>
+    <div class="hero">
+      <button class="status" data-open="status" title="Open the system status dashboard"><i></i>System status <strong>Critical</strong></button>
+      <h1 aria-label="IT Department From Hell">
+        <span class="line-one">IT DEPARTMENT</span>
+        <span class="line-two">FROM HELL</span>
+      </h1>
+      <p class="tagline">The servers are on fire. The printer is possessed.<br> You’re the entire IT department.</p>
+      <div class="buttons">
+        <a class="power" id="play" href="play.html" title="Play now"><span data-icon="power"></span><span>Have You Tried Turning It Off and On Again?</span></a>
+        <button class="watch" data-open="trailer"><span data-icon="play"></span>Watch Trailer</button>
+      </div>
+      <div class="compat">
+        <button data-open="about"><span data-icon="code"></span>Free &amp; open source</button>
+        <span class="sep"></span>
+        <button data-open="devices"><span data-icon="monitor"></span>Desktop &amp; mobile</button>
+        <span class="sep"></span>
+        <button data-open="devices"><span data-icon="headset"></span>WebXR</button>
+      </div>
+    </div>
+    <aside id="incoming" class="win" aria-label="Incoming support ticket">
+      <div class="win-title" id="incoming-bar"><span data-pixel="mail"></span><strong>New Support Ticket</strong><div class="title-actions">
+        <button data-hide="min" title="Minimize" aria-label="Minimize ticket"><span data-icon="min"></span></button>
+        <button data-hide="close" title="Dismiss" aria-label="Dismiss ticket"><span data-icon="close"></span></button>
+      </div></div>
+      <div id="incoming-body"></div>
+    </aside>
+    <div id="windows"></div>
+    <aside class="win" id="start" aria-label="Start menu" hidden></aside>
+    <div id="balloon" role="status" hidden></div>
+  </main>
+  <footer id="taskbar" aria-label="HellDesk taskbar">
+    <button class="os-start raised" data-open="start" aria-expanded="false"><span data-icon="logo"></span>Start</button>
+    <div class="pins">
+      <button data-open="tickets"><span data-pixel="mail"></span><span>Inbox</span></button>
+      <button data-open="build"><span data-pixel="chip"></span><span>PC Builder</span></button>
+      <button data-open="room"><span data-pixel="server"></span><span>Server Room</span></button>
+      <button data-open="shell"><span data-pixel="terminal"></span><span>Terminal</span></button>
+    </div>
+    <div id="tasks"></div>
+    <button data-open="status" class="tray-status"><span data-icon="pulse"></span><span id="news">All systems down</span></button>
+    <div class="clock">
+      <button data-open="sound" aria-label="Sound settings" id="speaker"><span data-icon="volume"></span></button>
+      <button data-open="daily" id="clock" aria-label="Daily Disaster"></button>
+    </div>
+  </footer>
+  <noscript>The help desk requires JavaScript to open its windows. The game requires WebAssembly.</noscript>
+</body>
+</html>

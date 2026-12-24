@@ -48,13 +48,20 @@ export class Simulation {
     this.exposed.fill(0,wi,scalar.length)
     return Array.from(this.exposed)
   }
-  restore(data){
+  restore(data,follow=false){
     if(!Array.isArray(data)||data.length!==words||data[0]!==version||
       !data.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=4294967295))return false
     this.view().set(data)
-    if(!this.x.e.bxr_resume_shift(this.x.h,this.offset,words))return false
+    const apply=follow?this.x.e.bxr_follow:this.x.e.bxr_resume_shift
+    if(!apply(this.x.h,this.offset,words))return false
     this.read()
     return true
+  }
+  physicalActions(deliver){
+    const n=this.x.e.bxr_actions(this.x.h,this.offset,32)
+    if(!n)return
+    const data=this.view().slice(0,n*4)
+    for(let i=0;i<n*4;i+=4)deliver(actions[data[i]],Array.from(data.subarray(i+1,i+4)))
   }
   frame(dt=1/90,time=0){
     const input=this.x.input

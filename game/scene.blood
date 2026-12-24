@@ -1,0 +1,141 @@
+/// Station coordinates are relative to the top of the worktable. Each target has its own
+/// oriented hit volume, so a six-millimetre screw can be forgiving without making it look bigger.
+namespace hell
+
+@derive(Copy)
+struct Handle {
+    id: u32
+    root: bxr.Entity
+    at: math.Vec3
+    half: math.Vec3
+    desk: u32
+    lift: bool
+}
+@derive(Copy)
+struct Live {
+    kind: u32
+    index: u32
+    root: bxr.Entity
+    home: math.Vec3
+    rot: math.Quat
+}
+
+const ALWAYS: u32 = 6
+const SCREW: u32 = 1
+const COVER: u32 = 2
+const COMPONENT: u32 = 3
+const FAN: u32 = 4
+const LED: u32 = 5
+const RACK_POWER: u32 = 6
+const RACK_BAY: u32 = 7
+const WIRE: u32 = 8
+const SLOT_LIGHT: u32 = 9
+const PRINT_HATCH: u32 = 10
+const PAPER: u32 = 11
+const CABLE: u32 = 12
+const LINK_LED: u32 = 13
+const PLUG: u32 = 14
+const CLIP: u32 = 15
+const BUTTON: u32 = 16
+const LIGHTBAR: u32 = 17
+const LAMP: u32 = 18
+const DECO: u32 = 19
+const BIT: u32 = 20
+const BIT_OFF: u32 = 21
+const STATION_LAMP: u32 = 22
+const RACK_LED: u32 = 23
+const PART_SWATCH: u32 = 24
+const PAPER_JAM: u32 = 25
+const LEDS: u32 = 26
+const BLADE: u32 = 27
+const ZONE_TAG: u32 = 28
+const TOOL: u32 = 29
+const WORKERS: u32 = 30
+const EMERGENCY: u32 = 31
+const IMPROVEMENT: u32 = 32
+const MONITOR: u32 = 33
+const KEYCAP: u32 = 34
+const PC_LIGHT: u32 = 35
+const PHANTOM: u32 = 36
+const PRINT_HEAD: u32 = 37
+const CARTRIDGE: u32 = 38
+const LAPTOP: u32 = 39
+const CPU_GREASE: u32 = 40
+const DEFECT: u32 = 41
+const SPARK: u32 = 42
+const INSTALL: u32 = 43
+const POST_IT: u32 = 44
+const TERMINAL: u32 = 45
+const RETICLE: u32 = 46
+const LOOSE_CORD: u32 = 47
+const MOVE_TOOL: u32 = 48
+const MEETING: u32 = 49
+const NETWORK_OK: u32 = 50
+
+struct Scene {
+    k: Kit
+    table: bxr.Entity
+    work: bxr.Entity
+    pad: bxr.Entity
+    zones: [bxr.Entity; 3] = [NONE; 3]
+    stations: [bxr.Entity; 6] = [NONE; 6]
+    handles: Vec<Handle> = []
+    live: Vec<Live> = []
+    anim: Vec<Live> = []
+    revision: u32 = 0
+    stamp: u32 = 0
+    desk: u32 = ALWAYS
+    event: f32 = 1.0
+    changed: f32 = 0.0
+    phase: f32 = 0.0
+}
+
+fn Scene.mark(mut room: Scene, id: u32, root: bxr.Entity, size: math.Vec3, lift: bool = false, at: math.Vec3 = ZERO) {
+    room.handles.push(Handle { id, root, at, half: size.scale(0.5), desk: room.desk, lift })
+}
+fn Scene.bind(mut room: Scene, w: bxr.World, e: bxr.Entity, kind: u32, index: u32 = 0) {
+    let item = Live { root: e, kind, index, home: w.pos(e), rot: w.rot(e) }
+    if kind == FAN || kind == LEDS || kind == SPARK || kind == PRINT_HEAD || kind == LAMP || kind == MEETING {
+        room.anim.push(item)
+    } else { room.live.push(item) }
+}
+fn Scene.station(mut room: Scene, mut w: bxr.World, id: u32, at: math.Vec3, rot: math.Quat = UNIT) -> bxr.Entity {
+    let p = room.k.group(mut w, room.work, at, rot)
+    room.stations[id.to_u64()] = p
+    room.desk = id
+    p
+}
+fn Scene.new(mut w: bxr.World) -> Scene {
+    let k = Kit.new(mut w)
+    let table = k.group(mut w, NONE, v(0.0, 0.76, 0.0))
+    let work = k.group(mut w, table, ZERO)
+    let pad = k.group(mut w, table, v(0.61, 0.46, -0.59), ry(-0.69))
+    let room = Scene { k, table, work, pad }
+    room.walls(mut w)
+    room.furniture(mut w)
+    room.computer(mut w)
+    room.workbench(mut w)
+    room.patchboard(mut w)
+    room.server(mut w)
+    room.copier(mut w)
+    room.desk = ALWAYS
+    room.accessories(mut w)
+    room.display(mut w)
+    room
+}
+fn Scene.display(mut room: Scene, mut w: bxr.World) {
+    let k = room.k
+    let p = room.pad
+    k.b(mut w, p, v(0.0, 0.0, -0.025), v(0.774, 0.536, 0.046), BLACK, 0.019)
+    k.b(mut w, p, v(0.0, 0.0, -0.005), v(0.749, 0.504, 0.009), SLATE, 0.004)
+    let _ = k.face(mut w, p, k.tablet, ZERO, 0.74, 0.494)
+    k.light(mut w, p, v(-0.323, -0.259, 0.0), v(0.038, 0.004, 0.002), AQUA)
+    k.b(mut w, p, v(0.0, -0.26, 0.002), v(0.13, 0.004, 0.002), IRON)
+    room.mark(200, p, v(0.74, 0.494, 0.002))
+}
+const POWER_LIGHT: u32 = 51
+const TRAY: u32 = 52
+const FANLIGHT: u32 = 53
+const POWER_LEAD: u32 = 54
+const GASKET: u32 = 55
+const SWATCH: u32 = 56
