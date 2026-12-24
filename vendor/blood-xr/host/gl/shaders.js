@@ -211,7 +211,10 @@ void main() {
   // HellDesk screen-printed equipment decals, inset two texels to avoid bleeding between mips.
   if (m_params.y > 0.5) {
     int label = int(i_scale.w + 0.5);
-    v_uv = (vec2(label & 7, label >> 3) + 0.012 + a_uv * 0.976) * 0.125;
+    vec2 inner = 0.012 + a_uv * 0.976;
+    v_uv = m_params.y > 1.5
+      ? (vec2(label & 15, label >> 4) + inner) / vec2(16.0, 8.0)
+      : (vec2(label & 7, label >> 3) + inner) * 0.125;
   }
 #endif
 #endif

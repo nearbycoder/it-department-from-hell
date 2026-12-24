@@ -45,7 +45,7 @@ export function primary(d){
   if(d.station!==p.station)return action(stations[p.station],'!to '+p.station,stationIcons[p.station])
   if(!d.scanned)return action('Diagnose','scan','scan')
   if(d.station===5)return action('Open console','@terminal','terminal')
-  if(d.station===1&&d.pcOn&&!d.boot)return action('Benchmark','bench','gauge')
+  if(d.station===1&&d.pcOn&&!d.boot&&d.glass&&!d.latch&&!d.points)return action('Benchmark','bench','gauge')
   return action('Verify fix','verify','check')
 }
 export function toolMenu(d){
@@ -166,11 +166,11 @@ export function app(name,d,context={}){
     case 'cables':return W('Patch bay','network',
       T('Choose a lead, then a destination. Repatching swaps plugs and opens the clips.','callout'),
       B(action('Trace','trace','scan'),b(d.switchOn?'On':'Off','switch',d.switchOn?'active':'alert','power'),b('Replace','replace','','plug')),
-      T(d.traced?'Trace   '+Array.from(d.route,(v,i)=>pinNames[i]+'→'+pinNames[v-1]).join('  '):'Run the blue cable tester for a map.','mono'),
+      T(d.traced?'Trace   '+Array.from(d.route,(v,i)=>(i+1)+'→'+pinNames[v-1]).join('  '):'Run the blue cable tester for a map.','mono'),
       d.traced&&d.broken&&T(colour[d.broken-1]+' lead damaged. Select it and choose Replace.','warn'),
       H('Lead   /   Destination   /   Guide'),
-      Array.from(d.plugs,(v,i)=>B(b(pinNames[i]+' → '+(pinNames[v-1]||'—'),'source '+i,d.source===i+1?'active':d.traced&&v!==d.route[i]?'warn':''),
-        b('Out '+pinNames[i],'port '+i),b('Clip '+pinNames[i],'clip '+i,bit(d.clips,i)?'active':''))),
+      Array.from(d.plugs,(v,i)=>B(b((i+1)+' → '+(pinNames[v-1]||'—'),'source '+i,d.source===i+1?'active':d.traced&&v!==d.route[i]?'warn':''),
+        b('Out '+pinNames[i],'port '+i),b('Clip '+(i+1),'clip '+i,bit(d.clips,i)?'active':''))),
       B(n('Topology','topology','network'),n('Ticket','ticket','ticket')))
     case 'rack':return W('Server rack','server',
       T(d.heat+'°C  /  '+(d.rebuild?'Sync '+d.rebuild+'s':d.failed?'Degraded mirror':'Healthy mirror')+'  /  '+d.workload+' jobs','mono'),
@@ -179,7 +179,7 @@ export function app(name,d,context={}){
       Array.from(d.bays,(v,i)=>B(b('Bay '+(i+1)+'     '+blades[v]+'  →  '+blades[d.plan[i]]+(d.badBay===i+1?'   FAILED':''),'@bay '+i,
         d.badBay===i+1?'alert':v===d.plan[i]?'active':''))),
       H('Move one job between two workers'),
-      B(...Array.from(d.load,(v,i)=>b(pinNames[i]+' '+v+'/'+d.limit[i],'load '+i,d.loadFrom===i+1?'active':v>d.limit[i]?'alert':''))),
+      B(...Array.from(d.load,(v,i)=>b((i+1)+' '+v+'/'+d.limit[i],'load '+i,d.loadFrom===i+1?'active':v>d.limit[i]?'alert':''))),
       B(n('Topology','topology','network'),n('Cloud','cloud','cloud'),n('Ticket','ticket','ticket')))
     case 'bay':return W('Bay '+(a+1),'server',T('Requires '+blades[d.plan[a]]+'. '+(d.rackOn?'Shut down before replacing blades.':'Power isolated.'),'callout'),
       B(b(d.rackOn?'Power off':'Power on','rack','','power'),n('Rack','rack','server')),

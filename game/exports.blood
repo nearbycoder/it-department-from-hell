@@ -178,3 +178,31 @@ pub fn bxr_actions(h: u64, mut data: [u32]) -> u32 {
     close(move lease, move s)
     count
 }
+
+/// Active interaction anchors in world space. Used for cursor guidance, accessibility
+/// and end-to-end tests that press actual 3D switches through the public input ABI.
+@export("bxr_targets")
+pub fn bxr_targets(h: u64, mut data: [f32]) -> u32 {
+    let (lease, s) = open(h)
+    let d = s.game.desk
+    let room = if d.station == 5 { 0 } else { d.station }
+    let at: u64 = 0
+    for hand in s.game.scene.handles {
+        if at + 8 > data.len() { break }
+        if hand.desk != room && hand.desk != ALWAYS { continue }
+        if !enabled(d, hand.id) || !visible(s.world, hand.root) { continue }
+        let scale = s.world.world_scale(hand.root)
+        let center = s.world.world_pos(hand.root).add(s.world.world_rot(hand.root).mul_vec3(hand.at.mul(scale)))
+        data[at] = hand.id.to_f32()
+        data[at+1] = center.x
+        data[at+2] = center.y
+        data[at+3] = center.z
+        data[at+4] = scale.x * hand.half.x
+        data[at+5] = scale.y * hand.half.y
+        data[at+6] = scale.z * hand.half.z
+        data[at+7] = if hand.lift { 1.0 } else { 0.0 }
+        at += 8
+    }
+    close(move lease, move s)
+    (at / 8).to_u32()
+}

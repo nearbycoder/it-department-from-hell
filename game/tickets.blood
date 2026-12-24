@@ -90,7 +90,7 @@ fn Desk.issue(mut s: Desk, story: u32) {
     s.lastXp = 0
     s.approval = 0
     s.complication = 0
-    s.showHint = 0
+    s.showHint = flag((s.mode==MODE_CAREER && s.done<5) || (s.done==0 && (s.mode==MODE_SERVER || s.mode==MODE_CABLES || s.mode==MODE_PC)))
     s.active = 0
     s.badge = 0
     s.tool = 0
@@ -186,7 +186,7 @@ fn Desk.dialogue(mut s: Desk, reply: u32) {
 fn Desk.solved(s: Desk) -> bool {
     let room = job_station(s.job)
     if room == 0 { return s.device_done() }
-    if room == 1 { return s.pcOn != 0 && s.boot == 0 && s.points > 0 && s.points >= s.target }
+    if room == 1 { return s.pcOn != 0 && s.boot == 0 && s.points > 0 && s.points >= s.target && s.glass == 1 && s.latch == 0 }
     if room == 2 { return s.routed() && s.clips == 31 }
     if room == 3 { return s.rack_ready() }
     if room == 4 { return s.printer_ready() && s.printTest != 0 }
@@ -201,6 +201,7 @@ fn Desk.verify(mut s: Desk) {
     if !s.solved() {
         let msg: u32 = 75
         if s.station == 1 && s.boot == 0 && s.points == 0 { msg = 24 }
+        if s.station == 1 && s.boot == 0 && (s.glass == 0 || s.latch != 0) { msg = 140 }
         if s.station == 3 && s.heat >= 65 { msg = 109 }
         if s.station == 3 && s.rebuild > 0 { msg = 96 }
         s.say(msg, 1)

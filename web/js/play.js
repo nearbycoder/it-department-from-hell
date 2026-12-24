@@ -1,3 +1,4 @@
+import {isTyping,typeKey} from './keyboard.js'
 import {Simulation,Saves,today} from './engine.js'
 import {app} from './apps.js'
 import {Foley} from './audio.js'
@@ -40,6 +41,7 @@ class Shift{
     this.until=0
     this.dirty=true
     this.asleep=false
+    this.typed=''
     this.output=[]
     this.volume=65
     this.timer=0
@@ -66,6 +68,7 @@ class Shift{
     this.stage=d.stage
     this.station=d.station
     this.trail=[]
+    this.typed=''
     this.output=[]
     this.view.pinned=true
     this.view.hidden=d.mode===11
@@ -301,6 +304,7 @@ class Shift{
       this.partner?.broadcast()
     }
     if(d.station!==this.station){
+      this.typed=''
       this.station=d.station
       this.rt.center()
       this.feedback=''
@@ -310,6 +314,7 @@ class Shift{
       this.serial=d.serial
       this.stage=d.stage
       this.view.pinned=true
+      this.typed=''
       this.output.length=0
       this.feedback=''
       this.save()
@@ -318,7 +323,8 @@ class Shift{
   }
   focus(id){
     const d=this.d
-    if(id===200)this.run(this.rt.tablet.hit(d.screenU,d.screenV))
+    if(isTyping(id))typeKey(this,id)
+    else if(id===200)this.run(this.rt.tablet.hit(d.screenU,d.screenV))
     else if(id===30)this.openPanel(d.station===5?'terminal':'home')
     else if(id===34)this.openPanel('terminal')
     else if(id===32)this.openPanel('ticket')

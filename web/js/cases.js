@@ -4,6 +4,7 @@ import { parts, kinds, looms, systems, companies, eras } from '../content/catalo
 import { problems, stations } from '../content/problems.mjs'
 import { stories } from '../content/stories.mjs'
 import { staff } from '../content/people.mjs'
+import {keyValue} from './keyboard.js'
 import { devices, tools } from '../content/contract.mjs'
 
 export const bit = (values,n)=>Boolean(values & (1<<n))
@@ -89,7 +90,7 @@ export function scriptInput(text,d){
 export function serviceReady(d,station=problems[d.job].station) {
   switch(station){
     case 0:return d.device===2047&&d.keyHits===2
-    case 1:return !!d.pcOn&&d.boot===0&&d.points>0&&d.points>=d.target
+    case 1:return !!d.pcOn&&d.boot===0&&d.points>0&&d.points>=d.target&&(free(d)||d.glass===1&&d.latch===0)
     case 2:return !!d.switchOn&&!d.broken&&d.clips===31&&d.plugs.every((v,i)=>v===d.route[i])
     case 3:return !!d.rackOn&&!d.failed&&d.heat<65&&!!d.fan&&d.bays.every((v,i)=>v===d.plan[i])&&d.load.every((v,i)=>v<=d.limit[i])
     case 4:return !!d.printTest&&!d.hatch&&!d.ghost&&!d.jam&&!!d.guide&&!!d.ink&&!d.pages
@@ -104,11 +105,18 @@ export function blocker(d) {
   if(d.mode===7&&d.approval<2)return ['Collect both signatures','approvals']
 }
 export function partHelp(d){
+  if(!d.boot&&!free(d)&&(d.glass===0||d.latch!==0)){
+    if(d.pcOn)return 'Shut down to secure the case.'
+    if(!d.glass)return 'Refit the glass panel from the mat.'
+    if(d.tool!==1)return 'Use the red screwdriver to secure the glass.'
+    return 'Tighten the '+(bit(d.latch,0)?'left':'right')+' screw.'
+  }
   if(d.boot===5)return 'Use a larger PSU. Allow 10% above '+d.watts+' W.'
   if(d.boot===6&&d.paste)return 'Fit a cooler rated for at least '+parts[d.installed[1]].watts+' W.'
   if(d.pcOn&&(!d.boot&&d.points===0))return 'Run the benchmark to test this build.'
   if(d.target>d.points&&d.points)return 'Use the next faster kit in Supply.'
   if(d.pcOn)return 'Power down with the top-right button.'
+  if(!d.boot)return 'Power up and run the benchmark.'
   if(d.glass&&d.latch!==3){
     if(d.tool!==1)return 'Pick up the red screwdriver.'
     return 'Loosen the '+(!bit(d.latch,0)?'left':'right')+' screw.'
@@ -120,7 +128,7 @@ export function partHelp(d){
   if(d.installed[1]&&!d.paste)return 'Use the paste syringe on the processor.'
   const missing=d.installed.indexOf(0)
   if(missing!==-1)return 'Fit the '+kinds[missing]+' from the left tray.'
-  for(let i=0;i<4;i++)if(!bit(d.wires,i))return 'Seat the '+looms[i]+' lead at the bottom.'
+  for(let i=0;i<4;i++)if(!bit(d.wires,i))return 'Drag the '+looms[i]+' plug to its matching socket.'
   return 'Power up and run the benchmark.'
 }
 export function guidance(d) {
@@ -148,10 +156,10 @@ export function guidance(d) {
   if(d.station===1)return partHelp(d)
   if(d.station===2){
     if(!d.switchOn)return 'Turn the switch on.'
-    if(!d.traced)return 'Use the blue tester to reveal the route.'
-    if(d.broken)return 'Select lead '+pinNames[d.broken-1]+' and use Replace.'
+    if(!d.traced)return 'Press Trace to reveal the route.'
+    if(d.broken)return 'Select lead '+d.broken+' and use Replace.'
     const i=d.source?d.source-1:d.route.findIndex((v,i)=>v!==d.plugs[i])
-    if(i!==-1)return 'Top '+pinNames[i]+' goes to bottom '+pinNames[d.route[i]-1]+'.'
+    if(i!==-1)return 'Top '+(i+1)+' goes to bottom '+pinNames[d.route[i]-1]+'.'
     return 'Close all five routing clips.'
   }
   if(d.station===3){
@@ -177,23 +185,25 @@ export function guidance(d) {
 }
 export function objectName(id,d) {
   if(id>0&&id<=11)return devices[id-1]
+  if(id>=220&&id<305)return 'Key '+keyValue(id)
   if(id>=21&&id<30)return 'Key '+keyNames[id-21]
   if(id>=35&&id<=38)return tools[id-34]
   if(id>=50&&id<=56)return parts[d.tier*7+id-49].name+' • '+kinds[id-50]
   if(id>=60&&id<=66)return kinds[id-60]+' • '+parts[d.installed[id-60]].name
+  if(id>=170&&id<=173)return looms[id-170]+' plug'
   if(id>=70&&id<=73)return looms[id-70]
   if(id>=80&&id<=84||id>=140&&id<=144){
     const n=id%10
-    return colour[n]+' lead '+pinNames[n]+(d.traced?' → '+pinNames[d.route[n]-1]:'')
+    return colour[n]+' lead '+(n+1)+(d.traced?' → '+pinNames[d.route[n]-1]:'')
   }
   if(id>=90&&id<=94)return 'Outlet '+pinNames[id-90]
-  if(id>=100&&id<=104)return (bit(d.clips,id-100)?'Release':'Fasten')+' clip '+pinNames[id-100]
+  if(id>=100&&id<=104)return (bit(d.clips,id-100)?'Release':'Fasten')+' clip '+(id-99)
   if(id>=110&&id<=113)return 'Bay '+(id-109)+' • '+blades[d.bays[id-110]]+' / '+blades[d.plan[id-110]]
-  if(id>=120&&id<=122)return 'Worker '+pinNames[id-120]+' • '+d.load[id-120]+'/'+d.limit[id-120]
+  if(id>=120&&id<=122)return 'Worker '+(id-119)+' • '+d.load[id-120]+'/'+d.limit[id-120]
   if(id>=136&&id<=138)return 'Ritual key '+pinNames[id-136]
   if(id>=150&&id<=153)return top[id-150]+' blade'
   return ({30:systems[d.os][0],31:'Coffee break',32:'Support ticket',33:'Wireless mouse',34:'Terminal',39:'Duck debugger',40:'Executive duck',
-    41:d.pcOn?'Shut down':'Power on',42:'Left screw',43:'Right screw',44:d.glass?'Remove glass':'Replace glass',
+    41:d.pcOn?'Shut down':'Power on',42:'Left screw',43:'Right screw',44:'Remove glass',45:'Fit side panel',
     105:'Switch power',106:'Trace leads',107:'Replace lead',114:'Rack power',115:'Cooling',116:'Rebuild array',
     130:d.hatch?'Close cover':'Open cover',131:'Clear paper',132:'New toner',133:'Duplex guide',134:'Cancel queue',135:'Test print',160:'Espresso',161:'Move plant',162:'Move disk',
     180:'Power plug',181:'Video plug',182:'USB receiver',200:'HellDesk'})[id]||''

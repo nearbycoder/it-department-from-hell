@@ -63,7 +63,7 @@ fn Scene.patchboard(mut room: Scene, mut w: bxr.World) {
         k.b(mut w, tool, ZERO, v(0.106, 0.109, 0.093), INK, 0.008)
         let lamp = k.bulb(mut w, tool, v(0.0, 0.014, 0.05), v(0.052, 0.028, 0.012), if i == 0 { GREEN } else { GOLD })
         if i == 0 { room.bind(w, lamp, NETWORK_OK) }
-        k.label(mut w, tool, if i == 0 { 5 } else if i == 1 { 60 } else { 19 }, v(0.0, -0.026, 0.048), 0.085, 0.022)
+        k.label(mut w, tool, if i == 0 { 5 } else if i == 1 { 60 } else { 61 }, v(0.0, -0.026, 0.048), 0.085, 0.022)
         room.mark(105+i.to_u32(), tool, v(0.117, 0.12, 0.12))
     }
 }
@@ -76,8 +76,8 @@ fn cable_link(mut w: bxr.World, item: Live, s: Desk, end: math.Vec3, dragging: b
     let neat = (s.clips & bit(i)) != 0 && !dragging
     let wiggle = if i%2 == 0 { 1.0 } else { -1.0 }
     let lift = 0.035 * i.to_f32()
-    let b = if neat { start.add(v(0.0, -0.23, 0.026)) } else { start.add(v(0.425*wiggle, -0.38, 0.17 + lift)) }
-    let c = if neat { end.add(v(-delta*0.02, 0.21, 0.028)) } else { end.add(v(-0.28*wiggle, 0.39, 0.17 + lift)) }
+    let b = if neat { start.add(v(0.0, -0.23, 0.026)) } else { start.add(v((if i==4 { 0.17 } else { 0.425 })*wiggle, -0.38, 0.17 + lift)) }
+    let c = if neat { end.add(v(-delta*0.02, 0.21, 0.028)) } else { end.add(v((if end.x>0.24 { -0.069 } else { -0.28 })*wiggle, 0.39, 0.17 + lift)) }
     let a = bezier(start,b,c,end,n.to_f32() / LINKS.to_f32())
     let z = bezier(start,b,c,end,(n+1).to_f32() / LINKS.to_f32())
     stretch(mut w, item.root, a, z, if s.source == i+1 { 0.021 } else { 0.014 })
@@ -130,7 +130,7 @@ fn Scene.server(mut room: Scene, mut w: bxr.World) {
     for i in 0..3u64 {
         let control = k.group(mut w, p, v(-0.258 + i.to_f32()*0.152, -0.25, 0.18))
         k.b(mut w, control, ZERO, v(0.138, 0.059, 0.045), SLATE, 0.006)
-        k.label(mut w, control, if i==0 { 18 } else if i==1 { 14 } else { 28 }, v(0.0, 0.0, 0.024), 0.112, 0.034)
+        k.label(mut w, control, if i==0 { 18 } else if i==1 { 14 } else { 54 }, v(0.0, 0.0, 0.024), 0.112, 0.034)
         room.mark(114+i.to_u32(), control, v(0.142, 0.069, 0.065))
         let worker = k.group(mut w, p, v(0.159 + i.to_f32()*0.076, -0.197, 0.18))
         k.b(mut w, worker, ZERO, v(0.061, 0.16, 0.047), INK, 0.005)

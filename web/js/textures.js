@@ -1,4 +1,6 @@
 // Painted directly into local GPU textures at boot. No external font or image requests.
+import {keyGlyphs} from './keyboard.js'
+import {systems} from '../content/catalog.mjs'
 import {problems} from '../content/problems.mjs'
 const paper='#e6d8b6', ink='#171a22', red='#f23926', white='#fff4d3', yellow='#ffce40'
 const palette = ['#fa4436','#ffce39','#3ce5ef','#ad75ff','#5dfc8a']
@@ -40,8 +42,8 @@ function stamps(){
     'TICKET','GRID','TONER','PAPER','UPS','KEYS','PUSH','H3LL-97',
     'COLD','PRINT','RACK  •  04','PROMISE','HOPE','KNOW','STOP','EXIT',
     'A','B','C','D','E','A','B','C','D','E',
-    'EDGE','SWITCH','WORKER','DATA','NODE','COFFEE',
-    'HAND','DRIVER','SCAN','PASTE','TRACE','QUEUE','OPEN','PRODUCTION']
+    'EDGE','SWITCH','WORKER','DATA','REBUILD','COFFEE',
+    'HAND','DRIVER','SCAN','PASTE','TRACE','REPLACE','OPEN','PRODUCTION']
   for(let i=0;i<64;i++){
     const rand=generator(i+10)
     c.save();c.translate((i%8)*256,(i>>3)*256)
@@ -98,6 +100,14 @@ function stamps(){
       label(c,name,128,139,128,i===39?white:light?ink:paper,'center',221,'Anton, sans-serif')
     }
     c.restore()
+  }
+  return c.canvas
+}
+function legends(){
+  const c=surface(1536,768)
+  for(const [i,key] of keyGlyphs.entries()){
+    const x=(i%16)*96+48,y=(i>>4)*96+50
+    label(c,key,x,y,key.length===1?67:42,i===0?'#fff8da':ink,'center',83,'Inter, sans-serif')
   }
   return c.canvas
 }
@@ -179,11 +189,11 @@ function soft(){
   return c.canvas
 }
 export function textures(renderer) {
-  for(const [id,fn] of [[2,stamps],[5,motherboard],[6,mat],[7,worktop],[8,skyline],[9,soft]])renderer.setTexture(id,fn())
+  for(const [id,fn] of [[2,stamps],[5,motherboard],[6,mat],[7,worktop],[8,skyline],[9,soft],[11,legends]])renderer.setTexture(id,fn())
   const crt=surface(768,544), mini=surface(672,248)
   let last=''
-  return (d,force=false)=>{
-    const key=[d.scenario,d.device,d.step,d.ghost,d.network,d.heat,d.pcOn,d.message,d.printTest,d.pages,d.station,d.verified,d.points].join()
+  return (d,force=false,typed='')=>{
+    const key=[d.scenario,d.os,d.serial,typed,d.device,d.step,d.ghost,d.network,d.heat,d.pcOn,d.message,d.printTest,d.pages,d.station,d.verified,d.points].join()
     if(!force&&key===last)return
     last=key
     const p=problems[d.job],c=crt
@@ -195,12 +205,12 @@ export function textures(renderer) {
       line(c,0,260,322,0,64,'#dbe6fb08')
       if((d.device&1)&&!(d.device&32))label(c,'NO SIGNAL',384,248,48,paper)
     }else{
-      const ok=d.verified||d.printTest
+      const ok=d.verified||d.printTest||d.station===0&&d.device===2047&&d.keyHits===2
       const accent=ok?'#58fa99':red
       const g=c.createRadialGradient(384,236,7,384,236,451)
       g.addColorStop(0,ok?'#163828':'#4d0f16');g.addColorStop(1,'#0d0d16')
       rect(c,0,0,768,544,g)
-      label(c,'H E L L C O R P     /     M I S E R Y  OS',34,34,17,'#f7dada','left')
+      label(c,'H E L L C O R P     /     '+systems[d.os][0].toUpperCase(),34,34,17,'#f7dada','left')
       label(c,'[ IT-04 ]',734,34,17,accent,'right')
       line(c,34,58,734,58,1,accent)
       c.shadowBlur=20;c.shadowColor=accent
@@ -208,7 +218,10 @@ export function textures(renderer) {
       c.shadowBlur=0
       label(c,ok?'SYSTEM ONLINE':d.station===5?'RECOVERY CONSOLE':'SYSTEM ERROR',384,386,55,accent)
       label(c,(ok?'Press any key to regret it.':p.name).toUpperCase(),384,446,24,paper,'center',680)
-      label(c,'> '+(d.station===5?'SELECT TO TYPE_':'OPEN TICKET #'+(4100+d.serial)+'_'),384,503,19,accent)
+      if(typed){
+        rect(c,34,472,700,56,'#0e131c')
+        label(c,'> '+typed.slice(-32)+'_',43,502,29,'#8af6b1','left',676)
+      }else label(c,'> '+(d.station===5?'SELECT TO TYPE_':'OPEN TICKET #'+(4100+d.serial)+'_'),384,503,19,accent)
     }
     for(let y=0;y<544;y+=4)rect(c,0,y,768,1,'#00000055')
     renderer.setTexture(3,crt.canvas)

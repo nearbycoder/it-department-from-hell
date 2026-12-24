@@ -68,5 +68,6 @@ export const messages = [
  'Scan the fault before testing.', 'Moved to the next desk layout.', 'Case assembled. Ready for a test.', 'Office updated.', 'Data copied to the recovery queue.', //124
  'Rotate the cable comb into place.', 'Cancel the queue before clearing the jam.', 'The deck is missing a component.', 'That destination is already selected.', 'Benchmark saved.', //129
  'Match the printed slot plan.', 'A blowout in the cloud bill. Lower the replica count.', 'A UPS or the power grid is offline.', 'A side job cleared a ticket.', 'That setting is fixed for this mode.', //134
- 'A second pair of hands helped.', 'Clear the incident board before verifying.', 'The old part is fried. Fit a new one.', 'Maintenance postponed.', 'Use the key tester to find the sticky key.' //139
+ 'A second pair of hands helped.', 'Clear the incident board before verifying.', 'The old part is fried. Fit a new one.', 'Maintenance postponed.', 'Use the key tester to find the sticky key.', //139
+ 'Refit the glass and tighten both screws before handoff.', 'Close up and test under power.'
 ]

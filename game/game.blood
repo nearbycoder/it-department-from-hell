@@ -44,8 +44,8 @@ pub fn setup(mut w: bxr.World) -> Game {
     loco.teleport.ground.push(bxr.interact.Ground { center: v(0.0,0.0,0.14), half: math.Vec2.new(3.48,3.07) })
     loco.teleport.walls.push(math.Aabb.new(v(-1.39,0.0,-1.11),v(1.39,1.21,-0.033)))
     loco.teleport.walls.push(math.Aabb.new(v(-3.24,0.0,-2.8),v(3.24,2.5,-1.75)))
-    let skin = w.material(bxr.Material { color: v(0.48,0.08,0.056), roughness: 0.44 })
-    Game { desk: s, scene, tracker: bxr.input.Tracker.new(), loco, hands: Hands.new(mut w,look,skin) }
+    let hands = Hands.new(mut w,look,scene.k)
+    Game { desk: s, scene, tracker: bxr.input.Tracker.new(), loco, hands }
 }
 
 /// Called on entry and explicit recenter. Never move the head in response to a ticket or an event.
@@ -82,6 +82,7 @@ fn Game.release(mut g: Game, mut w: bxr.World, i: u64, target: Target, accept: b
     if lift.id==0 { return }
     let e = g.scene.handles[lift.index].root
     let at = w.world_pos(e)
+    if lift.id>=50 && lift.id<=56 { g.scene.unfold(mut w,lift.id-50,0.0) }
     w.set_pos(e,lift.home)
     w.set_rot(e,lift.turn)
     w.set_scale(e,lift.scale)
@@ -116,7 +117,8 @@ fn Game.carry(mut g: Game, mut w: bxr.World, a: bxr.interact.Actor, f: bxr.input
     let to = grab.sub(dir.scale(off))
     let rot = delta.mul(parent.rot).mul(lift.turn).mul(ry(lift.angle))
     let local = parent.relative(bxr.input.Pose { pos: to, rot })
-    let scale = if lift.id>=50 && lift.id<=56 { 1.0+ease*0.27 } else { 1.0 }
+    if lift.id>=50 && lift.id<=56 { g.scene.unfold(mut w,lift.id-50,ease) }
+    let scale = if lift.id==45 { 1.0+ease*0.31 } else { 1.0 }
     let xyz = local.pos.mul(v(1.0/ps.x,1.0/ps.y,1.0/ps.z))
     let pos = xyz.sub(local.rot.mul_vec3(item.at.mul(lift.scale).scale(scale)))
     w.set_pos(e,lift.home.lerp(pos,ease))
@@ -133,8 +135,10 @@ fn Game.carry(mut g: Game, mut w: bxr.World, a: bxr.interact.Actor, f: bxr.input
         if (h.id>=60 && h.id<=66 && lift.id>=50 && lift.id<=56 && lift.id+10==h.id) ||
            (h.id>=110 && h.id<=113 && lift.id>=150 && lift.id<=153) {
             let socket = g.scene.handles[h.index].root
-            let spot = parent.relative(posing(w,socket)).pos
+            let near = parent.relative(posing(w,socket))
+            let spot = near.pos.mul(v(1.0/ps.x,1.0/ps.y,1.0/ps.z))
             w.set_pos(e,w.pos(e).lerp(spot,0.54))
+            w.set_rot(e,near.rot)
         }
     }
     g.lifts[i]=lift
@@ -201,5 +205,8 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         g.desk.tick()
     }
     g.scene.present(mut w,g.desk,f)
-    if f.view_count>0 { g.inputs(mut w,f) }
+    if f.view_count>0 {
+        g.inputs(mut w,f)
+        g.scene.point_to(mut w,g.desk,f)
+    }
 }

@@ -58,9 +58,9 @@ for(const device of ['3','3s','android'])test('WebXR session • '+device,async 
       right.position.set(.69,1.587,-.36)
       right.quaternion.set(0,0,0,1)
     })
-    await page.waitForFunction(()=>shift.d.hovering===200)
+    await page.waitForFunction(()=>shift.d.hovering===200&&Math.abs(shift.d.screenU-500)<45&&Math.abs(shift.d.screenV-500)<45)
     const center=await page.evaluate(()=>[shift.d.screenU,shift.d.screenV])
-    assert(Math.abs(center[0]-500)<45&&Math.abs(center[1]-500)<45,center)
+    assert(Math.abs(center[0]-500)<45&&Math.abs(center[1]-500)<45,JSON.stringify(center))
     const button=await page.evaluate(()=>shift.rt.tablet.boxes.find(b=>b.run==='@stations'))
     await page.evaluate(({x,y,w,h})=>{
       const u=((x+w/2)/1200-.5)*.74
@@ -74,6 +74,24 @@ for(const device of ['3','3s','android'])test('WebXR session • '+device,async 
     await page.evaluate(()=>headset.controllers.right.updateButtonValue('trigger',1))
     await page.waitForFunction(()=>shift.panel==='stations')
     await page.evaluate(()=>headset.controllers.right.updateButtonValue('trigger',0))
+  }
+  if(device==='android'){
+    // Convert from calibrated seated desk coordinates to the emulated floor origin.
+    await page.evaluate(()=>{
+      window.moveHand=id=>{
+        const [x,y,z]=shift.sim.targets().get(id).position
+        headset.hands.right.setPin({anchor:'grasp',target:[x,y+.34,z-.135],wristRotation:[0,0,0,1]})
+      }
+      moveHand(182)
+    })
+    await page.waitForFunction(()=>shift.d.hovering===182,null,{timeout:3500})
+    await page.evaluate(()=>headset.hands.right.updatePinchValue(1))
+    await page.waitForFunction(()=>shift.d.held===182,null,{timeout:3500})
+    await page.evaluate(()=>moveHand(2))
+    await page.waitForFunction(()=>shift.d.hovering===2,null,{timeout:3500})
+    await page.evaluate(()=>headset.hands.right.updatePinchValue(0))
+    await page.waitForFunction(()=>!shift.d.held,null,{timeout:3500})
+    assert.deepEqual(await page.evaluate(()=>[shift.d.device,shift.d.message]),[2047,1])
   }
   await page.evaluate(()=>shift.rt.xr.end())
   await page.waitForFunction(()=>!shift.xr&&shift.sim.x.input[2]!==undefined)

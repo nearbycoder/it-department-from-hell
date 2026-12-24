@@ -1,55 +1,92 @@
-/// The player's own hands: derived from the MIT-licensed Blood XR hands template.
+/// The operator's rubber work gloves and handheld pointers. WebXR provides real
+/// finger positions. Each segment follows its two tracked joints, including the thumb.
 namespace hell
 
 const JOINTS: u64 = bxr.abi.JOINT_COUNT
 
 pub struct Hands {
     beams: Vec<bxr.interact.Beam>
-    /// Left hand's joints, then the right's.
-    beads: Vec<bxr.Entity>
+    knuckles: Vec<bxr.Entity>
+    bones: Vec<bxr.Entity>
     grips: Vec<bxr.Entity>
+    sticks: Vec<bxr.Entity>
+    triggers: Vec<bxr.Entity>
+    lights: Vec<bxr.Entity>
 }
 
-pub fn Hands.new(mut w: bxr.World, look: bxr.interact.Look, skin: bxr.MaterialId) -> Hands {
-    let bead = w.mesh(bxr.geo.icosphere(1.0, 1))
-    let grip = w.mesh(bxr.geo.capsule(0.017, 0.12, 12))
-    let beams: Vec<bxr.interact.Beam> = []
-    let beads: Vec<bxr.Entity> = []
-    let grips: Vec<bxr.Entity> = []
-    for _ in 0..2u64 {
-        beams.push(bxr.interact.Beam.new(mut w, look))
-        grips.push(hidden(mut w, grip, skin))
-        for _ in 0..JOINTS { beads.push(hidden(mut w, bead, skin)) }
+pub fn Hands.new(mut w: bxr.World, look: bxr.interact.Look, k: Kit) -> Hands {
+    let joint = w.mesh(bxr.geo.icosphere(1.0, 1))
+    let h = Hands { beams: [], knuckles: [], bones: [], grips: [], sticks: [], triggers: [], lights: [] }
+    for side in 0..2u64 {
+        h.beams.push(bxr.interact.Beam.new(mut w, look))
+        let dir = if side==0 { -1.0 } else { 1.0 }
+        let grip = k.group(mut w,NONE,ZERO)
+        h.grips.push(grip)
+        k.b(mut w,grip,v(0.0,-0.009,0.012),v(0.037,0.038,0.121),INK,0.017,rx(0.31))
+        k.b(mut w,grip,v(0.0,-0.002,0.0),v(0.039,0.037,0.083),BLOOD,0.016,rx(0.31))
+        k.disc(mut w,grip,v(0.0,0.017,-0.035),0.065,0.023,SLATE)
+        k.disc(mut w,grip,v(0.0,0.029,-0.035),0.064,0.005,BLACK)
+        k.disc(mut w,grip,v(-0.012*dir,0.032,-0.035),0.027,0.003,IRON)
+        let stick = k.group(mut w,grip,v(-0.012*dir,0.033,-0.035))
+        k.disc(mut w,stick,v(0.0,0.006,0.0),0.009,0.014,SLATE)
+        k.disc(mut w,stick,v(0.0,0.012,0.0),0.022,0.006,INK)
+        h.sticks.push(stick)
+        for j in 0..2u64 {
+            k.disc(mut w,grip,v(0.012*dir,0.034,-0.043+j.to_f32()*0.018),0.013,0.007,if j==0 { WHITE } else { RED })
+        }
+        h.triggers.push(k.block(mut w,grip,v(0.0,-0.003,-0.047),v(0.025,0.026,0.024),SILVER,0.008,rx(-0.21)))
+        h.lights.push(k.loop(mut w,grip,v(0.0,0.031,-0.035),0.066,RED,UNIT,true))
+        w.set_shown(grip,false)
+        for j in 0..JOINTS {
+            let tint = if j==0 { INK } else if j==4 || j==9 { GOLD } else { BLOOD }
+            let e = k.mesh(mut w,NONE,joint,k.plastic,ZERO,math.Vec3.ONE,tint)
+            let bone = k.mesh(mut w,NONE,k.tube,k.plastic,ZERO,math.Vec3.ONE,if j==0 { INK } else { 0xb32629 })
+            w.set_shown(e,false)
+            w.set_shown(bone,false)
+            h.knuckles.push(e)
+            h.bones.push(bone)
+        }
     }
-    Hands { beams, beads, grips }
+    h
 }
 
-priv fn hidden(mut w: bxr.World, mesh: bxr.MeshId, material: bxr.MaterialId) -> bxr.Entity {
-    let e = w.spawn(mesh, material, math.Vec3.ZERO)
-    w.set_shown(e, false)
-    e
-}
-
-/// Draws the hands in VR. In AR the real ones are in view, and a flat page has none.
 pub fn Hands.draw(h: Hands, mut w: bxr.World, t: bxr.input.Tracker, f: bxr.input.Frame) {
     for i in 0..2u64 {
         let s = t.hands[i]
         let seen = f.mode == bxr.abi.MODE_VR && s.live
-        w.set_shown(h.grips[i], seen && s.source == .Controller)
-        if s.source == .Controller {
-            // A capsule stands along Y; a grip's handle runs along its Z.
-            w.set_pos(h.grips[i], s.grip.pos)
-            w.set_rot(h.grips[i], s.grip.rot.mul(math.Quat.from_rotation_x(std.f32.HALF_PI)))
+        let controller = seen && s.source == .Controller
+        w.set_shown(h.grips[i], controller)
+        if controller {
+            w.set_pos(h.grips[i],s.grip.pos)
+            w.set_rot(h.grips[i],s.grip.rot)
+            w.set_rot(h.sticks[i],rz(-s.stick.x*0.44).mul(rx(s.stick.y*0.44)))
+            w.set_pos(h.triggers[i],v(0.0,-0.003,-0.047+0.009*s.select.value))
+            w.set_color(h.lights[i],tint(if s.select.held || s.grab.held { GREEN } else { RED }))
         }
         let fingers = seen && s.source == .Hand && f.has_joints(i)
         for j in 0..JOINTS {
-            let e = h.beads[i * JOINTS + j]
-            w.set_shown(e, fingers)
-            if fingers {
-                w.set_pos(e, f.joint_pos(i, j))
-                w.set_scale(e, math.Vec3.splat(f.joint_radius(i, j)))
+            let ix = i * JOINTS + j
+            let e = h.knuckles[ix]
+            let bone = h.bones[ix]
+            w.set_shown(e,fingers)
+            w.set_shown(bone,fingers)
+            if !fingers { continue }
+            let pos = f.joint_pos(i,j)
+            let r = std.f32.clamp(f.joint_radius(i,j),0.006,0.031)
+            w.set_pos(e,pos)
+            w.set_scale(e,math.Vec3.splat(r*1.07))
+            if j==0 {
+                let dir = pos.sub(f.joint_pos(i,11)).normalize_or_zero()
+                stretch(mut w,bone,pos,pos.add(dir.scale(0.024)),r*2.24)
+            } else {
+                let base = j==1 || j%5==0
+                let before = if base { 0 } else { j-1 }
+                let prev = f.joint_pos(i,before)
+                let palm = j>=5 && j%5<=1
+                let d = if palm { 0.026 } else if base { r*2.33 } else { r + std.f32.clamp(f.joint_radius(i,before),0.006,0.016) }
+                stretch(mut w,bone,prev,pos,d)
+                if j==4 || j==9 { w.set_color(e,tint(if s.select.held { GREEN } else { GOLD })) }
             }
         }
     }
 }
-

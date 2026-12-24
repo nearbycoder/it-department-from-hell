@@ -122,15 +122,15 @@ export class Desktop{
     const g=this.g
     const current=problems[d.job].station===d.station,done=serviceReady(d),freePlay=free(d)
     const danger=!!d.disasters
-    const show=d.showHint||(!freePlay&&(d.scanned||d.mode===0&&d.done<2||done))||freePlay&&d.mode!==11
+    const show=d.showHint||(!freePlay&&done)||freePlay&&d.mode!==11
     const follow=current&&done&&blocker(d)
     const str=follow?follow[0]:danger?disasters[d.lastDisaster].name:show?guidance(d):
       d.held?'Release to fit  •  Scroll to rotate':d.selection?'Choose a matching slot':d.tool!==0?tools[d.tool]+' equipped':problems[d.job].name
     const run=danger?'@incidents':follow?'@'+follow[1]:d.station===5?'@terminal':'@equipment'
-    const aside=d.mode===11?'':key(run,str,danger?'alert':done?'check':show?'bulb':'tools','instruction'+(danger?' danger':''),str,16)
+    const aside=d.mode===11?'':key(run,str,danger?'alert':done?'check':show?'target':'tools','instruction'+(danger?' danger':''),str,16)
     html(this.context,aside+
       (freePlay&&d.station!==1||d.mode===11?'':item(primary(d)))+
-      (d.mode!==11&&!freePlay&&!done&&!d.verified?key('hint','','bulb','tiny','Toggle hint',17):''))
+      (d.mode!==11&&!freePlay&&!done&&!d.verified?key('hint','','bulb','tiny'+(d.showHint?' active':''),d.showHint?'Hide repair hints':'Show repair hints',17):''))
     this.context.hidden=!!d.stage||g.paused
     html(get('toast'),esc(g.feedback))
     get('toast').hidden=!g.feedback||!!g.panel

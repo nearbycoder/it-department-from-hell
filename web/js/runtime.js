@@ -36,6 +36,7 @@ export class Workplace{
     }
     this.resize()
     this.ctrl=createFlatControls(canvas,view)
+    this.center()
     this.ctrl.write(x.input,canvas.width,canvas.height,0)
     sim.frame(0,0)
     x.sync(renderer)
@@ -60,8 +61,17 @@ export class Workplace{
   }
   center(){
     const dy=(this.sim.d.deskHeight-10)*.02
-    this.ctrl?.place(start[0],start[1]+dy,start[2])
-    this.ctrl?.lookAt(look[0],look[1]+dy,look[2])
+    const aspect=this.canvas.clientWidth/Math.max(1,this.canvas.clientHeight)
+    const station=this.sim.d.station
+    // Frame the entire tray and tools on a narrow phone, while keeping the CRT legible.
+    const wide=station===1, rack=station===3, patch=station===2
+    const span=wide?.724:rack?.59:patch?.535:.458
+    const tangent=Math.max(.47,Math.tan(.895/2)*aspect)
+    const horizontal=Math.min(tangent,.95*aspect)
+    const retreat=Math.min(.86,Math.max(0,span/Math.max(horizontal,.15)-(wide?1.05:1.13)))
+    const shift=Math.min(1,retreat*4)*(wide?.112:rack?-.09:patch?.054:0)
+    this.ctrl?.place(start[0]+shift,start[1]+dy+retreat*.19,start[2]+retreat)
+    this.ctrl?.lookAt(look[0]+shift,look[1]+dy,look[2])
     this.ctrl?.unlock()
   }
   resize(){
@@ -74,7 +84,11 @@ export class Workplace{
     if(width!==canvas.width||height!==canvas.height){
       canvas.width=width;canvas.height=height
     }
-    if(this.ctrl)this.ctrl.fov=width/height<1?.98:.895
+    if(this.ctrl){
+      this.ctrl.fov=width/height<1?.98:.895
+      if(!this.xr&&Math.abs(this.aspect-width/height)>.035)this.center()
+    }
+    this.aspect=width/height
   }
   async enter(){
     if(this.xr||this.entering||!this.gl)return
@@ -151,7 +165,7 @@ export class Workplace{
     if(this.paintRevision!==d.revision||this.paintSecond!==d.elapsed){
       this.paintRevision=d.revision
       this.paintSecond=d.elapsed
-      this.paint(d)
+      this.paint(d,false,game.typed)
     }
     if(this.xr&&this.tablet.dirty)this.tablet.repaint(game.screen(),d,game)
     x.sync(gl)

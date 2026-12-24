@@ -1,0 +1,123 @@
+/// The hint brackets belong to the room. A controller, mouse and tracked hand all
+/// get the same physical target, including after a desk or reach adjustment.
+namespace hell
+
+fn Desk.next_part(s: Desk) -> u32 {
+    let secure = s.boot == 0 && (s.points == 0 || s.points >= s.target)
+    if s.pcOn == 1 {
+        if secure && (s.free_build() || (s.glass == 1 && s.latch == 0)) { return 0 }
+        return 41
+    }
+    if secure && s.free_build() { return 41 }
+    if s.glass == 1 {
+        if secure && s.latch == 0 { return 41 }
+        if !secure && s.latch == 3 { return 44 }
+        if s.tool != 1 && s.held != 35 { return 35 }
+        let left = (s.latch & 1) == 1
+        return if left == secure { 42 } else { 43 }
+    }
+    if secure { return 45 }
+    if (s.defect & 1) != 0 {
+        for i in 0..6u64 { if s.installed[6-i] != 0 { return 66 - i.to_u32() } }
+        return 60
+    }
+    if s.installed[6] != 0 && ((s.defect & 2) != 0 || s.paste == 0 || s.boot == 6) { return 66 }
+    for i in 1..7u32 { if (s.defect & bit(i)) != 0 { return 60+i } }
+    if s.boot == 5 { return 64 }
+    if s.installed[1] != 0 && s.paste == 0 { return if s.tool == 3 || s.held == 37 { 61 } else { 37 } }
+    if s.held >= 50 && s.held <= 56 { return s.held+10 }
+    if s.selection != 0 && s.installed[part_kind(s.selection).to_u64()] == 0 { return 60 + part_kind(s.selection) }
+    for i in 0..7u64 { if s.installed[i] == 0 { return 50+i.to_u32() } }
+    if s.held>=170 && s.held<=173 { return s.held-100 }
+    for i in 0..4u32 { if (s.wires & bit(i)) == 0 { return 170+i } }
+    0
+}
+fn Desk.guide_target(s: Desk) -> u32 {
+    if s.stage != 0 || s.verified != 0 || s.showHint == 0 { return 0 }
+    if !s.free_build() && s.station != job_station(s.job) { return 0 }
+    if s.station == 0 {
+        if (s.device & 2) == 0 { return if s.held == 182 { 2 } else { 182 } }
+        if (s.device & 1) == 0 { return if s.held == 180 { 1 } else { 180 } }
+        if (s.device & 32) == 0 { return if s.held == 181 { 6 } else { 181 } }
+        if (s.device & 8) == 0 { return if (s.device & 4) == 0 { 4 } else { 3 } }
+        if (s.device & 16) == 0 { return 5 }
+        if (s.device & 4) == 0 { return 3 }
+        for i in 6..11u32 { if (s.device & bit(i)) == 0 { return i+1 } }
+        if s.keyHits < 2 { return s.keyTarget+21 }
+    } else if s.station == 1 { return s.next_part() }
+    else if s.station == 2 {
+        if s.switchOn == 0 { return 105 }
+        if !s.routed() && s.traced == 0 { return 106 }
+        let src = if s.held >= 140 && s.held <= 144 { s.held-139 } else { s.source }
+        if s.broken != 0 { return if src == s.broken { 107 } else { 79 + s.broken } }
+        if src != 0 { return 89+s.route[(src-1).to_u64()] }
+        for i in 0..5u64 { if s.route[i] != s.plugs[i] { return 140+i.to_u32() } }
+        for i in 0..5u32 { if (s.clips & bit(i)) == 0 { return 100+i } }
+    } else if s.station == 3 {
+        for i in 0..4u64 {
+            if s.bays[i] == s.plan[i] && s.badBay != i.to_u32()+1 { continue }
+            if s.rackOn == 1 { return 114 }
+            if s.held == 149+s.plan[i] { return 110+i.to_u32() }
+            return 149+s.plan[i]
+        }
+        if s.rackOn == 0 { return 114 }
+        if s.failed == 1 && s.rebuild == 0 { return 116 }
+        if s.fan == 0 { return 115 }
+        for i in 0..3u64 {
+            if s.loadFrom == 0 && s.load[i] > s.limit[i] { return 120+i.to_u32() }
+            if s.loadFrom != 0 && s.loadFrom != i.to_u32()+1 && s.load[i] < s.limit[i] { return 120+i.to_u32() }
+        }
+    } else if s.station == 4 {
+        if s.pages != 0 { return 134 }
+        if s.ghost != 0 { return if s.scanned == 1 { 136+s.chant(s.ritual) } else { 36 } }
+        if s.hatch == 0 && (s.jam != 0 || s.ink == 0 || s.guide == 0) { return 130 }
+        if s.jam != 0 { return 131 }
+        if s.guide == 0 { return 133 }
+        if s.ink == 0 { return 132 }
+        if s.hatch == 1 { return 130 }
+        if s.printTest == 0 { return 135 }
+    }
+    0
+}
+
+fn Kit.guide(k: Kit, mut w: bxr.World) -> bxr.Entity {
+    let e = k.group(mut w, NONE, ZERO)
+    for i in 0..4u64 {
+        let right = if i%2==0 { 1.0 } else { -1.0 }
+        let up = if i<2 { 1.0 } else { -1.0 }
+        for j in 0..2u64 {
+            let dx: f32 = if j==0 { 0.117 } else { 0.0 }
+            let dy = 0.117 - dx
+            k.b(mut w,e,v(right*(0.5-dx),up*(0.5-dy),-0.02),v(0.080+dx*2.0,0.080+dy*2.0,0.02),BLACK)
+            k.light(mut w,e,v(right*(0.5-dx),up*(0.5-dy),0.0),v(0.046+dx*2.0,0.046+dy*2.0,0.018),GOLD)
+        }
+    }
+    w.set_shown(e,false)
+    e
+}
+
+fn Scene.point_to(r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
+    let id = s.guide_target()
+    let e = r.indicator
+    if id != 0 {
+        for h in r.handles {
+            if h.id != id || !visible(w,h.root) || !enabled(s,h.id) { continue }
+            let scale = w.world_scale(h.root)
+            let ext = h.half.mul(scale)
+            let center = w.world_pos(h.root).add(w.world_rot(h.root).mul_vec3(h.at.mul(scale)))
+            let toward = f.head.pos.sub(center)
+            let front = std.f32.min(0.14,ext.length()+0.009)
+            let base = std.f32.clamp(2.16*std.f32.max(ext.x,ext.y),0.059,0.154)
+            let tray = id>=50 && id<=56
+            let width = if tray { 0.171 } else if id>=35 && id<=38 { 0.067 } else { base }
+            let height = if tray { 0.067 } else if id>=70 && id<74 { 0.041 } else { base }
+            let pulse = if s.comfort==0 { 1.0+0.046*std.f32.sin(r.phase*4.5) } else { 1.0 }
+            w.set_pos(e,center.add(toward.normalize_or_zero().scale(front)))
+            w.set_rot(e,f.head.rot)
+            w.set_scale(e,v(width,height,base).scale(pulse))
+            w.set_shown(e,toward.length() > front+0.085)
+            return
+        }
+    }
+    w.set_shown(e,false)
+}

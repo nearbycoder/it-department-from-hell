@@ -44,6 +44,12 @@ fn Scene.present(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
             else if kind == INSTALL { w.set_shown(e,s.installed[n.to_u64()] == 0 && (n == 0 || s.installed[0] != 0) && (n != 6 || s.installed[1] != 0)) }
             else if kind == DEFECT { w.set_shown(e,s.scanned != 0 && (s.defect & bit(n)) != 0) }
             else if kind == COVER { w.set_shown(e,s.glass != 0) }
+            else if kind == PARKED { w.set_shown(e,s.glass == 0) }
+            else if kind == POWER_LEAD { w.set_shown(e,s.glass == 0 && s.installed[4] != 0 && (s.wires & bit(n)) == 0) }
+            else if kind == FAN_HALO {
+                w.set_shown(e,if interactive==3 { s.rackOn==1 && s.fan==1 } else { s.pcOn==1 })
+                w.set_color(e,tint(if s.temp>90 { RED } else { n }))
+            }
             else if kind == WIRE { w.set_shown(e,(s.wires & bit(n)) != 0) }
             else if kind == CPU_GREASE { w.set_shown(e,s.paste != 0) }
             else if kind == SCREW { w.set_color(e,tint(if (s.latch & bit(n)) != 0 { GREEN } else { ORANGE })) }
@@ -51,7 +57,10 @@ fn Scene.present(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
             else if kind == TRAY { w.set_color(e,tint(if s.selection != 0 && part_kind(s.selection) == n { 0x258a78 } else { INK })) }
             else if kind == PC_LIGHT { w.set_color(e,tint(if s.pcOn == 0 { 0x334354 } else if s.boot == 0 { GREEN } else { RED })) }
             else if kind == POWER_LIGHT { w.set_color(e,tint(if (s.device & bit(n)) != 0 { GREEN } else { RED })) }
-            else if kind == FANLIGHT { w.set_color(e,tint(if s.pcOn == 0 { 0x232737 } else if s.temp > 90 { RED } else { n })) }
+            else if kind == FANLIGHT {
+                let rotating = if interactive==3 { s.rackOn==1 && s.fan==1 } else { s.pcOn==1 }
+                w.set_color(e,tint(if !rotating { 0x232737 } else if (interactive==3 && s.heat>64) || (interactive==1 && s.temp>90) { RED } else { n }))
+            }
             else if kind == PART_SWATCH {
                 let t = if n < 7 { part_tier(s.installed[n.to_u64()]) } else { s.tier }
                 w.set_color(e,tint(spectrum(t+1)))
@@ -106,6 +115,22 @@ fn Scene.present(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
                 w.set_rot(e,if s.layout == 1 { item.rot.conjugate() } else { item.rot })
             }
         }
+    }
+    if r.keyCount != s.pointerDown {
+        r.keyCount = s.pointerDown
+        let id = s.focus
+        if (id>=220 && id<305) || (id>=21 && id<=29) {
+            if r.lastKey.gen != 0 { w.set_pos(r.lastKey,r.rest) }
+            let ix = if id>=220 { id-220 } else { 85+id-21 }
+            r.lastKey = r.keycaps[ix.to_u64()]
+            r.rest = w.pos(r.lastKey)
+            r.travel = 0.135
+        }
+    }
+    if r.travel > 0.0 {
+        r.travel = std.f32.max(0.0,r.travel-f.dt)
+        let amount = std.f32.min(1.0,r.travel*13.0)
+        w.set_pos(r.lastKey,r.rest.add(v(0.0,-0.007*amount,0.0)))
     }
     let time = r.phase
     let sparks = s.sfx==9 && r.event < 0.65 && s.comfort == 0

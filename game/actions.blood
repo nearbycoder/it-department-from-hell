@@ -21,6 +21,7 @@ pub fn Desk.act(mut s: Desk, code: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0) {
             s.patience = 100
             s.uptime = 100
         }
+        s.route_status()
         s.say(0, 1)
         return
     }

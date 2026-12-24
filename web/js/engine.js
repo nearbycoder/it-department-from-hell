@@ -57,6 +57,26 @@ export class Simulation {
     this.read()
     return true
   }
+  // Project real Blood XR anchors through the active eye, independent of viewport and FOV.
+  targets(width=1,height=1,eye=0) {
+    const x=this.x, count=x.e.bxr_targets(x.h,this.offset,x.size.scratch)
+    const a=new Float32Array(x.e.memory.buffer,this.offset,count*8)
+    const m=x.input,j=abi.IN_VIEWS+eye*32,p=j+16
+    const map=new Map()
+    for(let i=0;i<count*8;i+=8){
+      const id=a[i],px=a[i+1],py=a[i+2],pz=a[i+3]
+      const tx=px*m[j]+py*m[j+4]+pz*m[j+8]+m[j+12]
+      const ty=px*m[j+1]+py*m[j+5]+pz*m[j+9]+m[j+13]
+      const tz=px*m[j+2]+py*m[j+6]+pz*m[j+10]+m[j+14]
+      const u=tx*m[p]+ty*m[p+4]+tz*m[p+8]+m[p+12]
+      const v=tx*m[p+1]+ty*m[p+5]+tz*m[p+9]+m[p+13]
+      const w=tx*m[p+3]+ty*m[p+7]+tz*m[p+11]+m[p+15]
+      if(w<=0)continue
+      map.set(id,{id,x:(u/w*.5+.5)*width,y:(.5-v/w*.5)*height,
+        position:[px,py,pz],half:[a[i+4],a[i+5],a[i+6]],lift:!!a[i+7]})
+    }
+    return map
+  }
   physicalActions(deliver){
     const n=this.x.e.bxr_actions(this.x.h,this.offset,32)
     if(!n)return

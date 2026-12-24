@@ -77,8 +77,12 @@ struct Scene {
     table: bxr.Entity
     work: bxr.Entity
     pad: bxr.Entity
+    indicator: bxr.Entity
     zones: [bxr.Entity; 3] = [NONE; 3]
     stations: [bxr.Entity; 6] = [NONE; 6]
+    keycaps: [bxr.Entity; 94] = [NONE; 94]
+    trayModels: [bxr.Entity; 7] = [NONE; 7]
+    trayTags: [bxr.Entity; 7] = [NONE; 7]
     handles: Vec<Handle> = []
     live: Vec<Live> = []
     anim: Vec<Live> = []
@@ -86,7 +90,10 @@ struct Scene {
     stamp: u32 = 0
     desk: u32 = ALWAYS
     event: f32 = 1.0
-    changed: f32 = 0.0
+    keyCount: u32 = 0
+    travel: f32 = 0.0
+    lastKey: bxr.Entity = NONE
+    rest: math.Vec3 = ZERO
     phase: f32 = 0.0
 }
 
@@ -110,7 +117,7 @@ fn Scene.new(mut w: bxr.World) -> Scene {
     let table = k.group(mut w, NONE, v(0.0, 0.76, 0.0))
     let work = k.group(mut w, table, ZERO)
     let pad = k.group(mut w, table, v(0.61, 0.46, -0.59), ry(-0.69))
-    let room = Scene { k, table, work, pad }
+    let room = Scene { k, table, work, pad, indicator: k.guide(mut w) }
     room.walls(mut w)
     room.furniture(mut w)
     room.computer(mut w)
@@ -133,9 +140,9 @@ fn Scene.display(mut room: Scene, mut w: bxr.World) {
     k.b(mut w, p, v(0.0, -0.26, 0.002), v(0.13, 0.004, 0.002), IRON)
     room.mark(200, p, v(0.74, 0.494, 0.002))
 }
+const PARKED: u32 = 55
 const POWER_LIGHT: u32 = 51
 const TRAY: u32 = 52
 const FANLIGHT: u32 = 53
 const POWER_LEAD: u32 = 54
-const GASKET: u32 = 55
 const SWATCH: u32 = 56

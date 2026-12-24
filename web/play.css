@@ -77,7 +77,9 @@ button.subject:hover{text-decoration:underline}
 #context,#toast,#inspect{display:flex;align-items:center;gap:6px;position:absolute;bottom:calc(var(--foot-h) + 13px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:5px;background:#111317f2;box-shadow:0 3px 16px #0004,inset 0 0 0 1px #ffffff45;max-width:calc(100vw - 26px);width:max-content}
 #context:empty{display:none}
 #context .win-key{font-size:13px;min-height:35px;flex:none}
-#context .tiny{padding:0;width:33px;height:33px;color:var(--yellow)}
+#context .tiny{padding:0;width:33px;height:33px;color:#d6d6d6}
+#context .tiny.active{background:#ffba272e;color:var(--yellow)}
+#inspect:empty{display:none}
 .instruction{padding:7px 10px;display:flex;align-items:center;gap:9px;max-width:480px;font-size:13px;font-weight:500;line-height:1.35}
 .instruction .ico{color:var(--yellow)}
 .instruction:hover,.tiny:hover{background:#fff1}
@@ -170,7 +172,12 @@ button.subject:hover{text-decoration:underline}
  .instruction .ico{display:none}
  #toast{font-size:12px;bottom:calc(var(--foot-h) + 82px)}
 }
+@media(min-width:661px) and (max-aspect-ratio:3/2){
+ #pinned.compact{width:182px}
+ #pinned.compact .keys,#pinned.compact .pin-bar span{display:none}
+ #pinned.compact .pin-bar strong{flex:1}
+ #pinned .case-note .note{display:none}
+}
 @media(max-height:580px){#pinned,#pinned.compact{width:173px}.game{--hud-h:40px;--foot-h:42px}#pinned .case-note{display:none}.pin-bar strong{flex:1}.pin-bar span{display:none}#context{left:auto;right:7px;transform:none}.instruction{max-width:270px}.app-body{padding:10px}}
 @media(max-width:510px){.resource.funds .ico,.resource.time .ico,.utility .recenter,#dock .utility .recenter{display:none}.global-keys{gap:0}.brand{padding:0}.resource{padding:0 4px}.resource .ico{width:14px}.global-keys button{min-width:29px;padding:0 4px}.stations{flex:1}.station{flex:1}.station .ico{width:18px}#context .win-key{font-size:12px;padding:4px 7px}.instruction{line-height:1.24}.game{--foot-h:51px}#pinned:not(.compact){width:calc(100vw - 20px)}#pinned:not(.compact) .contact{display:flex;float:left;margin:0 9px 0 0}#pinned:not(.compact) .contact div{display:none}#pinned:not(.compact) .avatar{width:34px;height:34px}#pinned:not(.compact) .subject{min-height:34px}#pinned:not(.compact) .note{clear:both;display:block;font-size:12px}}
 @media(max-width:365px){.global-keys .alarm .ico,.global-keys .link .ico{width:14px}.resource{padding:0 3px}.resource strong,.resource.time strong{font-size:10px}.station{padding:0 6px}.app-body .keys button:not(:only-child) .ico{display:none}.brand .devil{width:19px}.global-keys button{min-width:25px}.global-keys .vr{min-width:28px;padding:0 3px}}
-
