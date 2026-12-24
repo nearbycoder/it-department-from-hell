@@ -25,13 +25,13 @@ const action=(label,run,icon='arrow')=>b(label,run,'main',icon)
 const urgent=(label,run,icon='alert')=>b(label,run,'alert',icon)
 const explanation=(label,run,detail,icon,tone)=>B(b(label,run,tone,icon,detail))
 const localActions=['desk','bench','cables','rack','printer','terminal']
-const modeIcons=['case','ticket','deploy','chip','server','network','bolt','file','bot','printer','tools','headphones','calendar','people']
-const finish=['The client is happy. We have referred them to HR.','The queue has requested a larger queue.','No weekend work. Nobody move.','Four machines built. Your tiny screws will be missed.','You can hear the fans again. All six services survived.','The spaghetti is now linguine.','Six fires out. Investors have discovered a seventh.','Fourteen signatures and a small miracle.','The assistant is now a very expensive clock.','The copier accepts your offering. For now.','','','The planet has until midnight to prepare.','Two technicians. One chair. An acceptable survival rate.']
+const modeIcons=['case','ticket','deploy','chip','server','network','bolt','file','bot','printer','tools','headphones','calendar','people','headphones']
+const finish=['The client is happy. We have referred them to HR.','The queue has requested a larger queue.','No weekend work. Nobody move.','Four machines built. Your tiny screws will be missed.','You can hear the fans again. All six services survived.','The spaghetti is now linguine.','Six fires out. Investors have discovered a seventh.','Fourteen signatures and a small miracle.','The assistant is now a very expensive clock.','The copier accepts your offering. For now.','','','The planet has until midnight to prepare.','Two technicians. One chair. An acceptable survival rate.','You know everything Bill knows. It took eleven minutes.']
 const upgradeIcons=['scan','tools','people','fan','mail','power','cloud','people','case','tower']
-const settingLabels=['Stress-free','Volume','Desk height','Movement','Turning','Reach','Tablet side','Graphics','Precision snap','Reduced effects','Operating system','Workspace']
-const choices=[['Off','On'],[],[],['Walk + jump','Walk','Teleport','Seated'],['Snap 30°','Snap 45°','Smooth'],['Far','Normal','Near'],['Right','Left'],['Auto','Smooth','Sharp'],['Off','On'],['Off','On'],systems.map(a=>a[0]),environments.map(a=>a[0])]
+const settingLabels=['Stress-free','Volume','Desk height','Movement','Turning','Machine distance','Tablet side','Graphics','Precision snap','Reduced effects','Operating system','Workspace','Your height','Arm reach']
+const choices=[['Off','On'],[],[],['Walk + teleport','Walk','Teleport','Stay put'],['Snap 30°','Snap 45°','Smooth'],['Far','Normal','Near'],['Right','Left'],['Auto','Smooth','Sharp'],['Off','On'],['Off','On'],systems.map(a=>a[0]),environments.map(a=>a[0])]
 const options=(i,current)=>[H(settingLabels[i]),B(...choices[i].map((label,k)=>b(label,'setting '+i+' '+k,current===k?'active':'')))]
-const alter=(i,label,value,step,max,unit='')=>B(b('−','setting '+i+' '+Math.max(0,value-step)),b(label+' '+(i===2?56+2*value:value)+unit,'','value'),b('+','setting '+i+' '+Math.min(max,value+step)))
+const alter=(i,label,value,step,max,unit='')=>B(b('−','setting '+i+' '+Math.max(0,value-step)),b(label+' '+(i===2?56+2*value:i===12?(value<20?'−':'+')+Math.abs(value*2-40):i===13?'+'+10*value:value)+unit,'','value'),b('+','setting '+i+' '+Math.min(max,value+step)))
 export const stationIcons=['monitor','chip','network','server','printer','terminal']
 export function stationButtons(d){
   const tab=(label,i)=>b(label,'!to '+i,d.station===i?'active':'',stationIcons[i])
@@ -272,7 +272,7 @@ export function app(name,d,context={}){
       decor.map((v,i)=>explanation(v.name+'    '+(bit(d.owned,i)?bit(d.decor,i)?'On desk':'Stored':cost(v.price)),'decorate '+i,v.body,bit(d.owned,i)?'check':'cart',bit(d.decor,i)?'active':'')))
     case 'layout':return W('Workplace','monitor',H('Layout'),T('Drag a mug, ticket pad, collectible or plant on the desk. Picking a preset resets their positions.'),
       B(...['Classic','Reverse','Wide'].map((label,i)=>b(label,'layout '+i,d.layout===i?'active':''))),
-      options(11,d.room),options(10,d.os),alter(2,'Height',d.deskHeight,1,24,' cm'),
+      options(11,d.room),options(10,d.os),alter(2,'Desk',d.deskHeight,1,30,' cm'),
       B(n('Decor','decor','plant'),b('Recenter','!center','','target'),n('Apps','home','apps')))
     case 'records':return W('Employee of the minute','gauge',G('Career totals',[
       ['Repairs',d.stats[0]],['Cables',d.stats[1]],['Test prints',d.stats[2]],['Coffees',d.stats[3]],['Crises',d.stats[4]],['Team jobs',d.stats[5]],
@@ -291,7 +291,7 @@ export function app(name,d,context={}){
     case 'settings':return W('Preferences','settings',
       B(b('Recenter','!center','','target'),n('Controls','guide','help'),n('Modes','modes','game')),
       !workshop(d)&&options(0,d.chill),alter(1,'Volume',d.volume,5,100,'%'),
-      alter(2,'Height',d.deskHeight,1,24,' cm'),options(3,d.movement),options(4,d.turn),options(5,d.reach),
+      alter(2,'Desk',d.deskHeight,1,30,' cm'),alter(12,'Your height',d.stature,1,40,' cm'),alter(13,'Arm reach',d.arms,1,4,' cm'),options(3,d.movement),options(4,d.turn),options(5,d.reach),
       options(6,d.lefty),options(7,d.quality),options(8,d.snap),options(9,d.comfort),
       B(n('Office','layout','monitor'),n('Performance','performance','gauge'),n('Apps','home','apps')))
     case 'performance':return W('Frame monitor','gauge',
@@ -302,7 +302,8 @@ export function app(name,d,context={}){
       T('Read the ticket. Ask questions or run Diagnose. Fix the highlighted problem, verify it, then send a reply. No patience for this? Turn on Stress-free in Settings.'),
       H('Work mat'),T('Click or pinch to use an object. Drag a spare to a slot or select each in turn. On a bench, power down, loosen both screws with the red driver and lift the glass. Restore power before benchmarking.'),
       H('Headset'),T('Point and trigger, grip or pinch. Direct contact works too. Turn your wrist to inspect a part. A or X opens your ticket. B or Y recenters. Use the side tablet for every app, tool and station.'),
-      T('The default is seated. In movement modes push the left stick to walk, push the right stick forward to teleport, and turn it sideways to rotate. Recenter after changing posture.'),
+      T('Left stick walks, right stick turns, and pushing it forward teleports. With bare hands, make an L to teleport and lean a raised thumb to turn. B or Y brings you straight back to your desk.'),
+      T('Sit or stand. The controller on the front edge of the desk sets desk height, your height and arm reach. Hold both arms out and press FIT to do all three.'),
       H('Desktop & phone'),T('Drag with a mouse or touch. Scroll while holding to inspect. Right-drag to look. WASD moves. Two fingers look or zoom. Double-click an empty spot to recenter.'),
       T('1–6   Stations     T   Ticket     F   Scan\nC   Controls     R   Recenter     H   Hide HUD\nEsc   Close or pause     M   Mute','mono'),
       T('Use Controls to operate any machine without dragging. Progress saves locally per mode.'),

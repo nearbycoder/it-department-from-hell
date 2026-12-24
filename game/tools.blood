@@ -1,0 +1,142 @@
+/// Tools do their job when they are used the way tools are used. Nothing is selected.
+namespace hell
+
+fn tip_of(id: u32) -> math.Vec3 {
+    if id == 35 { return v(0.0, -0.181, 0.0) }
+    if id == 36 || id == 38 { return v(0.0, -0.124, 0.0) }
+    if id == 37 { return v(0.0, -0.110, 0.0) }
+    ZERO
+}
+/// Anything on the current station that a probe can read.
+fn readable(id: u32) -> bool {
+    between(id, 1, 11) || id == 30 || id == 34 || between(id, 41, 44) || between(id, 60, 73) || between(id, 80, 122) || between(id, 130, 145) || id == DRIVE
+}
+
+fn Game.wield(mut g: Game, mut w: bxr.World, i: u64, at: bxr.input.Pose, f: bxr.input.Frame) {
+    let id = g.lifts[i].id
+    let r = g.reach[i]
+    let tip = at.point(tip_of(id))
+    let step = tip.distance(r.last)
+    r.last = tip
+    if id == 35 {
+        let near: f32 = 0.046
+        let on: u32 = 0
+        for n in 42..44u32 {
+            let j = g.scene.find(w, g.desk, n) ?? continue
+            let d = g.scene.spot(w, j).center.distance(tip)
+            if d < near { near = d; on = n }
+        }
+        let palm = g.hands.palms[i].rot
+        let turned = r.twist.conjugate().mul(palm)
+        r.twist = palm
+        if on == 0 {
+            r.spent = 0
+            r.work = std.f32.max(0.0, r.work - f.dt * 2.0)
+        } else if r.spent != on {
+            if g.desk.pcOn != 0 {
+                g.desk.say(4, 1)
+                w.haptic(i.to_u32(), 0.8, 90.0)
+                r.spent = on
+            } else {
+                // Leaning on it is enough. Turning your wrist is faster.
+                r.work += f.dt * 1.05 + std.f32.min(0.25, turned.z.abs() * 1.6)
+                g.desk.hovering = on
+                if r.buzz == 0.0 { w.haptic(i.to_u32(), 0.30, 18.0); g.desk.hear(CUE_TICK); r.buzz = 0.085 }
+                w.set_rot(g.scene.handles[g.lifts[i].index].root, w.rot(g.scene.handles[g.lifts[i].index].root).mul(ry(-r.work * 9.0)))
+                if r.work >= 1.0 {
+                    r.work = 0.0
+                    r.spent = on
+                    g.desk.act(ACT_TOOL, 1)
+                    g.desk.act(ACT_SCREW, on - 42)
+                    g.desk.act(ACT_TOOL, 0)
+                    w.haptic(i.to_u32(), 0.9, 60.0)
+                }
+            }
+        }
+    } else if id == 36 || id == 38 {
+        let near = false
+        for j in 0..g.scene.handles.len() {
+            let h = g.scene.handles[j]
+            if !readable(h.id) || !g.scene.present_here(w, g.desk, j) { continue }
+            if g.scene.spot(w, j).gap(tip) > 0.034 { continue }
+            near = true
+            break
+        }
+        if !near { r.spent = 0; r.work = 0.0 }
+        else if r.spent == 0 {
+            r.work += f.dt
+            if r.buzz == 0.0 { w.haptic(i.to_u32(), 0.25, 14.0); g.desk.hear(CUE_TICK); r.buzz = 0.11 }
+            if r.work > 0.34 {
+                r.spent = 1
+                g.desk.act(if id == 38 && g.desk.station == 2 { ACT_TRACE } else { ACT_SCAN })
+                if g.desk.mode == MODE_TRAINING && g.desk.lesson == L_PROBE { g.desk.act(ACT_LESSON, L_PROBE + 1) }
+                w.haptic(i.to_u32(), 0.8, 60.0)
+            }
+        }
+    } else if id == 37 {
+        if g.scene.find(w, g.desk, 61) is .Some(j) {
+            if g.scene.spot(w, j).center.distance(tip) > 0.075 { r.spent = 0; r.work = 0.0 }
+            else if r.spent == 0 {
+                r.work += f.dt
+                if r.buzz == 0.0 { w.haptic(i.to_u32(), 0.35, 20.0); r.buzz = 0.09 }
+                if r.work > 0.4 { r.spent = 1; g.desk.act(ACT_PASTE) }
+            }
+        }
+    } else if id == 5 || id == 10 {
+        let want: u32 = if id == 5 { 4 } else { 11 }
+        if g.scene.find(w, g.desk, want) is .Some(j) {
+            let d = g.scene.spot(w, j).gap(g.scene.spot(w, g.lifts[i].index).center)
+            if d < 0.085 {
+                r.path += std.f32.min(step, 0.05)
+                if r.buzz == 0.0 && step > 0.002 { w.haptic(i.to_u32(), 0.28, 16.0); r.buzz = 0.08 }
+                if r.path > (if id == 5 { 0.42 } else { 0.13 }) {
+                    r.path = 0.0
+                    if id == 10 { g.desk.act(ACT_DEVICE, 9) }
+                    else { g.desk.act(ACT_DEVICE, if (g.desk.device & 8) == 0 { 3 } else { 4 }) }
+                }
+            }
+        }
+    } else if id == 31 {
+        let mouth = f.head.pos.add(f.head.rot.mul_vec3(v(0.0, -0.085, -0.075)))
+        let rim = at.point(v(0.0, 0.12, 0.0))
+        if r.spent == 0 && rim.distance(mouth) < 0.17 {
+            r.work += f.dt
+            if r.work > 0.22 {
+                r.spent = 1
+                g.desk.hear(CUE_SIP)
+                g.desk.act(ACT_COFFEE)
+                w.haptic(i.to_u32(), 0.4, 120.0)
+            }
+        }
+    } else if id == HANDSET {
+        let ear = f.head.pos.add(f.head.rot.mul_vec3(v(0.0, -0.04, 0.02)))
+        if g.desk.onCall != 1 && at.pos.distance(ear) < 0.235 {
+            g.desk.onCall = 1
+            w.haptic(i.to_u32(), 0.4, 40.0)
+            if g.desk.stage == 0 && (g.desk.chat & 1) == 0 { g.desk.act(ACT_DIALOGUE, 0) }
+        } else if g.desk.onCall == 1 && at.pos.distance(ear) > 0.34 { g.desk.onCall = 2; g.speaker = 6.0 }
+    } else if between(id, STAMP_FIXED, STAMP_BOSS) {
+        g.stamp_down(mut w, i, id, at, mut r)
+    }
+    g.reach[i] = r
+}
+
+/// Stamps work on paper wherever the paper is, including in your other hand.
+fn Game.stamp_down(mut g: Game, mut w: bxr.World, i: u64, id: u32, at: bxr.input.Pose, mut r: Reach) {
+    let j = g.scene.find(w, g.desk, SLIP) ?? return
+    let page = g.scene.spot(w, j)
+    let face = at.point(v(0.0, -0.047, 0.0))
+    let d = page.rot.conjugate().mul_vec3(face.sub(page.center))
+    let over = d.x.abs() < page.half.x + 0.012 && d.z.abs() < page.half.z + 0.012
+    let press = at.rot.mul_vec3(math.Vec3.Y).dot(page.rot.mul_vec3(math.Vec3.Y)) > 0.55
+    if !over || d.y.abs() > 0.042 { r.spent = 0 }
+    if r.spent != 0 || !over || !press || d.y > 0.016 || d.y < -0.05 { return }
+    r.spent = id
+    w.haptic(i.to_u32(), 1.0, 70.0)
+    g.desk.hear(CUE_THUD)
+    g.scene.props.inked = 0.0
+    if g.desk.stage != 0 { return }
+    if id == STAMP_FIXED { g.desk.mark = 0; g.desk.act(ACT_VERIFY) }
+    else if id == STAMP_BODGE { g.desk.mark = 1; g.desk.say(0, 0) }
+    else { g.desk.act(ACT_APPROVE, (g.desk.caller + g.desk.approval + g.desk.variant) % 3) }
+}

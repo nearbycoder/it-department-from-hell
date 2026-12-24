@@ -48,6 +48,8 @@ fn Scene.target(r: Scene, w: bxr.World, s: Desk, a: bxr.interact.Actor, f: bxr.i
     let flat = f.mode==bxr.abi.MODE_FLAT
     for i in 0..r.handles.len() {
         let h = r.handles[i]
+        // Everything from the ticket slip on is made for hands.
+        if flat && h.id >= SLIP { continue }
         if (h.desk != ALWAYS && h.desk != desk) || h.id == ignore || !enabled(s,h.id) || !visible(w,h.root) { continue }
         // While patching, the socket behind a plug is the intended target.
         if h.id>=140 && h.id<145 && (s.source!=0 || (ignore>=140 && ignore<145)) { continue }

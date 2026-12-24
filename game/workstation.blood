@@ -6,7 +6,7 @@ fn Scene.computer(mut room: Scene, mut w: bxr.World) {
     let p = room.station(mut w, 0, v(0.0, 0.007, -0.655))
     room.stations[5] = p
     let crt = k.group(mut w, p, ZERO)
-    room.bind(w, crt, TERMINAL)
+    room.bind(w, crt, Binding.Terminal)
     k.shade(mut w, crt, 0.0, 0.001, 0.04, 0.968, 0.732)
     k.b(mut w, crt, v(0.0, 0.062, 0.0), v(0.564, 0.119, 0.398), 0xac9d82, 0.009)
     k.b(mut w, crt, v(0.0, 0.065, 0.202), v(0.568, 0.12, 0.034), SHELL, 0.008)
@@ -19,17 +19,17 @@ fn Scene.computer(mut room: Scene, mut w: bxr.World) {
     k.b(mut w, crt, v(0.123, 0.047, 0.221), v(0.17, 0.036, 0.007), INK)
     k.label(mut w, crt, 16, v(0.102, 0.047, 0.226), 0.108, 0.026)
     let hdd = k.bulb(mut w, crt, v(0.191, 0.045, 0.226), v(0.012, 0.004, 0.004), GOLD)
-    room.bind(w, hdd, LEDS, 7)
+    room.bind(w, hdd, Binding.Leds, 7)
     k.label(mut w, crt, 0, v(-0.066, 0.096, 0.220), 0.093, 0.024)
     k.disc(mut w, crt, v(0.245, 0.066, 0.223), 0.045, 0.014, INK, rx(HALF))
     let power = k.bulb(mut w, crt, v(0.245, 0.066, 0.233), v(0.023, 0.024, 0.009), GREEN)
     room.mark(9, power, v(1.84, 1.76, 1.79))
-    room.bind(w, power, POWER_LIGHT, 8)
+    room.bind(w, power, Binding.PowerLight, 8)
     // Monitor foot, neck, rear shell, front bezel and tube.
     k.b(mut w, crt, v(0.0, 0.139, -0.015), v(0.304, 0.032, 0.277), SAND, 0.014)
     k.disc(mut w, crt, v(0.0, 0.162, -0.006), 0.186, 0.025, INK)
     let screen = k.group(mut w, crt, v(0.0, 0.383, 0.018), rx(-0.048))
-    room.bind(w, screen, MONITOR)
+    room.bind(w, screen, Binding.Monitor)
     k.b(mut w, screen, v(0.0, 0.0, -0.095), v(0.395, 0.344, 0.239), SAND, 0.045)
     k.b(mut w, screen, v(0.0, 0.0, 0.031), v(0.497, 0.413, 0.148), 0xb9a886, 0.032)
     k.b(mut w, screen, v(0.0, 0.0, 0.101), v(0.504, 0.416, 0.075), SHELL, 0.022)
@@ -43,7 +43,7 @@ fn Scene.computer(mut room: Scene, mut w: bxr.World) {
     k.label(mut w, screen, 0, v(-0.133, -0.175, 0.139), 0.123, 0.031)
     k.b(mut w, screen, v(0.202, -0.172, 0.14), v(0.047, 0.035, 0.012), SAND, 0.004)
     let standby = k.bulb(mut w, screen, v(0.173, -0.173, 0.142), v(0.007, 0.006, 0.004), GREEN)
-    room.bind(w, standby, POWER_LIGHT, 0)
+    room.bind(w, standby, Binding.PowerLight, 0)
     k.label(mut w, screen, 2, v(0.221, -0.117, 0.167), 0.082, 0.081, rz(0.12))
     for i in 0..13u64 {
         let n = i.to_f32()
@@ -60,7 +60,7 @@ fn Scene.computer(mut room: Scene, mut w: bxr.World) {
         k.b(mut w, usb, v(0.0, 0.002, -0.002), v(0.036, 0.006, 0.002), BLUE)
         let id: u32 = if i == 0 { 1 } else { 10 }
         let plug = k.group(mut w, usb, ZERO)
-        room.bind(w, plug, BIT, id)
+        room.bind(w, plug, Binding.Bit, id)
         k.b(mut w, plug, v(0.0, 0.0, 0.011), v(0.027, 0.016, if i == 0 { 0.021 } else { 0.068 }), if i == 0 { INK } else { RED }, 0.003)
         room.mark(id + 1, usb, v(0.059, 0.055, 0.048), true)
     }
@@ -72,13 +72,13 @@ fn Scene.computer(mut room: Scene, mut w: bxr.World) {
         k.label(mut w, strip, if i == 0 { 5 } else { 7 }, v(0.0, y + 0.026, 0.047), 0.074, 0.018)
         k.b(mut w, strip, v(0.0, y, 0.046), v(0.054, 0.024, 0.008), BLACK, 0.003)
         let wire = k.group(mut w, strip, v(0.0, y, 0.061))
-        room.bind(w, wire, BIT, j)
+        room.bind(w, wire, Binding.Bit, j)
         k.b(mut w, wire, ZERO, v(0.045, 0.024, 0.033), if i == 0 { ORANGE } else { BLUE }, 0.004)
         k.cord(mut w, wire, v(0.0, 0.0, 0.014), v(0.024, 0.0, 0.125), v(0.152, 0.129, -0.201), v(-0.132, 0.034, -0.399), 0.008, BLACK)
         let socket = k.group(mut w, strip, v(0.0, y, 0.058))
         room.mark(j + 1, socket, v(0.081, 0.066, 0.051))
         let tip = k.group(mut w, crt, v(0.392, 0.027, 0.318), ry(0.46))
-        room.bind(w, tip, BIT_OFF, j)
+        room.bind(w, tip, Binding.BitOff, j)
         k.b(mut w, tip, ZERO, v(0.046, 0.034, 0.062), if i == 0 { ORANGE } else { BLUE }, 0.006)
         k.b(mut w, tip, v(0.0, 0.0, -0.037), v(0.031, 0.017, 0.022), SILVER)
         k.cord(mut w, tip, v(0.0, 0.0, 0.02), v(0.05, 0.0, 0.17), v(0.181, 0.0, -0.3), v(0.0, 0.0, -0.36), 0.012, BLACK)
@@ -93,18 +93,19 @@ fn Scene.computer(mut room: Scene, mut w: bxr.World) {
         let key = k.group(mut w, ups, v(0.0, y, 0.161))
         k.b(mut w, key, ZERO, v(0.076, 0.032, 0.017), if i == 0 { BLOOD } else { INK }, 0.003)
         let led = k.bulb(mut w, key, v(0.0, 0.0, 0.009), v(0.043, 0.004, 0.002), GREEN)
-        room.bind(w, led, POWER_LIGHT, 6 + i.to_u32())
+        room.bind(w, led, Binding.PowerLight, 6 + i.to_u32())
         room.mark(7 + i.to_u32(), key, v(0.093, 0.049, 0.018))
     }
     k.shade(mut w, crt, -0.373, 0.001, 0.042, 0.301, 0.54)
     room.keyboard(mut w, crt)
+    room.software(mut w, crt)
     room.laptop(mut w, p)
 }
 
 fn Scene.keyboard(mut room: Scene, mut w: bxr.World, p: bxr.Entity) {
     let k = room.k
     let q = k.group(mut w, p, v(-0.03, 0.017, 0.388), rx(0.055).mul(ry(-0.038)))
-    k.shade(mut w, p, -0.03, 0.003, 0.387, 0.89, 0.325)
+    room.props.keys = q
     k.b(mut w, q, ZERO, v(0.489, 0.029, 0.168), SHELL, 0.009)
     k.b(mut w, q, v(0.0, 0.015, 0.0), v(0.47, 0.008, 0.147), 0x514738, 0.003)
     for row in 0..5u64 {
@@ -124,7 +125,7 @@ fn Scene.keyboard(mut room: Scene, mut w: bxr.World, p: bxr.Entity) {
                 let id = ((row - 1) * 3 + col - 14).to_u32()
                 room.mark(21 + id, target, press)
                 room.keycaps[85+id.to_u64()]=key
-                room.bind(w, top, KEYCAP, id)
+                room.bind(w, top, Binding.Keycap, id)
             } else {
                 room.mark(220 + index, target, press)
                 room.keycaps[index.to_u64()]=key
@@ -138,7 +139,7 @@ fn Scene.keyboard(mut room: Scene, mut w: bxr.World, p: bxr.Entity) {
     }
     room.mark(34, q, v(0.47, 0.027, 0.164), false, v(0.0, 0.0, 0.0))
     let mouse = k.group(mut w, p, v(0.266, 0.025, 0.391), ry(-0.17))
-    k.shade(mut w, p, 0.267, 0.002, 0.392, 0.158, 0.231)
+    room.props.mouse = mouse
     k.orb(mut w, mouse, ZERO, v(0.078, 0.049, 0.133), SHELL)
     k.b(mut w, mouse, v(0.0, 0.019, -0.032), v(0.002, 0.004, 0.038), INK)
     k.disc(mut w, mouse, v(0.0, 0.021, -0.018), 0.020, 0.008, BLACK, rz(HALF))
@@ -148,18 +149,18 @@ fn Scene.keyboard(mut room: Scene, mut w: bxr.World, p: bxr.Entity) {
     k.b(mut w, receiver, v(0.0, 0.0, -0.023), v(0.023, 0.014, 0.022), SILVER, 0.001)
     k.light(mut w, receiver, v(0.0, 0.011, 0.009), v(0.019, 0.002, 0.004), GOLD)
     room.mark(182, receiver, v(0.061, 0.048, 0.071), true)
-    room.bind(w, receiver, BIT_OFF, 1)
+    room.bind(w, receiver, Binding.BitOff, 1)
     let brush = k.group(mut w, p, v(-0.334, 0.022, 0.272), ry(0.4))
     k.b(mut w, brush, ZERO, v(0.08, 0.014, 0.018), BLOOD, 0.005)
     k.b(mut w, brush, v(0.048, 0.0, 0.0), v(0.03, 0.012, 0.023), WHITE)
     room.mark(10, brush, v(0.112, 0.042, 0.051), true)
-    room.bind(w, brush, BIT_OFF, 9)
+    room.bind(w, brush, Binding.BitOff, 9)
 }
 
 fn Scene.laptop(mut room: Scene, mut w: bxr.World, p: bxr.Entity) {
     let k = room.k
     let laptop = k.group(mut w, p, v(0.0, 0.025, 0.227))
-    room.bind(w, laptop, LAPTOP)
+    room.bind(w, laptop, Binding.Laptop)
     k.b(mut w, laptop, ZERO, v(0.51, 0.035, 0.329), SLATE, 0.014)
     k.b(mut w, laptop, v(0.0, 0.018, 0.098), v(0.142, 0.004, 0.078), INK, 0.002)
     let screen = k.group(mut w, laptop, v(0.0, 0.17, -0.186), rx(-0.21))
@@ -169,7 +170,7 @@ fn Scene.laptop(mut room: Scene, mut w: bxr.World, p: bxr.Entity) {
         k.b(mut w, laptop, v((i % 12).to_f32()*0.037 - 0.204, 0.021, (i / 12).to_f32()*0.033 - 0.106), v(0.034, 0.009, 0.031), BLACK, 0.002)
     }
     let spill = k.group(mut w, laptop, v(-0.054, 0.025, -0.005))
-    room.bind(w, spill, BIT_OFF, 3)
+    room.bind(w, spill, Binding.BitOff, 3)
     for i in 0..7u64 {
         let f = i.to_f32()
         k.orb(mut w, spill, v(0.061*std.f32.sin(f*4.4), 0.003, 0.04*std.f32.cos(f*1.7)), v(0.172, 0.009, 0.124), 0xb7bd3a)
@@ -179,7 +180,7 @@ fn Scene.laptop(mut room: Scene, mut w: bxr.World, p: bxr.Entity) {
     k.b(mut w, cord, ZERO, v(0.056, 0.031, 0.04), BLACK, 0.006)
     k.cord(mut w, cord, ZERO, v(-0.24, 0.077, 0.10), v(-0.16, 0.0, -0.4), v(0.1, 0.01, -0.55), 0.009, BLACK)
     room.mark(3, cord, v(0.091, 0.079, 0.081), true)
-    room.bind(w, cord, LOOSE_CORD)
+    room.bind(w, cord, Binding.LooseCord)
     let towel = k.group(mut w, laptop, v(0.333, 0.0, 0.054), ry(-0.21))
     k.b(mut w, towel, ZERO, v(0.122, 0.042, 0.17), AQUA, 0.016)
     k.b(mut w, towel, v(-0.048, 0.022, 0.0), v(0.009, 0.003, 0.15), WHITE)

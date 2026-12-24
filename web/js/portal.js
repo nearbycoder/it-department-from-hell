@@ -262,7 +262,7 @@ function content(id,param){
       if(param!==undefined)return ticket(i)
       return head('Inbox / '+unread+' unread','Support Tickets')+
         '<label class="search">'+icon('scan')+'<input type="search" id="filter" placeholder="Find a ticket, caller or department" aria-label="Search all tickets"></label><div id="ticket-list"></div><div class="pages"></div>'
-    case 'modes':return head('14 ways to regret your career','Choose a shift')+'<div class="mode-list">'+modes.map((m,j)=>
+    case 'modes':return head(modes.length+' ways to regret your career','Choose a shift')+'<div class="mode-list">'+modes.map((m,j)=>
       '<a href="play.html?mode='+m.id+'">'+pixel(['pc','mail','server','chip','server','chip','pc','folder','terminal','file','chip','pc','file','pc'][j],29)+
       '<div><b>'+esc(m.name)+'</b><p>'+esc(m.body)+'</p><small>'+(saves?.read(j,daily)?'Continue saved shift':m.goal?m.goal+' cases':j===0?ranks.length+' ranks':'Open-ended')+'</small></div>'+icon('arrow')+'</a>').join('')+'</div>'
     case 'staff':{

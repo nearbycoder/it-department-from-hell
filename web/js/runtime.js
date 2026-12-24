@@ -5,6 +5,7 @@ import {createXRInput} from '../host/xr/input.js'
 import {createQuality} from '../host/xr/adapt.js'
 import * as abi from '../host/abi.js'
 import {textures} from './textures.js'
+import {pages} from './pages.js'
 import {Tablet} from './tablet.js'
 
 const start=[-.04,1.425,.64]
@@ -43,6 +44,7 @@ export class Workplace{
     renderer.prepare(x)
     await Promise.all([renderer.ready(),font])
     this.paint=textures(renderer)
+    this.pages=pages(renderer)
     this.tablet=new Tablet(renderer)
     this.paint(sim.d,true)
     this.tablet.repaint(this.game.screen('ticket'),sim.d,this.game)
@@ -102,6 +104,7 @@ export class Workplace{
       this.input=createXRInput(xr.session,xr.space,xr)
       this.quality=createQuality(xr,gl)
       this.metrics.xr=true
+      this.paintRevision=-1
       this.last=this.since=this.frames=0
       this.game.headset(true)
       this.setQuality()
@@ -163,16 +166,39 @@ export class Workplace{
     if(this.xr)for(let i=0,at=0;i<x.out[abi.OUT_EVENTS];i++,at+=abi.EVENT_STRIDE){
       if(x.events[at]===abi.EVENT_HAPTIC)this.input.pulse(x.events[at+1],x.eventFloats[at+2],x.eventFloats[at+3])
     }
+    // Blood XR rewrites the head pose to where the player stands at the desk.
+    if(this.xr)game.sound.listen(x.input.subarray(abi.IN_HEAD,abi.IN_HEAD+7))
     game.afterFrame(now)
     if(!gl||gl.lost)return
-    if(this.paintRevision!==d.revision||this.paintSecond!==d.elapsed){
+    const bare=x.input[abi.IN_HANDS+abi.HAND_KIND]===abi.HAND_TRACKED_HAND||x.input[abi.IN_HANDS+abi.HAND_STRIDE+abi.HAND_KIND]===abi.HAND_TRACKED_HAND
+    if(this.paintRevision!==d.revision||this.paintSecond!==d.elapsed||this.xr&&(game.feedback!==this.said||d.advice!==this.advised||d.onCall!==this.calling||bare!==this.bare)){
       this.paintRevision=d.revision
       this.paintSecond=d.elapsed
-      this.paint(d,false,game.typed)
+      this.said=game.feedback
+      this.advised=d.advice
+      this.calling=d.onCall
+      this.bare=bare
+      this.paint(d,false,game.typed,!!this.xr)
+      this.mood(d)
+      if(this.xr)game.spoken(this.pages(d,{feedback:game.feedback,bare}))
     }
     if(this.xr&&this.tablet.dirty)this.tablet.repaint(game.screen(),d,game)
     x.sync(gl)
     gl.begin(x)
+  }
+  /** What the screens, the ceiling and the alarms do to the light in the room. */
+  mood(d){
+    const m=this.gl.office?.mood
+    if(!m)return
+    const out=(d.disasters&512)&&!d.chill
+    m.panels=out?.06:1
+    m.keyColor=out?[.16,.11,.08]:d.room===2?[.86,.95,1]:[1,.95,.88]
+    m.ember=out?.9:d.room===0?.35:d.room===2?.5:0
+    const y=.56+d.deskHeight*.02
+    m.key[1]=Math.max(2.62,y+1.7);m.aim[1]=y
+    m.glow=[0,y+.26,-.40]
+    m.glowColor=out||d.station===4||d.station===2?[0,0,0]:d.station===1?(d.pcOn?(d.boot?[.13,.03,.02]:[.03,.10,.08]):[0,0,0]):d.station===3?[.02,.05,.07]:
+      d.station===5?[.03,.13,.09]:d.verified?[.04,.13,.08]:[.05,.11,.13]
   }
   flat(now){
     if(this.xr)return

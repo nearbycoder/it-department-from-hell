@@ -86,10 +86,9 @@ fn Kit.guide(k: Kit, mut w: bxr.World) -> bxr.Entity {
         let right = if i%2==0 { 1.0 } else { -1.0 }
         let up = if i<2 { 1.0 } else { -1.0 }
         for j in 0..2u64 {
-            let dx: f32 = if j==0 { 0.117 } else { 0.0 }
-            let dy = 0.117 - dx
-            k.b(mut w,e,v(right*(0.5-dx),up*(0.5-dy),-0.02),v(0.080+dx*2.0,0.080+dy*2.0,0.02),BLACK)
-            k.light(mut w,e,v(right*(0.5-dx),up*(0.5-dy),0.0),v(0.046+dx*2.0,0.046+dy*2.0,0.018),GOLD)
+            let dx: f32 = if j==0 { 0.085 } else { 0.0 }
+            let dy = 0.085 - dx
+            k.light(mut w,e,v(right*(0.5-dx),up*(0.5-dy),0.0),v(0.017+dx*2.0,0.017+dy*2.0,0.010),0xf0b64c)
         }
     }
     w.set_shown(e,false)
@@ -97,7 +96,8 @@ fn Kit.guide(k: Kit, mut w: bxr.World) -> bxr.Entity {
 }
 
 fn Scene.point_to(r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
-    let id = s.guide_target()
+    let vr = f.mode==bxr.abi.MODE_VR
+    let id = if !vr { s.guide_target() } else if (s.showHint==1 || s.schooled()) && !r.props.roam { s.advice } else { 0 }
     let e = r.indicator
     if id != 0 {
         for h in r.handles {
@@ -107,7 +107,7 @@ fn Scene.point_to(r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
             let center = w.world_pos(h.root).add(w.world_rot(h.root).mul_vec3(h.at.mul(scale)))
             let toward = f.head.pos.sub(center)
             let front = std.f32.min(0.14,ext.length()+0.009)
-            let base = std.f32.clamp(2.16*std.f32.max(ext.x,ext.y),0.059,0.154)
+            let base = std.f32.clamp(2.16*std.f32.max(ext.x,ext.y),0.059,if vr { 0.36 } else { 0.154 })
             let tray = id>=50 && id<=56
             let width = if tray { 0.171 } else if id>=35 && id<=38 { 0.067 } else { base }
             let height = if tray { 0.067 } else if id>=70 && id<74 { 0.041 } else { base }

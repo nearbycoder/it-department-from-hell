@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {setup,ready,cmd} from './fixture.mjs'
+import {robot} from './robot.mjs'
 import * as abi from '../../vendor/blood-xr/host/abi.js'
 const shim=readFileSync(new URL('../../node_modules/iwer/build/iwer.min.js',import.meta.url),'utf8')
 async function install(page,headset){
@@ -28,6 +29,9 @@ async function install(page,headset){
       for(const k of ['frameRate','supportedFrameRates','updateTargetFrameRate'])delete XRSession.prototype[k]
     }
   }.toString()+')('+JSON.stringify(headset)+','+quest+')'})
+  await page.addInitScript({content:robot})
+  // Orientation has a test of its own.
+  await page.addInitScript(()=>localStorage.setItem('hell:trained','1'))
 }
 async function enter(t,device){
   const {page,url}=await setup(t,{context:{viewport:{width:980,height:650}}})
@@ -49,46 +53,43 @@ async function enter(t,device){
 }
 for(const device of ['3','3s','android'])test('WebXR session • '+device,async t=>{
   const page=await enter(t,device)
+  // Nothing but the office until someone asks for the tablet.
+  assert.equal(await page.evaluate(()=>shift.d.tablet),0)
   if(device==='3'){
-    await page.evaluate(()=>headset.controllers.right.updateButtonValue('b-button',1))
+    await page.evaluate(()=>robot.tap(1,'b-button'))
     await page.waitForFunction(()=>shift.d.calibrate>0)
-    await page.evaluate(()=>{
-      const right=headset.controllers.right
-      right.updateButtonValue('b-button',0)
-      right.position.set(.69,1.587,-.36)
-      right.quaternion.set(0,0,0,1)
-    })
-    await page.waitForFunction(()=>shift.d.hovering===200&&Math.abs(shift.d.screenU-500)<45&&Math.abs(shift.d.screenV-500)<45)
-    const center=await page.evaluate(()=>[shift.d.screenU,shift.d.screenV])
-    assert(Math.abs(center[0]-500)<45&&Math.abs(center[1]-500)<45,JSON.stringify(center))
-    const button=await page.evaluate(()=>shift.rt.tablet.boxes.find(b=>b.run==='@stations'))
-    await page.evaluate(({x,y,w,h})=>{
-      const u=((x+w/2)/1200-.5)*.74
-      const v=(.5-(y+h/2)/800)*.494
-      const px=.69+Math.cos(.82)*u-Math.sin(.82)*Math.sin(-.02)*v
-      const py=1.587+Math.cos(.02)*v
-      const pz=-.581+Math.sin(.82)*u+Math.cos(.82)*Math.sin(-.02)*v
-      headset.controllers.right.position.set(px,py,pz-.135+.19)
-    },button)
-    await page.waitForFunction(()=>shift.rt.tablet.hit(shift.d.screenU,shift.d.screenV)==='@stations')
-    await page.evaluate(()=>headset.controllers.right.updateButtonValue('trigger',1))
-    await page.waitForFunction(()=>shift.panel==='stations')
-    await page.evaluate(()=>headset.controllers.right.updateButtonValue('trigger',0))
+    await page.evaluate(()=>robot.tap(1,'a-button'))
+    await page.waitForFunction(()=>shift.d.tablet===1)
+    await page.waitForTimeout(250)
+    assert(await page.evaluate(()=>robot.tablet(1,'@stations',()=>shift.panel==='stations')),'A finger on the tablet did nothing')
+    await page.evaluate(()=>robot.tap(1,'a-button'))
+    await page.waitForFunction(()=>shift.d.tablet===0)
   }
   if(device==='android'){
-    // Convert from calibrated seated desk coordinates to the emulated floor origin.
-    await page.evaluate(()=>{
-      window.moveHand=id=>{
-        const [x,y,z]=shift.sim.targets().get(id).position
-        headset.hands.right.setPin({anchor:'grasp',target:[x,y+.34,z-.135],wristRotation:[0,0,0,1]})
+    // The desk is still on its way up to meet whoever put the headset on.
+    await page.waitForTimeout(1600)
+    // From the office to the emulated room.
+    await page.evaluate(at=>{
+      // Pinned by the wrist, then corrected until the space between finger and thumb is on the thing.
+      window.moveHand=async id=>{
+        let pin=robot.target(id).map((n,i)=>n-robot.rig().at[i])
+        for(let k=0;k<14;k++){
+          headset.hands.right.setPin({anchor:'grasp',target:pin,wristRotation:[0,0,0,1]})
+          await robot.frame();await robot.frame()
+          const x=shift.sim.x.input,rig=robot.rig().at,goal=robot.target(id)
+          // Once something is held, it is the thing that has to get there.
+          const mine=shift.d.held?robot.target(shift.d.held):goal.map((n,i)=>rig[i]+(x[at+4*8+i]+x[at+9*8+i])/2)
+          if(id===2&&!shift.d.held)return
+          pin=pin.map((n,i)=>n+goal[i]-mine[i])
+        }
       }
-      moveHand(182)
-    })
+      return moveHand(182)
+    },abi.IN_HANDS+abi.HAND_STRIDE+abi.HAND_JOINTS)
     await page.waitForFunction(()=>shift.d.hovering===182,null,{timeout:3500})
     await page.evaluate(()=>headset.hands.right.updatePinchValue(1))
     await page.waitForFunction(()=>shift.d.held===182,null,{timeout:3500})
     await page.evaluate(()=>moveHand(2))
-    await page.waitForFunction(()=>shift.d.hovering===2,null,{timeout:3500})
+    await page.waitForFunction(()=>(shift.d.device&2)!==0,null,{timeout:3500})
     await page.evaluate(()=>headset.hands.right.updatePinchValue(0))
     await page.waitForFunction(()=>!shift.d.held,null,{timeout:3500})
     assert.deepEqual(await page.evaluate(()=>[shift.d.device,shift.d.message]),[2047,1])

@@ -2,6 +2,7 @@
 // branches on what its material is. `programSource(key)` turns a key into source.
 import * as abi from '../abi.js';
 import { BEAM_VERTEX, SURFACE_IN, SURFACE_OUT, isSurface, surfaceSource } from './surfaces.js';
+import { OFFICE_BLOCK, OFFICE_FLOATS, OFFICE_FRAGMENT, OFFICE_VERTEX_MAIN, OFFICE_VERTEX_OUT } from './office.js';
 import { GORE_FRAGMENT, GORE_VERTEX_MAIN, GORE_VERTEX_OUT } from './gore.js';
 
 /** The low three bits of a key hold `SHADE_*`, or this for the sky, which no material may use. */
@@ -40,7 +41,8 @@ export const BLOCK_MATERIAL = 2;
 
 /** Floats per view: viewproj, eye, then the sky ray's origin, x and y steps in clip space. */
 export const VIEW_FLOATS = 32;
-export const ENV_FLOATS = 100;
+export const OFFICE_AT = 100;
+export const ENV_FLOATS = OFFICE_AT + OFFICE_FLOATS;
 
 // Both stages declare these, and block members must agree on precision to link.
 const BLOCKS = `
@@ -55,6 +57,7 @@ layout(std140) uniform Env {
   highp vec4 e_lamp;       // where, 1 / reach squared
   highp vec4 e_lamp_color; // rgb, seconds
   highp vec4 e_rooms[16];  // the middle of a room, then half its size
+${OFFICE_BLOCK}
 };
 layout(std140) uniform Material {
   highp vec4 m_info;       // shade, flags, texture, roughness
@@ -82,7 +85,7 @@ layout(location=8) in vec4 b_normal;
 
 flat out mediump vec4 v_color;
 #if SHADE == LIT
-out highp vec3 v_office;
+${OFFICE_VERTEX_OUT}
 #endif
 #ifdef NEEDS_VIEW
 out highp vec3 v_view;
@@ -154,7 +157,7 @@ void main() {
 #endif
   gl_Position = VIEW.viewproj * vec4(world, 1.0);
 #if SHADE == LIT
-  v_office = world;
+${OFFICE_VERTEX_MAIN}
 #endif
   v_color = m_color * i_tint;
 #if SHADE == WET
@@ -207,12 +210,14 @@ void main() {
   v_uv = vec2(floor(a_uv.y / 256.0), mod(a_uv.y, 256.0)) / 255.0;
 #elif defined(NEEDS_UV)
   v_uv = a_uv;
-#if SHADE == UNLIT
+#if SHADE == UNLIT || SHADE == LIT
   // HellDesk screen-printed equipment decals, inset two texels to avoid bleeding between mips.
   if (m_params.y > 0.5) {
     int label = int(i_scale.w + 0.5);
-    vec2 inner = 0.012 + a_uv * 0.976;
-    v_uv = m_params.y > 1.5
+    vec2 inner = 0.006 + a_uv * 0.988;
+    v_uv = m_params.y > 2.5
+      ? (vec2(label & 1, label >> 1) + 0.002 + a_uv * 0.996) * 0.5
+      : m_params.y > 1.5
       ? (vec2(label & 15, label >> 4) + inner) / vec2(16.0, 8.0)
       : (vec2(label & 7, label >> 3) + inner) * 0.125;
   }
@@ -234,17 +239,15 @@ vec3 sky(float y, float rough) {
   return mix(e_ground.rgb, above, smoothstep(-soft, soft, y + 0.12 * (1.0 - rough)));
 }
 vec3 encode(vec3 c) {
-  // The cap keeps a very bright 16-bit colour from becoming infinity over infinity.
-  c = min(c * e_sun.w, 30000.0);
-  c /= 1.0 + c;
+  // The cap keeps the square of a very bright 16-bit colour from becoming infinity.
+  c = min(c * e_sun.w, 120.0);
+  // A filmic curve: deeper shadows and a longer shoulder than c / (1 + c).
+  c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
   return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, vec3(lessThan(c, vec3(0.0031308))));
 }`;
 
 const FRAGMENT = `
 flat in mediump vec4 v_color;
-#if SHADE == LIT
-in highp vec3 v_office;
-#endif
 #ifdef NEEDS_VIEW
 in highp vec3 v_view;
 #endif
@@ -357,31 +360,12 @@ vec3 lit(vec3 base, vec3 n, vec3 v) {
 #else
   vec3 mirror = mix(sky(ry, rough), mix(e_below.rgb, e_above.rgb, ry * 0.5 + 0.5), rough * rough);
 #endif
-#if SHADE == LIT
-  // One moving work light, the cool bank of blinds and a red practical in the server bay.
-  // World space keeps the spill stationary in stereo and during snap turns.
-  highp vec3 bench = e_lamp.xyz - v_office;
-  highp float radius = dot(bench, bench);
-  vec3 warmDir = bench * inversesqrt(radius + 0.0005);
-  float warm = 1.0 / (1.0 + 3.95 * radius);
-  highp vec3 rack = vec3(-1.86, 1.36, -1.92) - v_office;
-  float ember = 2.35 / (1.0 + 2.4 * dot(rack,rack));
-  highp vec3 skybox = vec3(1.42, 1.68, -2.14) - v_office;
-  float cool = 2.3 / (1.0 + 2.0 * dot(skybox,skybox));
-  float edge = 1.0 - nv;
-  float rim = edge * edge * (1.0 - rough * 0.72);
-  vec3 spill = e_lamp_color.rgb * warm * (0.085 + max(dot(n,warmDir),0.0))
-    + vec3(0.18,0.54,1.0) * cool * (0.62 + 0.35*n.x + 0.16*n.y)
-    + vec3(1.0,0.11,0.04) * ember * (0.65 - 0.27*n.x - 0.22*n.z);
-  float ceiling = smoothstep(0.1,0.73,v_office.y);
-  float key = smoothstep(0.0,1.0,warm * 2.4);
-  c = c * (0.07 + 0.55*key) + base * spill;
-  c += (0.022 + 0.045*metal)*rim*(spill + vec3(0.21,0.31,0.43));
-  c *= 0.35 + 0.65*ceiling;
-  mirror *= 0.10 + 0.26 * key;
-#endif
   return c + mirror * (f0 * (r.z - 1.04 * k) + (r.w + 1.04 * k));
 }
+#endif
+
+#if SHADE == LIT
+${OFFICE_FRAGMENT}
 #endif
 
 #ifdef MADE
@@ -682,7 +666,7 @@ void main() {
   alpha = mix(alpha, 1.0, rim * rim * rim * 0.85);
 #endif
 #elif SHADE == LIT
-  c = lit(c, n, v) + m_emissive.rgb;
+  c = office(c, n, v) + m_emissive.rgb;
 #elif SHADE == WET
   highp vec3 across = fwidth(v_skin);
   // Bumps smaller than a pixel would only sparkle, so they flatten out first.
@@ -719,7 +703,9 @@ void main() {
   c += m_emissive.rgb;
 #if SHADE == UNLIT && defined(TEXTURED)
   // Undoes ahead what encode does, so that a picture of a screen keeps its own colours.
-  c = mix(c, c / (max(1.0 - c, 0.015) * e_sun.w), m_params.x);
+  highp vec3 y = min(c, 0.985);
+  highp vec3 qa = 2.43 * y - 2.51, qb = 0.59 * y - 0.03;
+  c = mix(c, vec3((-qb - sqrt(max(qb * qb - 0.56 * qa * y, 0.0))) / (2.0 * qa)) / e_sun.w, m_params.x);
 #endif
 #endif
 #endif

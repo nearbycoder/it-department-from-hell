@@ -10,6 +10,7 @@ import {modes,languages} from '../content/catalog.mjs'
 import {stories} from '../content/stories.mjs'
 import {problems} from '../content/problems.mjs'
 import {messages} from '../content/contract.mjs'
+import {hired} from '../content/lessons.mjs'
 
 const params=new URLSearchParams(location.search)
 const scenario=params.get('case')
@@ -81,7 +82,7 @@ class Shift{
     this.view.ticket.removeAttribute('style')
     this.rt.center()
     this.rt.setQuality()
-    this.panel=d.stage?'report':d.mode===13?'coop':d.station===5&&!free(d)?'terminal':''
+    this.panel=d.stage?'report':d.mode===14?'ticket':d.mode===13?'coop':d.station===5&&!free(d)?'terminal':''
     this.volume=d.volume||65
     this.sound.settings(d)
     this.save()
@@ -177,8 +178,32 @@ class Shift{
     this.sound.settings(this.d,this.asleep)
     this.openPanel(this.xr||this.rt.metrics.flat?'ticket':'',false)
   }
+  /** Anyone who has not been trained meets Bill before they meet a customer. */
+  get trained(){try{return localStorage.getItem('hell:trained')==='1'}catch{return true}}
+  graduate(){
+    try{localStorage.setItem('hell:trained','1')}catch{}
+    if(this.leaving)return
+    this.leaving=setTimeout(()=>{
+      this.leaving=0
+      if(this.d.mode!==14||this.d.lesson!==hired)return
+      this.save()
+      this.start(0)
+      if(!embedded)history.replaceState(null,'','play.html?mode=career')
+      this.notice(this.d.done?'Back to work. Your career was saved.':'Your first real shift. Try to look busy.',5200)
+    },4200)
+  }
+  /** What is on the speech card, read out in whatever voice its owner has. */
+  spoken(line){
+    if(!line||line.body===this.line)return
+    this.line=line.body
+    if(line.body)this.sound.speak(line.body,line.caller??-1)
+  }
   headset(on){
+    const d=this.d
+    if(on&&!this.preview&&d.mode===0&&!d.done&&!d.xp&&!d.stage&&!this.trained)this.start(14,true)
     this.xr=on
+    this.line=''
+    if(!on)this.sound.hush()
     this.lastPointer=this.d.pointerDown
     this.visibility()
     this.openPanel(this.d.stage?'report':this.paused?'pause':on?(this.panel||'ticket'):'',false)
@@ -307,7 +332,7 @@ class Shift{
     if(d.revision!==this.revision){
       this.revision=d.revision
       if(d.sfx)this.sound.event(d,this.pan)
-      if(d.message&&messages[d.message])this.notice(messages[d.message])
+      if(d.message&&messages[d.message])this.notice(messages[d.message],this.xr?4200:2900)
       else this.feedback=''
       this.sound.settings(d,this.paused||this.asleep)
       this.schedule()
@@ -357,6 +382,11 @@ class Shift{
   }
   afterFrame(now){
     const d=this.d
+    if(d.cues!==this.cues){
+      if(this.xr&&d.cues)this.sound.cue(d.cue)
+      this.cues=d.cues
+    }
+    if(d.lesson===hired&&this.xr)this.graduate()
     if(this.partner?.guest)this.partner.sendPhysical()
     if(this.revision!==d.revision||this.stage!==d.stage||d.serial!==this.serial)this.changed()
     if(d.pointerDown!==this.lastPointer){

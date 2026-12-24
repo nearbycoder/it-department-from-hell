@@ -1,9 +1,5 @@
 namespace hell
 
-const POSITION: u32 = 57
-const NEW_KEYS: u32 = 58
-const TAG_LEFT: u32 = 59
-const TRAY_LABEL: u32 = 60
 
 fn Scene.duck(room: Scene, mut w: bxr.World, p: bxr.Entity, vip: bool) {
     let k = room.k
@@ -16,7 +12,7 @@ fn Scene.duck(room: Scene, mut w: bxr.World, p: bxr.Entity, vip: bool) {
         let s = if i==0 { -1.0 } else { 1.0 }
         k.orb(mut w, p, v(s*0.027, 0.103, 0.065), math.Vec3.splat(0.015), BLACK)
         k.orb(mut w, p, v(s*0.027, 0.106, 0.07), math.Vec3.splat(0.004), WHITE)
-        k.orb(mut w, p, v(s*0.047, 0.044, -0.009), v(0.041, 0.059, 0.094), 0xffb60a, rx(0.18))
+        k.orb(mut w, p, v(s*0.047, 0.044, -0.009), v(0.041, 0.059, 0.094), 0xc9951a, rx(0.18))
     }
     if vip {
         k.disc(mut w, p, v(0.0, 0.128, 0.023), 0.118, 0.007, BLACK)
@@ -29,7 +25,7 @@ fn Scene.accessories(mut room: Scene, mut w: bxr.World) {
     let k = room.k
     let p = room.table
     let coffee = k.group(mut w, p, v(-0.492, 0.011, -0.235), ry(0.24))
-    room.bind(w, coffee, POSITION, 0)
+    room.bind(w, coffee, Binding.Position, 0)
     k.shade(mut w, coffee, 0.0, 0.0003, 0.0, 0.271, 0.237)
     k.disc(mut w, coffee, v(0.0, 0.071, 0.0), 0.13, 0.131, WHITE)
     k.disc(mut w, coffee, v(0.0, 0.137, 0.0), 0.115, 0.002, 0x392117)
@@ -44,18 +40,18 @@ fn Scene.accessories(mut room: Scene, mut w: bxr.World) {
     k.label(mut w, pad, 24, v(0.0, 0.15, 0.011), 0.198, 0.286)
     k.b(mut w, pad, v(0.0, 0.298, 0.019), v(0.091, 0.038, 0.019), IRON, 0.004)
     room.mark(32, pad, v(0.23, 0.32, 0.044), true, v(0.0, 0.15, 0.0))
-    room.bind(w, pad, POSITION, 1)
+    room.bind(w, pad, Binding.Position, 1)
     let rack = k.group(mut w, p, v(0.69, 0.011, -0.45), ry(-0.44))
-    room.bind(w, rack, POSITION, 2)
+    room.bind(w, rack, Binding.Position, 2)
     k.b(mut w, rack, v(0.0, 0.047, 0.0), v(0.304, 0.09, 0.123), INK, 0.008)
     k.b(mut w, rack, v(0.0, 0.134, -0.047), v(0.306, 0.237, 0.023), SLATE, 0.008)
     k.shade(mut w, rack, 0.0, 0.0, 0.0, 0.484, 0.219)
     for i in 0..4u32 {
         let x = -0.107 + i.to_f32()*0.071
         let h = k.group(mut w, rack, v(x, 0.204, 0.009))
-        let rgb = if i == 0 { BLOOD } else if i == 1 { YELLOW } else if i == 2 { WHITE } else { BLUE }
+        let rgb = if i == 0 { BLOOD } else if i == 1 { 0xa87f1c } else if i == 2 { WHITE } else { BLUE }
         room.mark(35+i, h, v(0.062, 0.218, 0.079), true)
-        room.bind(w, h, MOVE_TOOL, i)
+        room.bind(w, h, Binding.MoveTool, i)
         if i==0 {
             k.disc(mut w, h, v(0.0, 0.053, 0.0), 0.044, 0.122, rgb)
             k.disc(mut w, h, v(0.0, 0.012, 0.0), 0.049, 0.015, BLACK)
@@ -81,22 +77,22 @@ fn Scene.accessories(mut room: Scene, mut w: bxr.World) {
         }
         k.label(mut w, rack, 57+i, v(x, 0.05, 0.063), 0.067, 0.032)
         let l = k.bulb(mut w, rack, v(x, 0.021, 0.064), v(0.043, 0.004, 0.003), GREEN)
-        room.bind(w, l, TOOL, i+1)
+        room.bind(w, l, Binding.Tool, i+1)
     }
     // Objects actually owned and placed by the player. Each decoration can be switched off independently.
     for j in 0..16u32 {
         let d = k.group(mut w, p, ZERO)
-        room.bind(w, d, DECO, j)
+        room.bind(w, d, Binding.Deco, j)
         if j == 0 || j == 15 {
             let duck = k.group(mut w, d, if j==0 { v(0.526, 0.011, -0.218) } else { v(-0.619, 0.011, -0.394) }, ry(if j==0 { -0.66 } else { 0.65 }))
             room.duck(mut w, duck, j == 15)
             room.mark(if j==0 { 39 } else { 40 }, duck, v(0.139, 0.158, 0.172), true, v(0.0, 0.078, 0.0))
-            room.bind(w, duck, POSITION, if j==0 { 3 } else { 4 })
+            room.bind(w, duck, Binding.Position, if j==0 { 3 } else { 4 })
         } else if j == 1 {
             let bush = k.group(mut w, d, v(0.675, 0.008, -0.858))
             room.plant(mut w, bush, ZERO, 1.46)
             room.mark(161, bush, v(0.295, 0.414, 0.283), true, v(0.0, 0.207, 0.0))
-            room.bind(w, bush, POSITION, 5)
+            room.bind(w, bush, Binding.Position, 5)
         } else if j == 2 {
             for i in 0..32u32 {
                 k.light(mut w, d, v(-1.24+0.08*i.to_f32(), 0.01, -0.052), v(0.079,0.009,0.008), spectrum(i/4))
@@ -115,7 +111,7 @@ fn Scene.accessories(mut room: Scene, mut w: bxr.World) {
             k.label(mut w, d, if j==5 { 35 } else { 38 }, v(if j==5 { -0.877 } else { 0.814 },0.517,-1.751),0.427,0.561,rz(if j==5 { -0.04 } else { 0.03 }))
         } else if j == 6 {
             k.b(mut w, d, v(0.0,0.942,-1.829), v(1.27,0.633,0.049), IRON,0.014)
-            k.label(mut w, d, 21, v(0.0,0.936,-1.801), 1.24,0.602)
+            k.label(mut w, d, 27, v(0.0,0.936,-1.801), 1.24,0.602)
         } else if j == 7 {
             k.b(mut w, d, v(0.0,0.806,-1.229), v(1.23,0.386,0.07), BLACK,0.012)
             let _ = k.face(mut w, d, k.mini, v(0.0,0.806,-1.189), 1.179,0.341)
@@ -153,22 +149,22 @@ fn Scene.accessories(mut room: Scene, mut w: bxr.World) {
                 k.b(mut w,floppy,v(0.0,0.006,-0.049),v(0.08,0.001,0.039),SILVER)
             }
             room.mark(162,shelf,v(0.141,0.069,0.157),true,v(0.0,0.031,0.0))
-            room.bind(w,shelf,POSITION,6)
+            room.bind(w,shelf,Binding.Position,6)
         }
     }
     let extension = k.group(mut w,p,v(-1.73,-0.03,-0.53))
     k.b(mut w,extension,ZERO,v(0.793,0.061,1.08),0x6a4939,0.016)
     for i in 0..7u64 { k.b(mut w,extension,v(-0.32+i.to_f32()*0.108,0.056,-0.35),v(0.096,0.083,0.18),spectrum(i.to_u32()),0.006) }
-    room.bind(w,extension,IMPROVEMENT,1)
+    room.bind(w,extension,Binding.Improvement,1)
     let cabinet = k.group(mut w,p,v(0.0,-0.76,0.0))
     room.rack_wall(mut w,cabinet,v(-2.46,0.0,-1.6),0.5,BLUE)
-    room.bind(w,cabinet,IMPROVEMENT,3)
+    room.bind(w,cabinet,Binding.Improvement,3)
     let power = k.group(mut w,p,v(-0.977,0.15,-0.968))
     k.b(mut w,power,ZERO,v(0.15,0.298,0.246),INK,0.01)
     k.label(mut w,power,28,v(0.0,0.069,0.124),0.11,0.05)
-    room.bind(w,power,IMPROVEMENT,5)
+    room.bind(w,power,Binding.Improvement,5)
     for i in 0..24u32 {
         let e = k.bulb(mut w, NONE, ZERO, v(0.005,0.02,0.005), if i%2==0 { ORANGE } else { YELLOW })
-        room.bind(w,e,SPARK,i)
+        room.bind(w,e,Binding.Spark,i)
     }
 }

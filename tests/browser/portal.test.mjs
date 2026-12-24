@@ -108,3 +108,31 @@ test('small phone Start, task switching and window stack stay within the viewpor
   assert.ok(await page.locator('.pane.reports:not(.inactive)').isVisible())
   assert.equal(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),true)
 })
+
+test('both original trailers play, seek, load captions and stop when minimized',async t=>{
+  const {page,url}=await setup(t)
+  await page.goto(url)
+  assert.equal(await page.locator('video').count(),0)
+  await page.locator('.watch').click()
+  const pane=page.locator('.pane.trailer')
+  for(const [file,duration,cues] of [['launch',26,10],['bench',452/24,8]]){
+    if(file==='bench')await button(pane,'trailer bench')
+    const video=pane.locator('video')
+    const play=await video.evaluate(async v=>{
+      v.textTracks[0].mode='showing'
+      await v.play()
+      return [new URL(v.currentSrc).pathname,v.duration,v.videoWidth,v.videoHeight]
+    })
+    assert.equal(play[0],'/media/'+file+'.mp4')
+    assert.ok(Math.abs(play[1]-duration)<.05)
+    assert.deepEqual(play.slice(2),[1920,1080])
+    await page.waitForFunction(n=>document.querySelector('video').textTracks[0].cues?.length===n,cues)
+    await video.evaluate(v=>{v.currentTime=v.duration-2.5})
+    await page.waitForFunction(()=>{
+      const v=document.querySelector('video')
+      return !v.seeking&&v.currentTime>v.duration-2.4&&v.textTracks[0].activeCues.length===1
+    })
+  }
+  await pane.locator('[data-win=min]').click()
+  assert.equal(await pane.locator('video').evaluate(v=>v.paused),true)
+})

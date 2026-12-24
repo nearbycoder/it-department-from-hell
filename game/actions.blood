@@ -13,7 +13,7 @@ pub fn Desk.act(mut s: Desk, code: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0) {
         s.actionCount += 1
     }
     if code == ACT_SETTING {
-        if a == 0 && s.workshop() { s.say(134, 1); return }
+        if a == 0 && (s.workshop() || s.schooled()) { s.say(134, 1); return }
         s.setting(a, b)
         if a == 0 && s.chill == 1 {
             s.stand_down()
@@ -40,6 +40,7 @@ pub fn Desk.act(mut s: Desk, code: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0) {
         s.say(60, 12)
         return
     }
+    if code == ACT_LESSON { s.study(a); return }
     if code == ACT_NEXT { s.next(); return }
     if code == ACT_STATION { s.station = a % 6; s.tool = 0; s.rotation = 0; s.say(0, 1); return }
     if code == ACT_LAYOUT { s.layout = a % 3; s.placement = [0; 8]; s.say(121, 2); return }
@@ -103,7 +104,7 @@ fn Desk.valid(s: Desk) -> bool {
     if s.scenario >= STORY_COUNT || s.job != story_job(s.scenario) || s.caller != story_caller(s.scenario) || s.caller >= PERSON_COUNT || s.variant >= 1000000 { return false }
     if s.source > 5 || s.loadFrom > 3 || s.tier > 4 || s.selection >= PART_COUNT || s.step > 3 || s.probe > 3 || s.people[s.caller.to_u64()] > 10 { return false }
     if s.chill > 1 || s.pcOn > 1 || s.glass > 1 || s.latch > 3 || s.switchOn > 1 || s.hatch > 1 || s.guide > 1 || s.fan > 1 || s.rackOn > 1 { return false }
-    if s.disasters > 32767 || s.keyTarget > 8 || s.deskHeight > 24 || s.tool > 4 || s.decor > 65535 || s.patience > 100 || s.uptime > 100 || s.heat > 110 { return false }
+    if s.disasters > 32767 || s.keyTarget > 8 || s.deskHeight > 30 || s.stature > 40 || s.arms > 4 || s.posture > 1 || s.tool > 4 || s.decor > 65535 || s.patience > 100 || s.uptime > 100 || s.heat > 110 { return false }
     if s.reach > 2 || s.movement > 3 || s.turn > 2 || s.quality > 2 || s.volume > 100 || s.lefty > 1 || s.snap > 1 || s.comfort > 1 { return false }
     if s.trust > 10 || s.meeting >= 6 || s.urgency > 3 || s.layout > 2 || s.complication > 3 || s.approval > 2 || s.chat > 7 || s.showHint > 1 { return false }
     if s.device > 2047 || s.keyHits > 2 || s.boot > 6 || s.defect > 127 || s.wires > 15 || s.paste > 1 || s.verified > 1 || s.rotation >= 24 { return false }
@@ -111,6 +112,7 @@ fn Desk.valid(s: Desk) -> bool {
     if !s.console_valid() { return false }
     if s.disasterTime>32 || s.chain>3 { return false }
     for age in s.incidentAge { if age>32 { return false } }
+    if s.lesson > L_DONE || (s.lesson != 0 && s.mode != MODE_TRAINING) { return false }
     if s.style>2 || s.explained>7 || s.understood>1 { return false }
     for v in s.response { if v>2 { return false } }
     for v in s.people { if v > 10 { return false } }

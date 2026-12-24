@@ -128,8 +128,8 @@ export class Textures {
       const wrap = font ? gl.CLAMP_TO_EDGE : gl.REPEAT;
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
-      // Enough for a floor or a slanted panel. A Quest 2 pays for every further step.
-      if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 2);
+      // Labels and pages lie at every angle on this desk, and have to stay sharp there.
+      if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     }
 
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);

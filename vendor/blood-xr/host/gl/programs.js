@@ -65,10 +65,11 @@ export class Programs {
         const index = gl.getUniformBlockIndex(program, name);
         if (index !== gl.INVALID_INDEX) gl.uniformBlockBinding(program, index, binding);
       }
-      const noise = gl.getUniformLocation(program, 'u_noise');
-      if (noise) {
+      for (const [name, unit] of [['u_noise', 1], ['u_shadow', 2], ['u_soft', 3], ['u_detail', 4]]) {
+        const at = gl.getUniformLocation(program, name);
+        if (!at) continue;
         gl.useProgram(program);
-        gl.uniform1i(noise, 1);
+        gl.uniform1i(at, unit);
       }
       entry.ready = program;
     } else if (!gl.isContextLost()) {

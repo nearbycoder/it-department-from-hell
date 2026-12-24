@@ -9,8 +9,9 @@ import { Mesh, StreamMesh, pointInstances } from './meshes.js';
 import { Programs } from './programs.js';
 import {
   BLOCK_ENV, BLOCK_MATERIAL, BLOCK_VIEWS, ENV_FLOATS, KEY_BLEND, KEY_CUT, KEY_DISSOLVE, KEY_FOG, KEY_MADE, KEY_MORPH, KEY_MULTIVIEW,
-  KEY_ROUND, KEY_TEXTURE, KEY_TUBE, KEY_TWO_SIDED, PATTERNS, PATTERN_SHIFT, SHADE_SKY, VIEW_FLOATS, normalizeKey, shadeKey,
+  KEY_ROUND, OFFICE_AT, KEY_TEXTURE, KEY_TUBE, KEY_TWO_SIDED, PATTERNS, PATTERN_SHIFT, SHADE_SKY, VIEW_FLOATS, normalizeKey, shadeKey,
 } from './shaders.js';
+import { Office } from './office.js';
 import { isSurface } from './surfaces.js';
 import { createTarget, multiviewSupport } from './targets.js';
 import { Textures } from './textures.js';
@@ -63,6 +64,8 @@ export class GLRenderer {
   #next = null;
   /** True until the first pass into a new target has been seen to work. */
   #unproven = false;
+  /** Whether this frame draws the shadows again. */
+  #beat = false;
   #options = { ...DEFAULTS };
 
   constructor(gl, options) {
@@ -114,6 +117,8 @@ export class GLRenderer {
     this.baseInstance = gl.getExtension('WEBGL_draw_instanced_base_vertex_base_instance');
     this.programs = new Programs(gl);
     this.timer = new GpuTimer(gl);
+    if (this.office) this.office.create(gl);
+    else this.office = new Office(gl);
     this.instances = Array.from({ length: RING }, () => gl.createBuffer());
     this.instanceBytes = new Int32Array(RING);
     this.overlayInstances = Array.from({ length: RING }, () => gl.createBuffer());
@@ -340,10 +345,38 @@ export class GLRenderer {
     if (overlay.instanceCount > 0) gl.bufferSubData(gl.ARRAY_BUFFER, 0, overlay.inst, 0, overlay.instanceCount * abi.INSTANCE_STRIDE);
   }
 
+  /** Everything solid that has a lit material, as the key light sees it. */
+  #cast(x) {
+    const { gl, office, baseInstance } = this;
+    const slot = this.#slot, { draws } = x, count = x.out[abi.OUT_DRAWS];
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instances[slot]);
+    office.cast((round) => {
+      for (let i = 0, d = 0; i < count; i++, d += abi.DRAW_STRIDE) {
+        const material = draws[d + abi.DRAW_MATERIAL], key = this.keys[material];
+        if (material >= this.#count || this.blends[material] !== SOLID || (key & KEY_TUBE) || (key & 0xf007) !== abi.SHADE_LIT
+          || ((key & KEY_ROUND) !== 0) !== round || (key & KEY_TEXTURE && !this.casts(this.textureIds[material]))) continue;
+        const mesh = this.meshes[draws[d + abi.DRAW_MESH]], n = draws[d + abi.DRAW_COUNT];
+        if (!mesh?.count || !n) continue;
+        gl.bindVertexArray(mesh.vaos[slot]);
+        const first = draws[d + abi.DRAW_FIRST];
+        if (baseInstance) baseInstance.drawElementsInstancedBaseVertexBaseInstanceWEBGL(gl.TRIANGLES, mesh.count, mesh.type, 0, n, 0, first);
+        else {
+          if (mesh.firsts[slot] !== first) { pointInstances(gl, first); mesh.firsts[slot] = first; }
+          gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, mesh.type, 0, n);
+        }
+      }
+    });
+    this.#vao = null;
+  }
+
+  /** Printed faces lie on something that already casts the same shadow. */
+  casts() { return false; }
+
   /** Draws view 0 to the canvas. */
   drawFlat(x) {
     if (this.lost) return;
     const { gl } = this;
+    this.#cast(x);
     this.#upload(x, 1, false);
     this.timer.begin();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -366,6 +399,8 @@ export class GLRenderer {
     const count = Math.min(views.length, 2);
     // A timer query makes a multiview draw fail, so that path has no GPU time.
     if (!target.multiview) this.timer.begin();
+    // The shadows are drawn at half the headset's rate; between, the last picture still fits the room.
+    if (!this.office.matrix || (this.#beat = !this.#beat)) this.#cast(x);
     target.bind(pose);
     this.#upload(x, count, target.swapped);
     this.#start();
@@ -405,6 +440,7 @@ export class GLRenderer {
     writeView(frameData, VIEW_FLOATS, x.input, views === 2 ? 1 - first : 0);
     frameData.copyWithin(SECOND_VIEW_AT / 4, VIEW_FLOATS, VIEW_FLOATS * 2);
     writeEnv(frameData, ENV_AT / 4, x.env, this.#fog !== 0, x.input[abi.IN_TIME]);
+    this.office.write(frameData, ENV_AT / 4 + OFFICE_AT);
     const h = abi.ENV_SKY_HORIZON;
     for (let i = 0; i < 3; i++) this.clear[i] = this.#seeThrough ? 0 : encode(x.env[h + i] * x.env[abi.ENV_EXPOSURE]);
     const buffer = this.frames[this.#slot];
@@ -429,6 +465,7 @@ export class GLRenderer {
     gl.cullFace(gl.BACK);
     gl.frontFace(gl.CCW);
     this.textures.bindNoise();
+    this.office.bind();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instances[this.#slot]);
     gl.clearColor(clear[0], clear[1], clear[2], this.#seeThrough ? 0 : 1);
@@ -690,7 +727,7 @@ export class GLRenderer {
 
 /** Matches `encode` in the shaders, for the clear colour. */
 function encode(v) {
-  const c = v / (1 + v);
+  const c = Math.min(1, (v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14));
   return c < 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055;
 }
 

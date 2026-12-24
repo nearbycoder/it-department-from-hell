@@ -208,6 +208,8 @@ export function objectName(id,d) {
     41:d.pcOn?'Shut down':'Power on',42:'Left screw',43:'Right screw',44:'Remove glass',45:'Fit side panel',
     105:'Switch power',106:'Trace leads',107:'Replace lead',114:'Rack power',115:'Cooling',116:'Rebuild array',
     130:d.hatch?'Close cover':'Open cover',131:'Clear paper',132:'New toner',133:'Duplex guide',134:'Cancel queue',135:'Test print',160:'Espresso',161:'Move plant',162:'Move disk',
+    310:d.stage?'Paperwork':'Support ticket',311:'Pneumatic tube',312:'FIXED stamp',313:'WORKAROUND stamp',314:'MANAGER stamp',315:'Phone',317:'Calm them down',318:'Be rude',319:'Ask again',320:'Emergency stop',
+    321:'Hoist • Desk',322:'Hoist • PC',323:'Hoist • Cables',324:'Hoist • Rack',325:'Hoist • Printer',326:'Bill',327:'Check the plan',328:'Reset the plan',329:'Skip training',343:'Floppy drive',344:'USB stick',345:'Time card',346:'Time clock',
     180:'Power plug',181:'Video plug',182:'USB receiver',200:'HellDesk'})[id]||''
 }
 export function hardwareReading(d) {

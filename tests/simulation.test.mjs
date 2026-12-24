@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Experience} from '../dist/host/core.js'
-import {Simulation, offsets, Saves, today} from '../dist/js/engine.js'
+import {Simulation, offsets, words, upgrade, Saves, today} from '../dist/js/engine.js'
 import {stories} from '../content/stories.mjs'
+import {lessons,hired} from '../content/lessons.mjs'
 import {modes,parts} from '../content/catalog.mjs'
 import {problems,job} from '../content/problems.mjs'
 import {solve} from './solver.mjs'
@@ -184,4 +185,51 @@ test('each caller has a preferred handoff and repeat explanations cannot farm tr
   }
   assert.equal(visited.size,preferences.length)
   s.dispose()
+})
+test('the shared tool rack and movable objects survive every station and effect setting',()=>{
+  const sim=game()
+  try{
+    for(let mode=0;mode<modes.length;mode++){
+      sim.start(mode,623)
+      for(let station=0;station<=5;station++)for(let comfort=0;comfort<2;comfort++){
+        sim.send('station',station)
+        sim.send('setting',9,comfort)
+        sim.frame(.02,.15)
+        const {x,offset}=sim
+        const n=x.e.bxr_targets(x.h,offset,x.size.scratch)
+        const anchors=new Float32Array(x.e.memory.buffer,offset,n*8)
+        const ids=new Set(anchors.filter((_,i)=>i%8===0))
+        for(const id of [31,32,35,36,37,38])assert.ok(ids.has(id),modes[mode].id+' station '+station+' lost object '+id)
+      }
+    }
+  }finally{sim.dispose()}
+})
+test('orientation is strict, can be skipped, and never leaks into other modes',()=>{
+  const sim=game(),d=sim.start(14,3)
+  assert.deepEqual([d.lesson,d.station,stories[d.scenario].type],[1,0,'mouse'])
+  sim.send('lesson',5);assert.equal(d.lesson,1,'Lessons cannot be jumped to')
+  for(let i=2;i<=hired;i++){sim.send('lesson',i);assert.equal(d.lesson,i)}
+  sim.send('lesson',2);assert.equal(d.lesson,hired)
+  sim.start(14,3);sim.send('lesson',hired);assert.equal(d.lesson,hired)
+  sim.start(0,3);sim.send('lesson',2);assert.equal(d.lesson,0)
+  assert.equal(lessons.length,hired+1)
+  assert(lessons.slice(1).every(l=>l[0]&&l[1]))
+  sim.dispose()
+})
+test('body settings are bounded, follow the player and survive an old save',()=>{
+  const sim=game(),d=sim.start(0,9)
+  for(const [id,most,key] of [[2,30,'deskHeight'],[12,40,'stature'],[13,4,'arms'],[14,1,'posture']]){
+    sim.send('setting',id,9999);assert.equal(d[key],most)
+  }
+  sim.start(3,4)
+  assert.deepEqual([d.deskHeight,d.stature,d.arms,d.posture],[30,40,4,1])
+  // A save from before any of this: everything after `lesson` and the hands was missing, and movement was off.
+  const now=sim.snapshot(),fresh=['lesson','stature','arms','posture','advice','tablet','onCall','cue','cues','mark'].map(k=>offsets[k])
+  const old=now.filter((_,i)=>!fresh.includes(i));old[offsets.movement]=3
+  const next=upgrade(old)
+  assert.equal(next.length,words)
+  assert(sim.restore(next))
+  assert.deepEqual([d.movement,d.stature,d.arms,d.posture,d.lesson],[0,20,0,0,0])
+  assert.deepEqual(Array.from(d.queue),now.slice(Object.keys(offsets).length,Object.keys(offsets).length+4))
+  sim.dispose()
 })

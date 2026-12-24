@@ -94,11 +94,21 @@ export class Simulation {
 }
 export function today(at=new Date()){return Number(at.toISOString().slice(0,10).replaceAll('-',''))}
 export function slot(mode,seed) {return 'hell:v'+version+':'+mode+(mode===12?':'+seed:'')}
+// Saves from before orientation lack the lesson and what the hands were doing.
+const added=new Set(['lesson','stature','arms','posture','advice','tablet','onCall','cue','cues','mark'])
+export function upgrade(data){
+  if(!Array.isArray(data)||data.length!==words-added.size)return data
+  let at=0
+  const next=scalar.map(name=>added.has(name)?fields[name]:data[at++])
+  // Everybody used to be nailed to the chair.
+  if(next[offsets.movement]===3)next[offsets.movement]=0
+  return next.concat(data.slice(at))
+}
 export class Saves {
   constructor(storage){this.storage=storage}
   read(mode,seed) {
     try {
-      const data = JSON.parse(this.storage.getItem(slot(mode,seed)))
+      const data = upgrade(JSON.parse(this.storage.getItem(slot(mode,seed))))
       if(data?.length===words && data[0]===version && data[1]===mode && (mode!==12||data[2]===seed)) return data
     } catch {}
     return null

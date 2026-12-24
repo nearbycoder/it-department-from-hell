@@ -50,6 +50,10 @@ fn Desk.draw_ticket(mut s: Desk) -> u32 {
             return s.choose_story(promote[s.rank.to_u64()])
         }
     }
+    if s.mode == MODE_TRAINING {
+        if n == 0 { return 5 }
+        if n == 1 { return s.choose_story(JOB_RAM) }
+    }
     if s.mode == MODE_SERVER && n < 6 {
         let server: [u32; 6] = [JOB_RACK, JOB_BUS, JOB_HEAT, JOB_RAID, JOB_BACKUP, JOB_CASCADE]
         return s.choose_story(server[n.to_u64()])
@@ -109,6 +113,7 @@ fn Desk.issue(mut s: Desk, story: u32) {
     }
     s.station = job_station(s.job)
     if s.free_build() { s.station = 1 }
+    if s.schooled() { s.station = 0; s.showHint = 1 }
     if job_station(s.job) == 1 || s.free_build() || s.serial == 1 { s.prepare_pc() }
     s.prepare_network()
     s.prepare_devices()
@@ -123,6 +128,7 @@ fn Desk.reset(mut s: Desk, mode: u32, seed: u32, pick: u32) {
     let first = Desk {
         mode: mode % MODE_COUNT, seed: seed, rng: std.num.max(seed, 1), chill: if s.workshop() { 0 } else { s.chill }, volume: s.volume,
         deskHeight: s.deskHeight, movement: s.movement, turn: s.turn, reach: s.reach, lefty: s.lefty,
+        stature: s.stature, arms: s.arms, posture: s.posture,
         quality: s.quality, comfort: s.comfort, snap: s.snap, revision: s.revision
     }
     s = first
@@ -138,6 +144,7 @@ fn Desk.reset(mut s: Desk, mode: u32, seed: u32, pick: u32) {
         for i in 0..5u32 { s.issue_kit(i) }
     } else { s.issue_kit(1) }
     if s.free_build() { s.perks = 1023; s.owned = 65535; s.decor = 15 }
+    if s.mode == MODE_TRAINING { s.lesson = L_BILL; s.chill = 1 }
     s.start_network()
     let head = if pick > 0 && pick <= STORY_COUNT { pick - 1 } else { s.draw_ticket() }
     s.issue(head)

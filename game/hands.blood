@@ -1,92 +1,174 @@
-/// The operator's rubber work gloves and handheld pointers. WebXR provides real
-/// finger positions. Each segment follows its two tracked joints, including the thumb.
+/// Work gloves. A tracked hand is drawn from its own joints. A controller gets the same glove,
+/// posed from its trigger, grip and whatever the hand is about to do, so everybody has hands.
 namespace hell
 
 const JOINTS: u64 = bxr.abi.JOINT_COUNT
 
+/// One hand in the world: where every joint is, and the frame that things are held in.
+/// -Z runs along the fingers, +Y towards the thumb and X out of the right side of the hand.
+@derive(Copy)
+struct Palm {
+    live: bool = false
+    bare: bool = false
+    joints: [math.Vec3; 25] = [ZERO; 25]
+    wide: [f32; 25] = [0.0; 25]
+    rot: math.Quat = UNIT
+    pinch: math.Vec3 = ZERO
+    tip: math.Vec3 = ZERO
+    back: math.Vec3 = ZERO
+}
+
+/// A glove as drawn. The third one is Bill's, for showing how.
+struct Glove {
+    skin: bxr.MeshId
+    body: bxr.Entity
+    /// The joints it was last bent to, in its own frame.
+    last: [math.Vec3; 25] = [ZERO; 25]
+}
+
 pub struct Hands {
     beams: Vec<bxr.interact.Beam>
-    knuckles: Vec<bxr.Entity>
-    bones: Vec<bxr.Entity>
-    grips: Vec<bxr.Entity>
-    sticks: Vec<bxr.Entity>
-    triggers: Vec<bxr.Entity>
-    lights: Vec<bxr.Entity>
+    gloves: Vec<Glove>
+    flesh: Flesh
+    palms: [Palm; 2] = [Palm {}; 2]
+    /// Index, other fingers and thumb. 0 open, 1 a fist.
+    curls: [f32; 6] = [0.2; 6]
+    point: [bool; 2] = [false; 2]
+    full: [bool; 2] = [false; 2]
+}
+
+fn Kit.glove(k: Kit, mut w: bxr.World, f: Flesh, ghost: bool) -> Glove {
+    let skin = w.stream_mesh(f.count, f.faces.len(), 0.27)
+    let body = k.mesh(mut w, NONE, skin, if ghost { k.spirit } else { k.leather }, ZERO, math.Vec3.ONE, if ghost { 0x9fdcec } else { 0xffffff })
+    w.set_shown(body, false)
+    Glove { skin, body }
 }
 
 pub fn Hands.new(mut w: bxr.World, look: bxr.interact.Look, k: Kit) -> Hands {
-    let joint = w.mesh(bxr.geo.icosphere(1.0, 1))
-    let h = Hands { beams: [], knuckles: [], bones: [], grips: [], sticks: [], triggers: [], lights: [] }
-    for side in 0..2u64 {
-        h.beams.push(bxr.interact.Beam.new(mut w, look))
-        let dir = if side==0 { -1.0 } else { 1.0 }
-        let grip = k.group(mut w,NONE,ZERO)
-        h.grips.push(grip)
-        k.b(mut w,grip,v(0.0,-0.009,0.012),v(0.037,0.038,0.121),INK,0.017,rx(0.31))
-        k.b(mut w,grip,v(0.0,-0.002,0.0),v(0.039,0.037,0.083),BLOOD,0.016,rx(0.31))
-        k.disc(mut w,grip,v(0.0,0.017,-0.035),0.065,0.023,SLATE)
-        k.disc(mut w,grip,v(0.0,0.029,-0.035),0.064,0.005,BLACK)
-        k.disc(mut w,grip,v(-0.012*dir,0.032,-0.035),0.027,0.003,IRON)
-        let stick = k.group(mut w,grip,v(-0.012*dir,0.033,-0.035))
-        k.disc(mut w,stick,v(0.0,0.006,0.0),0.009,0.014,SLATE)
-        k.disc(mut w,stick,v(0.0,0.012,0.0),0.022,0.006,INK)
-        h.sticks.push(stick)
-        for j in 0..2u64 {
-            k.disc(mut w,grip,v(0.012*dir,0.034,-0.043+j.to_f32()*0.018),0.013,0.007,if j==0 { WHITE } else { RED })
-        }
-        h.triggers.push(k.block(mut w,grip,v(0.0,-0.003,-0.047),v(0.025,0.026,0.024),SILVER,0.008,rx(-0.21)))
-        h.lights.push(k.loop(mut w,grip,v(0.0,0.031,-0.035),0.066,RED,UNIT,true))
-        w.set_shown(grip,false)
-        for j in 0..JOINTS {
-            let tint = if j==0 { INK } else if j==4 || j==9 { GOLD } else { BLOOD }
-            let e = k.mesh(mut w,NONE,joint,k.plastic,ZERO,math.Vec3.ONE,tint)
-            let bone = k.mesh(mut w,NONE,k.tube,k.plastic,ZERO,math.Vec3.ONE,if j==0 { INK } else { 0xb32629 })
-            w.set_shown(e,false)
-            w.set_shown(bone,false)
-            h.knuckles.push(e)
-            h.bones.push(bone)
-        }
-    }
+    let h = Hands { beams: [], gloves: [], flesh: Flesh.new() }
+    for side in 0..2u64 { h.beams.push(bxr.interact.Beam.new(mut w, look)) }
+    for i in 0..3u64 { { let g = k.glove(mut w, h.flesh, i == 2); h.gloves.push(move g) } }
     h
 }
 
-pub fn Hands.draw(h: Hands, mut w: bxr.World, t: bxr.input.Tracker, f: bxr.input.Frame) {
+/// A hand frame from the way the fingers run and the back of the hand.
+fn hand_frame(fingers: math.Vec3, thumb: math.Vec3) -> math.Quat {
+    let q = bxr.input.look_along(fingers)
+    let up = q.mul_vec3(math.Vec3.Y)
+    if up.dot(thumb) < -0.999 { return q.mul(rz(3.1415927)) }
+    math.Quat.from_rotation_arc(up, thumb).mul(q)
+}
+
+/// A point near the grip: along the fingers, towards the thumb, out of the back of the hand.
+fn offset(at: math.Vec3, f: math.Vec3, t: math.Vec3, b: math.Vec3, p: math.Vec3) -> math.Vec3 {
+    at.add(f.scale(p.x)).add(t.scale(p.y)).add(b.scale(p.z))
+}
+fn bent(f: math.Vec3, t: math.Vec3, b: math.Vec3, a: f32, fan: f32) -> math.Vec3 {
+    f.scale(std.f32.cos(a)).sub(b.scale(std.f32.sin(a))).add(t.scale(fan))
+}
+
+/// The skeleton of a hand holding a controller. Lengths are an adult's, in metres.
+fn grown(at: math.Vec3, f: math.Vec3, t: math.Vec3, b: math.Vec3, index: f32, rest: f32, thumb: f32) -> Palm {
+    let p = Palm { live: true, rot: hand_frame(f, t), back: b }
+    p.joints[0] = offset(at, f, t, b, v(-0.088, -0.004, 0.026))
+    p.wide[0] = 0.026
+    p.joints[1] = offset(at, f, t, b, v(-0.060, 0.018, 0.018))
+    p.joints[2] = offset(at, f, t, b, v(-0.025, 0.043, 0.010)).lerp(offset(at, f, t, b, v(-0.020, 0.041, 0.002)), thumb)
+    p.joints[3] = offset(at, f, t, b, v(0.005, 0.057, 0.002)).lerp(offset(at, f, t, b, v(0.010, 0.045, -0.017)), thumb)
+    p.joints[4] = offset(at, f, t, b, v(0.031, 0.063, -0.003)).lerp(offset(at, f, t, b, v(0.031, 0.037, -0.029)), thumb)
+    let girth: [f32; 4] = [0.0150, 0.0132, 0.0112, 0.0100]
+    for i in 0..4u64 { p.wide[i + 1] = girth[i] }
+    let across: [f32; 4] = [0.033, 0.011, -0.011, -0.031]
+    let ahead: [f32; 4] = [0.021, 0.026, 0.021, 0.011]
+    let above: [f32; 4] = [0.032, 0.035, 0.033, 0.028]
+    let first: [f32; 4] = [0.043, 0.047, 0.043, 0.034]
+    let second: [f32; 4] = [0.026, 0.029, 0.027, 0.020]
+    let third: [f32; 4] = [0.022, 0.023, 0.023, 0.020]
+    for i in 0..4u64 {
+        let j = 5 + i * 5
+        let c = if i == 0 { index } else { rest * (1.0 + 0.05 * i.to_f32()) }
+        let knuckle = offset(at, f, t, b, v(ahead[i], across[i], above[i]))
+        let slim = if i == 3 { 0.86 } else { 1.0 }
+        p.joints[j] = p.joints[0].lerp(knuckle, 0.35)
+        p.joints[j + 1] = knuckle
+        let angle = c * 1.35 + 0.10
+        let fan = across[i] * 1.6 * (1.0 - c)
+        p.joints[j + 2] = knuckle.add(bent(f, t, b, angle, fan).scale(first[i]))
+        angle += c * 1.60 + 0.12
+        p.joints[j + 3] = p.joints[j + 2].add(bent(f, t, b, angle, fan).scale(second[i]))
+        angle += c * 0.95 + 0.08
+        p.joints[j + 4] = p.joints[j + 3].add(bent(f, t, b, angle, fan).scale(third[i]))
+        p.wide[j] = 0.012
+        p.wide[j + 1] = 0.0125 * slim
+        p.wide[j + 2] = 0.0108 * slim
+        p.wide[j + 3] = 0.0096 * slim
+        p.wide[j + 4] = 0.0084 * slim
+    }
+    p.pinch = offset(at, f, t, b, v(0.030, 0.035, -0.032))
+    p.tip = p.joints[9]
+    p
+}
+
+/// Reads or grows both hands. Runs before anything is touched, so what you see is what presses.
+fn Hands.pose(mut h: Hands, t: bxr.input.Tracker, f: bxr.input.Frame) {
     for i in 0..2u64 {
         let s = t.hands[i]
-        let seen = f.mode == bxr.abi.MODE_VR && s.live
-        let controller = seen && s.source == .Controller
-        w.set_shown(h.grips[i], controller)
-        if controller {
-            w.set_pos(h.grips[i],s.grip.pos)
-            w.set_rot(h.grips[i],s.grip.rot)
-            w.set_rot(h.sticks[i],rz(-s.stick.x*0.44).mul(rx(s.stick.y*0.44)))
-            w.set_pos(h.triggers[i],v(0.0,-0.003,-0.047+0.009*s.select.value))
-            w.set_color(h.lights[i],tint(if s.select.held || s.grab.held { GREEN } else { RED }))
-        }
-        let fingers = seen && s.source == .Hand && f.has_joints(i)
-        for j in 0..JOINTS {
-            let ix = i * JOINTS + j
-            let e = h.knuckles[ix]
-            let bone = h.bones[ix]
-            w.set_shown(e,fingers)
-            w.set_shown(bone,fingers)
-            if !fingers { continue }
-            let pos = f.joint_pos(i,j)
-            let r = std.f32.clamp(f.joint_radius(i,j),0.006,0.031)
-            w.set_pos(e,pos)
-            w.set_scale(e,math.Vec3.splat(r*1.07))
-            if j==0 {
-                let dir = pos.sub(f.joint_pos(i,11)).normalize_or_zero()
-                stretch(mut w,bone,pos,pos.add(dir.scale(0.024)),r*2.24)
-            } else {
-                let base = j==1 || j%5==0
-                let before = if base { 0 } else { j-1 }
-                let prev = f.joint_pos(i,before)
-                let palm = j>=5 && j%5<=1
-                let d = if palm { 0.026 } else if base { r*2.33 } else { r + std.f32.clamp(f.joint_radius(i,before),0.006,0.016) }
-                stretch(mut w,bone,prev,pos,d)
-                if j==4 || j==9 { w.set_color(e,tint(if s.select.held { GREEN } else { GOLD })) }
+        let vr = f.mode == bxr.abi.MODE_VR && s.live
+        if !vr { h.palms[i] = Palm {}; continue }
+        if s.source == .Hand && f.has_joints(i) {
+            let p = Palm { live: true, bare: true }
+            for j in 0..JOINTS {
+                p.joints[j] = f.joint_pos(i, j)
+                p.wide[j] = std.f32.clamp(f.joint_radius(i, j), 0.0072, if j == 0 { 0.026 } else { 0.0145 }) * 1.06
             }
+            let fingers = p.joints[11].sub(p.joints[0]).normalize_or_zero()
+            let across = p.joints[6].sub(p.joints[21])
+            let thumb = across.sub(fingers.scale(across.dot(fingers))).normalize_or_zero()
+            p.rot = hand_frame(fingers, thumb)
+            p.back = p.rot.mul_vec3(math.Vec3.X).scale(bxr.input.side(i))
+            p.pinch = p.joints[4].lerp(p.joints[9], 0.5)
+            p.tip = p.joints[9]
+            h.palms[i] = p
+            continue
         }
+        if !s.tracked { continue }
+        let side = bxr.input.side(i)
+        let back = s.grip.rot.mul_vec3(math.Vec3.X).scale(side)
+        let ahead = s.aim.rot.mul_vec3(v(0.0, -0.22, -1.0))
+        let fingers = ahead.sub(back.scale(ahead.dot(back))).normalize_or_zero()
+        let thumb = if i == 1 { back.cross(fingers) } else { fingers.cross(back) }
+        let busy = h.full[i]
+        let goal: [f32; 3] = if busy { [0.50, 0.56, 1.0] }
+            else if h.point[i] { [0.0, 0.82, 0.85] }
+            else { [0.14 + 0.46 * s.select.value, 0.20 + 0.62 * s.grab.value, std.f32.max(s.select.value, s.grab.value * 0.8)] }
+        let blend = std.f32.min(1.0, f.dt * 18.0)
+        for j in 0..3u64 { h.curls[i * 3 + j] += (goal[j] - h.curls[i * 3 + j]) * blend }
+        h.palms[i] = grown(s.grip.pos, fingers, thumb, back, h.curls[i * 3], h.curls[i * 3 + 1], h.curls[i * 3 + 2])
     }
+}
+
+/// Puts glove `i` on a hand. The third is a right one.
+fn Hands.wear(mut h: Hands, i: u64, mut w: bxr.World, p: Palm) {
+    let body = h.gloves[i].body
+    w.set_shown(body, p.live)
+    if !p.live { return }
+    let origin = p.joints[0]
+    w.set_pos(body, origin)
+    w.set_rot(body, p.rot)
+    let q = p
+    let back = p.rot.inverse()
+    let moved: f32 = 0.0
+    for j in 0..JOINTS {
+        q.joints[j] = back.mul_vec3(p.joints[j].sub(origin))
+        moved = std.f32.max(moved, q.joints[j].sub(h.gloves[i].last[j]).length_sq())
+    }
+    // A hand that only travels keeps its shape.
+    if moved < 0.00000001 { return }
+    h.gloves[i].last = q.joints
+    let hand = if i == 0 { -1.0 } else { 1.0 }
+    w.write_stream(h.gloves[i].skin) { mut verts, mut index => h.flesh.bend(q, hand, mut verts, mut index) }
+}
+
+pub fn Hands.draw(mut h: Hands, mut w: bxr.World) {
+    for i in 0..2u64 { h.wear(i, mut w, h.palms[i]) }
 }

@@ -30,6 +30,7 @@ pub fn bxr_boot(mut cfg: [u32]) -> u64 {
     cfg[bxr.abi.CFG_WANTS] = WANTS
     cfg[bxr.abi.CFG_TARGET_HZ] = 90
     let world = bxr.World.new()
+    world.shade = 0.5
     let game = setup(mut world)
     std.hot.box_new<State>(State {
         world
@@ -123,7 +124,7 @@ pub fn bxr_resume_shift(h: u64, data: [u32]) -> u32 {
     let desk = unpack(data)
     if !desk.valid() { return 0 }
     let (lease, s) = open(h)
-    for i in 0..2u64 { s.game.release(mut s.world, i, Target {}, false) }
+    s.game.put_back(mut s.world)
     s.game.desk = desk
     s.game.scene.revision = 0
     s.game.seconds_left = 0.0
@@ -143,7 +144,7 @@ pub fn bxr_follow(h: u64, data: [u32]) -> u32 {
     let (lease, s) = open(h)
     let old = s.game.desk
     if !old.peer || old.station != next.station || old.serial != next.serial {
-        for i in 0..2u64 { s.game.release(mut s.world, i, Target {}, false) }
+        s.game.put_back(mut s.world)
     } else {
         next.held = old.held
         next.hovering = old.hovering
@@ -154,6 +155,9 @@ pub fn bxr_follow(h: u64, data: [u32]) -> u32 {
     next.movement = old.movement
     next.turn = old.turn
     next.reach = old.reach
+    next.stature = old.stature
+    next.arms = old.arms
+    next.posture = old.posture
     next.lefty = old.lefty
     next.quality = old.quality
     next.snap = old.snap
@@ -161,6 +165,12 @@ pub fn bxr_follow(h: u64, data: [u32]) -> u32 {
     next.pointerDown = old.pointerDown
     next.focus = old.focus
     next.calibrate = old.calibrate
+    next.advice = old.advice
+    next.tablet = old.tablet
+    next.onCall = old.onCall
+    next.cue = old.cue
+    next.cues = old.cues
+    next.mark = old.mark
     s.game.desk = next
     s.game.scene.revision = 0
     s.game.seconds_left = 0.0
@@ -185,12 +195,11 @@ pub fn bxr_actions(h: u64, mut data: [u32]) -> u32 {
 pub fn bxr_targets(h: u64, mut data: [f32]) -> u32 {
     let (lease, s) = open(h)
     let d = s.game.desk
-    let room = if d.station == 5 { 0 } else { d.station }
     let at: u64 = 0
-    for hand in s.game.scene.handles {
+    for i in 0..s.game.scene.handles.len() {
         if at + 8 > data.len() { break }
-        if hand.desk != room && hand.desk != ALWAYS { continue }
-        if !enabled(d, hand.id) || !visible(s.world, hand.root) { continue }
+        let hand = s.game.scene.handles[i]
+        if !s.game.scene.present_here(s.world, d, i) { continue }
         let scale = s.world.world_scale(hand.root)
         let center = s.world.world_pos(hand.root).add(s.world.world_rot(hand.root).mul_vec3(hand.at.mul(scale)))
         data[at] = hand.id.to_f32()

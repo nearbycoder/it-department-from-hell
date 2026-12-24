@@ -26,12 +26,12 @@ fn Scene.rotor(mut room: Scene, mut w: bxr.World, p: bxr.Entity, at: math.Vec3, 
     k.disc(mut w, hub, ZERO, diameter, 0.008, BLACK, rx(HALF))
     let rim = k.loop(mut w, hub, v(0.0, 0.0, 0.009), diameter * 0.984, hue, rx(HALF), true)
     if !always {
-        room.bind(w, rim, FANLIGHT, hue)
+        room.bind(w, rim, Binding.Fanlight, hue)
         let bloom = k.face(mut w,hub,k.halo,v(0.0,0.0,0.025),diameter*1.6,diameter*1.6,UNIT,hue)
-        room.bind(w,bloom,FAN_HALO,hue)
+        room.bind(w,bloom,Binding.FanHalo,hue)
     }
     let blades = k.group(mut w, hub, v(0.0, 0.0, 0.009))
-    room.bind(w, blades, FAN, flag(always))
+    room.bind(w, blades, Binding.Fan, flag(always))
     for i in 0..9u64 {
         let q = rz(TAU * i.to_f32() / 9.0)
         let pos = q.mul_vec3(v(diameter * 0.261, 0.0, 0.0))
@@ -105,7 +105,7 @@ fn Scene.make_part(mut room: Scene, mut w: bxr.World, p: bxr.Entity, n: u32, tra
                 k.b(mut w, p, v(x, i.to_f32() * 0.02 - 0.059, 0.018), v(0.022, 0.014, 0.003), SLATE)
             }
             let rgb = k.bulb(mut w, p, v(x, 0.0, 0.021), v(0.008, 0.144, 0.004), if j == 0 { AQUA } else { PINK })
-            if !tray { room.bind(w, rgb, FANLIGHT, if j == 0 { AQUA } else { PINK }) }
+            if !tray { room.bind(w, rgb, Binding.Fanlight, if j == 0 { AQUA } else { PINK }) }
         }
     } else if n == 3 {
         k.b(mut w, p, ZERO, v(0.292, 0.099, 0.065), INK, 0.009)
@@ -117,7 +117,7 @@ fn Scene.make_part(mut room: Scene, mut w: bxr.World, p: bxr.Entity, n: u32, tra
             k.b(mut w, p, v(0.119, 0.041 - i.to_f32() * 0.007, 0.034), v(0.03, 0.003, 0.003), SLATE, 0.0, rz(-0.20))
         }
         let stripe = k.block(mut w, p, v(-0.008, 0.048, 0.022), v(0.255, 0.009, 0.014), RED, 0.001)
-        room.bind(w, stripe, PART_SWATCH, n + 7 * flag(tray))
+        room.bind(w, stripe, Binding.PartSwatch, n + 7 * flag(tray))
         k.b(mut w, p, v(-0.015, -0.042, -0.041), v(0.223, 0.01, 0.024), GOLD)
     } else if n == 4 {
         k.b(mut w, p, ZERO, v(0.174, 0.107, 0.132), 0x272b37, 0.004)
@@ -153,7 +153,7 @@ fn Scene.workbench(mut room: Scene, mut w: bxr.World) {
         k.b(mut w, p, v(0.21*sign, -0.299, 0.0), v(0.079, 0.028, 0.185), BLACK, 0.006)
         k.b(mut w, p, v(0.276*sign, 0.0, 0.117), v(0.023, 0.567, 0.021), BLACK, 0.004)
         let bar = k.bulb(mut w, p, v(0.278*sign, 0.0, 0.129), v(0.004, 0.494, 0.002), if i == 0 { PINK } else { AQUA })
-        room.bind(w, bar, FANLIGHT, if i == 0 { PINK } else { AQUA })
+        room.bind(w, bar, Binding.Fanlight, if i == 0 { PINK } else { AQUA })
         room.rotor(mut w, p, v(0.18, 0.158-0.143*i.to_f32(), -0.043), 0.132, if i == 0 { PINK } else { VIOLET })
     }
     for i in 0..7u64 {
@@ -163,27 +163,27 @@ fn Scene.workbench(mut room: Scene, mut w: bxr.World) {
         let target = k.group(mut w, p, at)
         let hardware = k.group(mut w, target, ZERO)
         room.make_part(mut w, hardware, n, false)
-        room.bind(w, hardware, COMPONENT, n)
+        room.bind(w, hardware, Binding.Component, n)
         let lug = k.group(mut w, target, v(0.0, 0.0, if n == 0 { 0.0 } else { 0.004 }))
-        room.bind(w, lug, INSTALL, n)
+        room.bind(w, lug, Binding.Install, n)
         let socket_color = k.bulb(mut w, lug, ZERO, v(size.x, size.y, 0.003), 0x23484a)
-        room.bind(w, socket_color, SLOT_LIGHT, n)
+        room.bind(w, socket_color, Binding.SlotLight, n)
         k.b(mut w, lug, v(0.0, 0.0, 0.002), v(size.x - 0.006, size.y - 0.006, 0.002), 0x14232b)
         let width = std.f32.min(0.095, size.x * 0.88)
         k.label(mut w, lug, 8 + n, v(0.0, 0.0, 0.004), width, width * 0.32)
         room.mark(60+n, target, size, true)
         let dot = k.bulb(mut w, target, v(0.0, size.y*0.42, size.z*0.5 + 0.013), v(0.019, 0.008, 0.005), RED)
-        room.bind(w, dot, DEFECT, n)
+        room.bind(w, dot, Binding.Defect, n)
     }
     let paste = k.group(mut w, p, v(-0.106, 0.123, -0.004))
     k.disc(mut w, paste, ZERO, 0.031, 0.006, 0xc5e1eb, rx(HALF))
-    room.bind(w, paste, CPU_GREASE)
+    room.bind(w, paste, Binding.CpuGrease)
     let door = k.group(mut w, p, v(0.0, 0.0, 0.137))
     let _ = k.mesh(mut w, door, k.box, k.pane, ZERO, v(0.545, 0.53, 0.012), 0x8399ae)
     k.label(mut w, door, 15, v(0.161, 0.216, 0.008), 0.161, 0.043, rz(-0.052))
     k.label(mut w, door, 0, v(-0.159, -0.215, 0.008), 0.146, 0.045)
     room.mark(44, door, v(0.535, 0.525, 0.009), true)
-    room.bind(w, door, COVER)
+    room.bind(w, door, Binding.Cover)
     // The side panel slides into a felt tray instead of disappearing into an inventory.
     let parked = k.group(mut w, room.work, v(0.129,0.027,-0.228), ry(-0.09).mul(rx(-1.44)))
     let _ = k.mesh(mut w, parked, k.box, k.pane, ZERO, v(0.319,0.194,0.009), 0xa9bed5)
@@ -196,7 +196,7 @@ fn Scene.workbench(mut room: Scene, mut w: bxr.World) {
     k.label(mut w,parked,0,v(-0.075,-0.057,0.005),0.11,0.033)
     k.label(mut w,parked,15,v(0.072,0.052,0.005),0.112,0.032,rz(-0.04))
     room.mark(45,parked,v(0.32,0.196,0.028),true)
-    room.bind(w,parked,PARKED)
+    room.bind(w,parked,Binding.Parked)
     for i in 0..2u64 {
         let x = -0.245 + 0.49*i.to_f32()
         let screw = k.group(mut w, door, v(x, 0.0, 0.021))
@@ -204,7 +204,7 @@ fn Scene.workbench(mut room: Scene, mut w: bxr.World) {
         k.b(mut w, screw, v(0.0, 0.0, 0.012), v(0.024, 0.005, 0.002), INK)
         k.b(mut w, screw, v(0.0, 0.0, 0.012), v(0.005, 0.024, 0.002), INK)
         let ring = k.loop(mut w, screw, v(0.0, 0.0, 0.011), 0.044, GOLD, rx(HALF), true)
-        room.bind(w, ring, SCREW, i.to_u32())
+        room.bind(w, ring, Binding.Screw, i.to_u32())
         room.mark(42+i.to_u32(), screw, v(0.064, 0.069, 0.042))
     }
     for i in 0..4u64 {
@@ -222,11 +222,11 @@ fn Scene.workbench(mut room: Scene, mut w: bxr.World) {
         k.cord(mut w, cord, v(0.0, 0.0, 0.025), v(bend, 0.026, 0.05), v(bend + to.x, to.y * 0.33, 0.022), to, 0.006, color, 18)
         k.b(mut w,p,v(-0.074+0.087*i.to_f32(),-0.263,0.088).add(to),v(0.027,0.018,0.024),INK,0.002)
         k.b(mut w,cord,to.add(v(0.0,0.0,0.015)),v(0.02,0.013,0.018),color,0.002)
-        room.bind(w, cord, WIRE, i.to_u32())
+        room.bind(w, cord, Binding.Wire, i.to_u32())
         room.mark(70+i.to_u32(), plug, v(0.074, 0.04, 0.059), true)
         // Matching free ends lie on the mat until their harness has been seated.
         let lead = k.group(mut w,room.work,v(-0.283+0.066*i.to_f32(),0.031,-0.233),rx(-0.58))
-        room.bind(w,lead,POWER_LEAD,i.to_u32())
+        room.bind(w,lead,Binding.PowerLead,i.to_u32())
         k.b(mut w,lead,ZERO,v(0.049,0.03,0.057),color,0.004)
         k.b(mut w,lead,v(0.0,0.0,-0.029),v(0.043,0.025,0.028),BLACK,0.002)
         k.b(mut w,lead,v(0.0,0.018,-0.005),v(0.023,0.009,0.038),SLATE,0.002)
@@ -239,7 +239,7 @@ fn Scene.workbench(mut room: Scene, mut w: bxr.World) {
     let power = k.group(mut w, p, v(0.243, 0.271, 0.141))
     k.disc(mut w, power, ZERO, 0.048, 0.021, BLACK, rx(HALF))
     let lamp = k.loop(mut w, power, v(0.0, 0.0, 0.012), 0.036, GREEN, rx(HALF), true)
-    room.bind(w, lamp, PC_LIGHT)
+    room.bind(w, lamp, Binding.PcLight)
     k.b(mut w, power, v(0.0, 0.011, 0.014), v(0.005, 0.019, 0.002), WHITE)
     room.mark(41, power, v(0.074, 0.065, 0.047))
     let tray = k.group(mut w, p, v(-0.435, -0.004, 0.071), ry(0.38))
@@ -250,7 +250,7 @@ fn Scene.workbench(mut room: Scene, mut w: bxr.World) {
         let y = 0.203 - i.to_f32() * 0.073
         let part = k.group(mut w, tray, v(0.0, y, 0.0))
         let rack = k.block(mut w, tray, v(0.0, y, -0.038), v(0.196, 0.067, 0.018), INK, 0.005)
-        room.bind(w, rack, TRAY, n)
+        room.bind(w, rack, Binding.Tray, n)
         let model = k.group(mut w, part, v(-0.034, 0.0, 0.0), if n == 2 { rz(HALF) } else { UNIT })
         room.trayModels[i]=model
         room.trayTags[i]=k.face(mut w,part,k.atlas,v(0.054,0.0,0.016),0.074,0.029,UNIT,0xffffff,(8+n).to_f32())
@@ -260,7 +260,6 @@ fn Scene.workbench(mut room: Scene, mut w: bxr.World) {
     }
 }
 
-const FAN_HALO: u32 = 61
 /// A small tray preview becomes the actual part in your hand. The label stays at the shelf.
 fn Scene.unfold(room: Scene, mut w: bxr.World, n: u32, amount: f32) {
     let i=n.to_u64()

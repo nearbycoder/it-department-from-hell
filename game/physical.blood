@@ -1,0 +1,597 @@
+/// Hands in the office. Fingers press, fists hold, tools work by being used, and whatever you let
+/// go of falls. Nothing here changes the shift directly. It all ends in the same numbered actions.
+namespace hell
+
+/// What a hand remembers from one frame to the next.
+@derive(Copy)
+struct Reach {
+    /// The button a fingertip is inside, and how long until it may press another.
+    poke: u32 = 0
+    wait: f32 = 0.0
+    /// The last thing a held tool worked on. It must leave before it works again.
+    spent: u32 = 0
+    work: f32 = 0.0
+    path: f32 = 0.0
+    last: math.Vec3 = ZERO
+    twist: math.Quat = UNIT
+    buzz: f32 = 0.0
+    menu: bool = false
+    buttons: u32 = 0
+    grumble: f32 = 0.0
+    /// Something to touch is close by.
+    near: bool = false
+}
+
+/// Something let go of. `then` acts when it has settled, so a dead part is seen to fall.
+@derive(Copy)
+struct Fall {
+    id: u32 = 0
+    index: u64 = 0
+    home: math.Vec3 = ZERO
+    turn: math.Quat = UNIT
+    scale: math.Vec3 = math.Vec3.ONE
+    at: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    speed: math.Vec3 = ZERO
+    spin: math.Vec3 = ZERO
+    age: f32 = 0.0
+    then: bool = false
+    back: f32 = 0.0
+    from: bxr.input.Pose = bxr.input.Pose.IDENTITY
+}
+
+fn Desk.hear(mut s: Desk, cue: u32) { s.cue = cue; s.cues += 1 }
+const CUE_RING: u32 = 1
+const CUE_WHOOSH: u32 = 2
+const CUE_PRINT: u32 = 3
+const CUE_THUD: u32 = 4
+const CUE_BUZZ: u32 = 5
+const CUE_TICK: u32 = 6
+const CUE_QUACK: u32 = 7
+const CUE_SIP: u32 = 8
+const CUE_HOIST: u32 = 9
+const CUE_LIFT: u32 = 10
+const CUE_DROP: u32 = 11
+const CUE_CLICK: u32 = 12
+const CUE_PICKUP: u32 = 13
+const CUE_HANGUP: u32 = 14
+
+fn capped(a: math.Vec3, most: f32) -> math.Vec3 { let n = a.length(); if n > most { a.scale(most / n) } else { a } }
+fn between(n: u32, a: u32, b: u32) -> bool { n >= a && n <= b }
+fn desk_toy(id: u32) -> bool { id == 31 || id == 33 || id == 39 || id == 40 || id == 161 || id == 162 }
+fn is_tool(id: u32) -> bool { between(id, 35, 38) }
+
+/// Things a hand can close around.
+fn Desk.holdable(s: Desk, id: u32) -> bool {
+    if desk_toy(id) || is_tool(id) || id == 3 || id == 5 || id == 10 || id == 44 || id == 45 { return true }
+    if between(id, 50, 56) { return true }
+    if between(id, 60, 66) { return s.installed[(id - 60).to_u64()] != 0 }
+    if between(id, 70, 73) { return (s.wires & bit(id - 70)) != 0 }
+    if between(id, 130, 132) || between(id, 140, 144) || between(id, 150, 153) || between(id, 170, 173) || between(id, 180, 182) { return true }
+    id == SLIP || between(id, STAMP_FIXED, STAMP_BOSS) || id == HANDSET || between(id, FLOPPY, FLOPPY + 2) || id == STICK || id == TIMECARD
+}
+/// Things a fingertip can press.
+fn pressable(id: u32) -> bool {
+    between(id, 7, 9) || id == 41 || between(id, 100, 107) || between(id, 114, 116) || between(id, 120, 122) || between(id, 133, 138)
+        || id == 160 || between(id, 21, 29) || between(id, 220, 304) || between(id, CALL_KEY, CALL_KEY + 2) || between(id, PANIC, PENDANT + 4)
+        || id == BILL || id == CHECK || id == WIPE || id == SKIP || between(id, TOGGLE, NODE + 2) || between(id, DESK_UP, FIT) || id == DOOR
+}
+/// Where a held thing belongs, how near counts, and whether pushing it in is enough.
+fn Desk.takes(s: Desk, item: u32, to: u32) -> f32 {
+    if between(item, 50, 56) && to == item + 10 { return if s.installed[(item - 50).to_u64()] != 0 { 0.0 } else if item == 50 { 0.12 } else { 0.085 } }
+    if between(item, 170, 173) && to == item - 100 { return 0.062 }
+    if between(item, 140, 144) && (between(to, 90, 94) || (to == 107 && s.broken == item - 139)) { return 0.066 }
+    if between(item, 150, 153) && between(to, 110, 113) { return 0.12 }
+    if item == 180 && to == 1 { return 0.066 }
+    if item == 181 && to == 6 { return 0.066 }
+    if item == 182 && to == 2 { return 0.066 }
+    if item == STICK && to == 11 { return 0.066 }
+    if item == 45 && to == 60 { return 0.24 }
+    if item == SLIP && to == TUBE { return 0.135 }
+    if item == HANDSET && to == CRADLE { return 0.12 }
+    if between(item, FLOPPY, FLOPPY + 2) && to == DRIVE { return 0.085 }
+    if item == TIMECARD && to == TIMECLOCK { return 0.105 }
+    0.0
+}
+/// Things that push home by themselves. A network lead passes other sockets on its way, so it only does
+/// so where it belongs. Anywhere else it has to be let go of.
+fn Desk.clicks_in(s: Desk, item: u32, to: u32) -> bool {
+    if between(item, 140, 144) && to != 107 { return to == 89 + s.route[(item - 140).to_u64()] }
+    item != 45 && item != HANDSET && !between(item, 150, 153)
+}
+/// How far something must come away before pulling it means anything.
+fn pulls(id: u32) -> f32 {
+    if between(id, 60, 66) || id == 131 { return 0.075 }
+    if between(id, 70, 73) || id == 3 || id == 132 || id == 130 { return 0.052 }
+    if id == 44 { return 0.10 }
+    0.0
+}
+
+@derive(Copy)
+struct Spot {
+    center: math.Vec3 = ZERO
+    rot: math.Quat = UNIT
+    half: math.Vec3 = ZERO
+}
+fn Scene.spot(r: Scene, w: bxr.World, i: u64) -> Spot {
+    let h = r.handles[i]
+    let rot = w.world_rot(h.root)
+    let scale = w.world_scale(h.root)
+    Spot { center: w.world_pos(h.root).add(rot.mul_vec3(h.at.mul(scale))), rot, half: h.half.mul(scale) }
+}
+fn Spot.gap(s: Spot, p: math.Vec3) -> f32 {
+    let d = s.rot.conjugate().mul_vec3(p.sub(s.center))
+    v(std.f32.max(0.0, d.x.abs() - s.half.x), std.f32.max(0.0, d.y.abs() - s.half.y), std.f32.max(0.0, d.z.abs() - s.half.z)).length()
+}
+fn Scene.present_here(r: Scene, w: bxr.World, s: Desk, i: u64) -> bool {
+    let h = r.handles[i]
+    let room = if s.station == 5 { 0 } else { s.station }
+    if h.desk != ALWAYS && h.desk != room { return false }
+    // The laptop is still wet when the puddle on top of it is gone.
+    let at = if h.id == 4 && (s.device & 24) == 8 { w.parent_of(h.root) ?? h.root } else { h.root }
+    enabled(s, h.id) && visible(w, at)
+}
+fn Scene.find(r: Scene, w: bxr.World, s: Desk, id: u32) -> Option<u64> {
+    if id == 0 { return .None }
+    for i in 0..r.handles.len() { if r.handles[i].id == id && r.present_here(w, s, i) { return .Some(i) } }
+    .None
+}
+
+enum Want { Hold, Press }
+/// The closest thing to a point that a hand could hold or press.
+fn Scene.nearest(r: Scene, w: bxr.World, s: Desk, p: math.Vec3, hold: bool, limit: f32, not_this: u32, or_this: u32) -> (u64, f32) {
+    let best = limit
+    let found: u64 = 100000
+    for i in 0..r.handles.len() {
+        let id = r.handles[i].id
+        if id == not_this || id == or_this { continue }
+        if hold { if !s.holdable(id) { continue } } else if !pressable(id) && id != 200 { continue }
+        if !r.present_here(w, s, i) { continue }
+        let spot = r.spot(w, i)
+        // Between two overlapping boxes, take the one whose middle is closer.
+        let d = spot.gap(p) + spot.center.distance(p) * 0.12
+        // What Bill is pointing at is easier to pick out of a crowd.
+        if hold && id == s.advice { d = std.f32.max(0.0, d - 0.025) }
+        if d < best { best = d; found = i }
+    }
+    (found, best)
+}
+fn Scene.pointed(r: Scene, w: bxr.World, s: Desk, a: bxr.interact.Actor, not_this: u32, or_this: u32) -> Target {
+    let hit = Target {}
+    let dir = a.aim.forward()
+    for i in 0..r.handles.len() {
+        let id = r.handles[i].id
+        if id == not_this || id == or_this || !(id == 200 || pressable(id) || s.holdable(id)) || !r.present_here(w, s, i) { continue }
+        let spot = r.spot(w, i)
+        let size = spot.half.add(math.Vec3.splat(if id == 200 { 0.0 } else { 0.007 }))
+        let far = bxr.interact.Shape.Box { half: size }.raycast(bxr.input.Pose { pos: spot.center, rot: spot.rot }, math.Vec3.ONE, a.aim.pos, dir) ?? 99.0
+        if far >= hit.length || far > 3.2 { continue }
+        hit = panel_point(Target { id, index: i, length: far, point: a.aim.pos.add(dir.scale(far)) }, spot)
+    }
+    hit
+}
+fn panel_point(t: Target, spot: Spot) -> Target {
+    let local = spot.rot.conjugate().mul_vec3(t.point.sub(spot.center))
+    let u = std.f32.clamp(0.5 + local.x / (2.0 * spot.half.x), 0.0, 1.0)
+    let y = std.f32.clamp(0.5 - local.y / (2.0 * spot.half.y), 0.0, 1.0)
+    Target { u: (u * 1000.0).to_u32(), v: (y * 1000.0).to_u32(), ..t }
+}
+
+/// Puts a child of anything at a place in the world.
+fn put(mut w: bxr.World, e: bxr.Entity, at: bxr.input.Pose) {
+    if w.parent_of(e) is .Some(p) {
+        let ps = w.world_scale(p)
+        let local = posing(w, p).relative(at)
+        w.set_pos(e, local.pos.mul(v(1.0 / ps.x, 1.0 / ps.y, 1.0 / ps.z)))
+        w.set_rot(e, local.rot)
+    } else {
+        w.set_pos(e, at.pos)
+        w.set_rot(e, at.rot)
+    }
+}
+
+/// How a tool or handset sits in the hand. Everything else stays the way it was picked up.
+fn grip_of(id: u32, hand: u64) -> Option<bxr.input.Pose> {
+    if id == 35 { return .Some(bxr.input.Pose { pos: v(0.0, 0.0, 0.045), rot: rx(HALF) }) }
+    if is_tool(id) { return .Some(bxr.input.Pose { pos: v(0.0, -0.006, -0.004), rot: rx(HALF) }) }
+    if id == HANDSET {
+        let side = bxr.input.side(hand)
+        return .Some(bxr.input.Pose { pos: v(-0.012 * side, 0.0, 0.012), rot: rz(-HALF * side) })
+    }
+    .None
+}
+
+fn Game.take(mut g: Game, mut w: bxr.World, i: u64, index: u64, far: bool) {
+    let item = g.scene.handles[index]
+    let id = item.id
+    if between(id, 60, 66) && g.desk.pcOn != 0 {
+        g.desk.say(4, 1)
+        w.haptic(i.to_u32(), 0.7, 90.0)
+        return
+    }
+    for n in 0..4u64 { if g.falls[n].id != 0 && (g.falls[n].id == id || g.falls[n].then) { g.settle(mut w, n) } }
+    let palm = g.hands.palms[i]
+    let hold = bxr.input.Pose { pos: palm.pinch, rot: palm.rot }
+    let e = item.root
+    let now = posing(w, e)
+    let rel = hold.relative(now)
+    if far {
+        // Pulled out of the air by its middle.
+        rel.pos = rel.rot.mul_vec3(item.at.mul(w.world_scale(e))).neg()
+    }
+    if grip_of(id, i) is .Some(way) { rel = way }
+    g.lifts[i] = Lift {
+        id, index, home: w.pos(e), turn: w.rot(e), scale: w.scale(e),
+        initial: now, origin: g.scene.spot(w, index).center, hold: rel, direct: !far
+    }
+    g.reach[i] = Reach { last: palm.pinch, twist: palm.rot, wait: 0.2, buttons: g.reach[i].buttons, menu: g.reach[i].menu, near: true }
+    g.desk.held = id
+    g.idle = 0.0
+    if between(id, 140, 144) && g.desk.source != id - 139 { g.desk.act(ACT_SOURCE, id - 140) }
+    g.desk.hear(if id == HANDSET { CUE_PICKUP } else { CUE_LIFT })
+    w.haptic(i.to_u32(), 0.35, 24.0)
+}
+
+fn Game.home(mut g: Game, mut w: bxr.World, index: u64, id: u32, at: math.Vec3, turn: math.Quat, scale: math.Vec3) {
+    let e = g.scene.handles[index].root
+    if between(id, 50, 56) { g.scene.unfold(mut w, id - 50, 0.0) }
+    w.set_pos(e, at)
+    w.set_rot(e, turn)
+    w.set_scale(e, scale)
+    g.scene.revision = 0
+}
+fn Game.settle(mut g: Game, mut w: bxr.World, n: u64) {
+    let f = g.falls[n]
+    if f.id == 0 { return }
+    g.falls[n] = Fall {}
+    let at = f.at.pos
+    g.home(mut w, f.index, f.id, f.home, f.turn, f.scale)
+    if !f.then { return }
+    if desk_toy(f.id) {
+        if at.x.abs() < 1.22 && at.z < -0.06 && at.z > -1.02 && f.id != 33 {
+            g.desk.act(ACT_PLACE, decor_id(f.id), ((std.f32.clamp(at.x, -1.2, 1.2) + 1.2) * 1000.0).to_u32(), (std.f32.clamp(-at.z, 0.1, 1.0) * 1000.0).to_u32())
+        }
+    } else { g.desk.pull_out(f.id) }
+}
+fn Desk.pull_out(mut s: Desk, id: u32) {
+    if between(id, 60, 66) { s.act(ACT_SLOT, id - 60) }
+    if between(id, 70, 73) { s.act(ACT_WIRE, id - 70) }
+    if id == 131 { s.act(ACT_CLEAR) }
+    if id == 132 { s.act(ACT_TONER) }
+    if id == 130 { s.act(ACT_HATCH) }
+    if id == 44 { s.act(ACT_GLASS) }
+    if id == 3 { s.act(ACT_DEVICE, 2) }
+}
+
+/// Puts a held thing where it belongs.
+fn Game.deliver(mut g: Game, mut w: bxr.World, i: u64, to: u32) {
+    let lift = g.lifts[i]
+    g.lifts[i] = Lift {}
+    g.desk.held = g.lifts[1 - i].id
+    let at = w.world_pos(g.scene.handles[lift.index].root)
+    g.home(mut w, lift.index, lift.id, lift.home, lift.turn, lift.scale)
+    g.reach[i].wait = 0.3
+    w.haptic(i.to_u32(), 0.75, 40.0)
+    let id = lift.id
+    if id == SLIP { g.send_slip(at); return }
+    if id == HANDSET { g.desk.onCall = 0; g.desk.hear(CUE_HANGUP); return }
+    if between(id, FLOPPY, FLOPPY + 2) { g.desk.hear(CUE_CLICK); g.desk.act(ACT_COMMAND, id - FLOPPY); return }
+    if id == STICK { g.desk.act(ACT_DEVICE, 10); return }
+    if id == TIMECARD { g.desk.hear(CUE_THUD); g.desk.act(ACT_LESSON, L_DONE); return }
+    if id == 45 { g.desk.act(ACT_GLASS); return }
+    g.desk.hear(CUE_CLICK)
+    g.desk.drop_target(id, Target { id: to }, at, true)
+}
+
+/// Every page of a shift leaves through the pneumatic tube.
+fn Game.send_slip(mut g: Game, at: math.Vec3) {
+    let s = g.desk
+    if s.stage == 0 && s.mark == 0 && s.verified == 0 {
+        g.desk.say(75, 1)
+        g.desk.hear(CUE_BUZZ)
+        return
+    }
+    g.scene.props.flying = 0.0
+    g.desk.hear(CUE_WHOOSH)
+    if s.stage == 0 { if s.mark == 1 { g.desk.act(ACT_SHORTCUT) } else { g.desk.act(ACT_CLOSE, 0) } }
+    else if s.stage == 4 && s.mode == MODE_CAREER { g.desk.act(ACT_RECOVER) }
+    else if s.stage >= 3 { g.desk.tablet = 1 }
+    else { g.desk.act(ACT_NEXT) }
+    g.desk.mark = 0
+}
+
+fn Game.let_go(mut g: Game, mut w: bxr.World, i: u64, thrown: math.Vec3, spin: math.Vec3) {
+    let lift = g.lifts[i]
+    if lift.id == 0 { return }
+    let id = lift.id
+    let here = g.scene.spot(w, lift.index).center
+    let (to, near) = g.scene.receiver(w, g.desk, id, here)
+    if to != 0 && near < 1.0 { g.deliver(mut w, i, to); return }
+    let e = g.scene.handles[lift.index].root
+    let away = here.distance(lift.origin)
+    let need = pulls(id)
+    g.lifts[i] = Lift {}
+    g.reach[i].wait = 0.25
+    g.desk.held = g.lifts[1 - i].id
+    if id == HANDSET { g.desk.onCall = 0; g.desk.hear(CUE_HANGUP) }
+    let snap = away < 0.035 || (need > 0.0 && away < need) || id == 130 || id == 44 || id == 3
+    if snap || g.desk.peer {
+        g.home(mut w, lift.index, id, lift.home, lift.turn, lift.scale)
+        if need > 0.0 && away >= need { g.desk.pull_out(id) }
+        return
+    }
+    for n in 0..4u64 {
+        if g.falls[n].id != 0 { continue }
+        g.falls[n] = Fall {
+            id, index: lift.index, home: lift.home, turn: lift.turn, scale: lift.scale, at: posing(w, e),
+            speed: capped(thrown, 4.5), spin: capped(spin, 14.0), then: need > 0.0 || desk_toy(id)
+        }
+        return
+    }
+    g.home(mut w, lift.index, id, lift.home, lift.turn, lift.scale)
+}
+
+fn Game.gravity(mut g: Game, mut w: bxr.World, dt: f32) {
+    let top = table_height(g.desk)
+    for n in 0..4u64 {
+        let f = g.falls[n]
+        if f.id == 0 { continue }
+        let item = g.scene.handles[f.index]
+        let size = item.half.mul(f.scale)
+        let rest = std.f32.max(0.008, if desk_toy(f.id) { 0.0 } else { std.f32.min(size.x, std.f32.min(size.y, size.z)) })
+        f.age += dt
+        if f.back > 0.0 || f.age > 1.15 {
+            // Nobody has time to look for a screwdriver under the desk.
+            if f.back == 0.0 { f.from = f.at }
+            f.back += dt * 3.2
+            if f.then || f.back >= 1.0 { g.falls[n] = f; g.settle(mut w, n); continue }
+            let p = w.parent_of(item.root)
+            let goal = if p is .Some(e) { posing(w, e).compose(bxr.input.Pose { pos: f.home.mul(w.world_scale(e)), rot: f.turn }) } else { f.from }
+            let t = f.back * f.back * (3.0 - 2.0 * f.back)
+            f.at = bxr.input.Pose { pos: f.from.pos.lerp(goal.pos, t).add(v(0.0, 0.10 * std.f32.sin(t * 3.14), 0.0)), rot: f.from.rot.nlerp(goal.rot, t) }
+        } else {
+            f.speed.y -= 9.0 * dt
+            f.at.pos = f.at.pos.add(f.speed.scale(dt))
+            let turn = f.spin.length() * dt
+            if turn > 0.0001 { f.at.rot = math.Quat.from_axis_angle(f.spin.normalize_or_zero(), turn).mul(f.at.rot) }
+            let p = f.at.pos
+            let on_desk = p.x.abs() < 1.33 && p.z < -0.012 && p.z > -1.09 && p.y > top - 0.14
+            let floor = (if on_desk { top } else { 0.0 }) + rest
+            if p.y < floor {
+                if f.speed.y < -0.5 { g.desk.hear(CUE_DROP) }
+                f.at.pos.y = floor
+                f.speed = v(f.speed.x * 0.45, if f.speed.y < -0.6 { f.speed.y * -0.28 } else { 0.0 }, f.speed.z * 0.45)
+                f.spin = f.spin.scale(0.42)
+                if desk_toy(f.id) {
+                    // Mugs and ducks land the right way up. It is that sort of office.
+                    let up = f.at.rot.mul_vec3(math.Vec3.Y)
+                    f.at.rot = math.Quat.from_rotation_arc(up, math.Vec3.Y).mul(f.at.rot)
+                    f.spin = ZERO
+                }
+            }
+        }
+        put(mut w, item.root, f.at)
+        if between(f.id, 140, 144) { g.follow_cable(mut w, f.id) }
+        g.falls[n] = f
+    }
+}
+fn Game.follow_cable(mut g: Game, mut w: bxr.World, id: u32) {
+    let e = g.scene.find(w, g.desk, id) ?? return
+    let at = w.pos(g.scene.handles[e].root)
+    for cable in g.scene.live {
+        if cable.kind == Binding.Cable && cable.index / LINKS == id - 140 { cable_link(mut w, cable, g.desk, at, true) }
+    }
+}
+
+/// The socket a held thing is over: which, and how far off as a share of its reach.
+fn Scene.receiver(r: Scene, w: bxr.World, s: Desk, item: u32, at: math.Vec3) -> (u32, f32) {
+    let best: f32 = 1.0
+    let found: u32 = 0
+    for i in 0..r.handles.len() {
+        let to = r.handles[i].id
+        let reach = s.takes(item, to)
+        if reach == 0.0 || !r.present_here(w, s, i) { continue }
+        let d = r.spot(w, i).center.distance(at) / reach
+        if d < best { best = d; found = to }
+    }
+    (found, best)
+}
+
+fn Game.bring(mut g: Game, mut w: bxr.World, i: u64, a: bxr.interact.Actor, f: bxr.input.Frame) {
+    let lift = g.lifts[i]
+    let item = g.scene.handles[lift.index]
+    let e = item.root
+    let palm = g.hands.palms[i]
+    lift.age += f.dt
+    lift.gap = 0.0
+    let ease = std.f32.min(1.0, lift.age / (if lift.direct { 0.13 } else { 0.24 }))
+    let smooth = ease * ease * (3.0 - 2.0 * ease)
+    let goal = bxr.input.Pose { pos: palm.pinch, rot: palm.rot }.compose(lift.hold)
+    let at = bxr.input.Pose { pos: lift.initial.pos.lerp(goal.pos, smooth), rot: lift.initial.rot.nlerp(goal.rot, smooth) }
+    if between(lift.id, 50, 56) { g.scene.unfold(mut w, lift.id - 50, smooth) }
+    if lift.id == 45 { w.set_scale(e, lift.scale.scale(1.0 + 0.31 * smooth)) }
+    let center = at.pos.add(at.rot.mul_vec3(item.at.mul(w.world_scale(e))))
+    if center.distance(lift.origin) > 0.03 { lift.moved = true }
+    let (to, near) = g.scene.receiver(w, g.desk, lift.id, center)
+    if to != 0 && lift.moved && lift.age > 0.25 {
+        let socket = g.scene.spot(w, g.scene.find(w, g.desk, to) ?? lift.index)
+        if near < 0.42 && g.desk.clicks_in(lift.id, to) && lift.age > 0.45 {
+            g.lifts[i] = lift
+            put(mut w, e, at)
+            g.deliver(mut w, i, to)
+            return
+        }
+        let pull = std.f32.min(0.82, (1.0 - near) * 1.5)
+        at.pos = at.pos.add(socket.center.sub(center).scale(pull * pull))
+        if g.reach[i].poke != to { g.reach[i].poke = to; w.haptic(i.to_u32(), 0.22, 16.0) }
+    } else { g.reach[i].poke = 0 }
+    put(mut w, e, at)
+    if between(lift.id, 140, 144) { g.follow_cable(mut w, lift.id) }
+    g.lifts[i] = lift
+    g.wield(mut w, i, at, f)
+    // A hatch comes open as soon as it is pulled.
+    if lift.id == 130 && center.distance(lift.origin) > pulls(130) {
+        g.lifts[i] = Lift {}
+        g.desk.held = g.lifts[1 - i].id
+        g.home(mut w, lift.index, lift.id, lift.home, lift.turn, lift.scale)
+        g.desk.pull_out(130)
+    }
+}
+
+/// A finger on a button.
+fn Game.press(mut g: Game, mut w: bxr.World, i: u64, h: Target) {
+    let id = h.id
+    let s = g.desk
+    g.idle = 0.0
+    w.haptic(i.to_u32(), 0.55, 24.0)
+    if !s.permits(id) { g.refuse(mut w, i); return }
+    if g.adjust(id) { return }
+    if between(id, CALL_KEY, CALL_KEY + 2) {
+        if s.stage != 0 { return }
+        if s.onCall == 0 { g.desk.onCall = 2 }
+        g.speaker = 9.0
+        g.desk.hear(CUE_CLICK)
+        let n = id - CALL_KEY
+        g.desk.act(ACT_DIALOGUE, if s.verified == 1 { n + 3 } else { (n + 1) % 3 })
+        return
+    }
+    if id == PANIC { g.smash(mut w); return }
+    if between(id, PENDANT, PENDANT + 4) {
+        let n = id - PENDANT
+        g.desk.hear(CUE_CLICK)
+        g.desk.act(ACT_STATION, if n == 0 && job_station(s.job) == 5 && s.stage == 0 && !s.free_build() { 5 } else { n })
+        return
+    }
+    if id == BILL {
+        g.desk.hear(CUE_QUACK)
+        g.scene.props.poked = 0.0
+        if s.mode == MODE_TRAINING && s.lesson != 0 { if s.lesson == L_BILL || s.lesson == L_WALK || s.lesson == L_RETURN { g.desk.act(ACT_LESSON, s.lesson + 1) } }
+        else if s.stage == 0 { g.desk.act(ACT_HINT) }
+        return
+    }
+    if id == SKIP { g.desk.hear(CUE_CLICK); g.desk.act(ACT_LESSON, L_DONE); return }
+    if id == CHECK { g.desk.act(ACT_PROCESS, 7); return }
+    if id == WIPE { g.desk.act(ACT_PROCESS, 6); return }
+    if between(id, NODE, NODE + 2) { g.desk.act(ACT_CONFIG, id - NODE); return }
+    if between(id, TOGGLE, TOGGLE + 5) {
+        let n = id - TOGGLE
+        g.desk.hear(CUE_CLICK)
+        if apparatus(s.job) == LAB_CAPACITY {
+            if n == 0 { g.desk.act(ACT_PROCESS, 9, std.num.max(1, minus(s.cap, 1))) }
+            if n == 1 { g.desk.act(ACT_PROCESS, 9, s.cap + 1) }
+            if n == 2 { g.desk.act(ACT_PROCESS, 8, std.num.max(1, minus(s.replicas, 1))) }
+            if n == 3 { g.desk.act(ACT_PROCESS, 8, s.replicas + 1) }
+        } else { g.desk.act(ACT_PROCESS, n) }
+        return
+    }
+    g.desk.touch(id, h)
+    // Nobody powers up a repair without watching it boot.
+    if id == 41 && g.desk.pcOn == 1 && g.desk.boot == 0 { g.desk.act(ACT_BENCH) }
+}
+fn Game.smash(mut g: Game, mut w: bxr.World) {
+    for i in 0..2u32 { w.haptic(i, 1.0, 140.0) }
+    g.desk.hear(CUE_THUD)
+    let s = g.desk
+    if s.disasters == 0 { g.desk.say(66, 1); return }
+    g.desk.act(ACT_CONTAIN, s.lastDisaster, if s.cash >= 25 && s.chill == 0 { 1 } else { 2 })
+}
+fn Game.refuse(mut g: Game, mut w: bxr.World, i: u64) {
+    if g.reach[i].grumble > 0.0 { return }
+    g.reach[i].grumble = 1.4
+    g.desk.say(156, 0)
+    g.desk.hear(CUE_BUZZ)
+    w.haptic(i.to_u32(), 0.6, 110.0)
+}
+
+fn Game.vr_hands(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, moved: bool) {
+    let actors = bxr.interact.actors(g.tracker, f)
+    g.desk.hovering = 0
+    for i in 0..2u64 {
+        let a = actors[i]
+        let palm = g.hands.palms[i]
+        g.reach[i].wait = std.f32.max(0.0, g.reach[i].wait - f.dt)
+        g.reach[i].buzz = std.f32.max(0.0, g.reach[i].buzz - f.dt)
+        g.reach[i].grumble = std.f32.max(0.0, g.reach[i].grumble - f.dt)
+        g.hands.point[i] = false
+        g.hands.full[i] = g.lifts[i].id != 0
+        if moved || !a.active || !palm.live || g.loco.busy[i] {
+            g.hands.beams[i].hide(mut w)
+            if g.lifts[i].id != 0 {
+                g.lifts[i].gap += f.dt
+                if g.lifts[i].gap > 0.5 { g.let_go(mut w, i, ZERO, ZERO) }
+            }
+            continue
+        }
+        let s = g.tracker.hands[i]
+        let buttons = f.hands[i].buttons
+        let tapped = buttons & ~g.reach[i].buttons
+        g.reach[i].buttons = buttons
+        if !palm.bare && (tapped & bxr.abi.BTN_SECONDARY) != 0 { g.desk.act(ACT_RECENTER) }
+        let menu = palm.bare && s.menu.held
+        if (!palm.bare && (tapped & bxr.abi.BTN_PRIMARY) != 0) || (menu && !g.reach[i].menu) { g.turn_tablet(mut w, i) }
+        g.reach[i].menu = menu
+        let held = a.select.held || a.grab.held
+        if g.lifts[i].id != 0 {
+            g.hands.beams[i].hide(mut w)
+            if !held { g.let_go(mut w, i, s.velocity, s.spin) } else { g.bring(mut w, i, a, f) }
+            continue
+        }
+        let other = g.lifts[1 - i].id
+        let down = a.select.down || a.grab.down
+        // The world stops while paused. The tablet does not.
+        let paused = f.menu_open
+        let (button, off) = g.scene.nearest(w, g.desk, palm.tip, false, 0.12, other, 0)
+        let (thing, gap) = g.scene.nearest(w, g.desk, palm.pinch, true, 0.24, other, 0)
+        g.reach[i].near = (button < 100000 && off < 0.09) || (thing < 100000 && gap < 0.09)
+        let by_button = button < 100000 && off < 0.10 && (!paused || g.scene.handles[button].id == 200)
+        if by_button {
+            let id = g.scene.handles[button].id
+            let spot = g.scene.spot(w, button)
+            let deep = if id == 200 { Spot { half: v(spot.half.x, spot.half.y, 0.011), ..spot } } else { spot }
+            let inside = deep.gap(palm.tip) <= 0.001
+            g.hands.point[i] = off < 0.085 && gap > 0.028
+            if off < 0.055 { g.desk.hovering = id }
+            // The button goes up and down with the desk, so a held finger gets some slack.
+            let again = g.reach[i].poke == id && held_down(id) && g.reach[i].wait == 0.0 && deep.gap(palm.tip) < 0.035
+            if again {
+                g.press(mut w, i, Target { id, index: button, point: palm.tip, direct: true })
+                g.reach[i].wait = 0.11
+            } else if inside && g.reach[i].poke != id {
+                if g.reach[i].wait == 0.0 && !a.grab.held {
+                    let h = panel_point(Target { id, index: button, point: palm.tip, direct: true }, spot)
+                    if id == 200 { g.desk.screenU = h.u; g.desk.screenV = h.v }
+                    g.press(mut w, i, h)
+                    g.reach[i].wait = if held_down(id) { 0.42 } else { 0.18 }
+                }
+                g.reach[i].poke = id
+            } else if g.reach[i].poke == id && deep.gap(palm.tip) > (if held_down(id) { 0.035 } else { 0.009 }) { g.reach[i].poke = 0 }
+        } else { g.reach[i].poke = 0 }
+        let close = thing < 100000 && gap < 0.062 && !paused
+        if close {
+            g.desk.hovering = g.scene.handles[thing].id
+            g.hands.beams[i].hide(mut w)
+            if down {
+                if g.desk.permits(g.scene.handles[thing].id) { g.take(mut w, i, thing, false) } else { g.refuse(mut w, i) }
+            }
+            continue
+        }
+        if (by_button && off < 0.075) || (thing < 100000 && gap < 0.13) { g.hands.beams[i].hide(mut w); continue }
+        // Far away things come when they are pointed at, so nobody has to leave the chair.
+        let h = g.scene.pointed(w, g.desk, a, other, 0)
+        if paused && h.id != 200 { h = Target {} }
+        if h.id == 0 || h.length < 0.12 { g.hands.beams[i].hide(mut w); continue }
+        g.desk.hovering = h.id
+        if h.id == 200 { g.desk.screenU = h.u; g.desk.screenV = h.v }
+        g.hands.beams[i].show(mut w, f.head.pos, a.aim.pos, h.point, a.aim.forward().neg(), if held { tint(GREEN) } else { tint(WHITE) }, held)
+        if down {
+            if g.desk.holdable(h.id) {
+                if g.desk.permits(h.id) { g.take(mut w, i, h.index, true) } else { g.refuse(mut w, i) }
+            } else if a.select.down { g.press(mut w, i, h) }
+        }
+    }
+}
+fn Game.turn_tablet(mut g: Game, mut w: bxr.World, i: u64) {
+    if !g.desk.permits(200) { g.refuse(mut w, i); return }
+    g.desk.tablet = 1 - g.desk.tablet
+    g.desk.hear(if g.desk.tablet == 1 { CUE_LIFT } else { CUE_DROP })
+    w.haptic(i.to_u32(), 0.4, 30.0)
+}

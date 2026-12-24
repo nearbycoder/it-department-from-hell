@@ -101,7 +101,7 @@ pub fn World.finish(
     let view = sight(f)
     let planes = view.eye
     for t in mut w.scratch.tally { t = Tally {} }
-    let seen = cull(view, w.pos, w.reach, w.group, w.used, mut w.scratch.seen, mut w.scratch.tally)
+    let seen = cull(view, w.shade, w.pos, w.reach, w.group, w.used, mut w.scratch.seen, mut w.scratch.tally)
     let pen = Pen {
         n: 0, draws: 0, triangles: 0, drawn: 0
         max_inst: inst.len / bxr.abi.INSTANCE_STRIDE
@@ -169,20 +169,20 @@ priv fn inside4(p: [f32; 24], x: simd<f32, 4>, y: simd<f32, 4>, z: simd<f32, 4>)
 
 /// Lists the slots whose sphere touches the view and tallies them by group.
 priv fn cull(
-    view: Sight, pos: [math.Vec3], reach: [f32], group: [u32], used: u64,
+    view: Sight, slack: f32, pos: [math.Vec3], reach: [f32], group: [u32], used: u64,
     mut seen: [u32], mut tally: [Tally],
 ) -> u64 {
     // Two copies of the loop, so that one eye's worth of work doesn't pay for asking about two.
     if view.apart {
-        cull_as(view.eye, view.other, true, pos, reach, group, used, mut seen, mut tally)
+        cull_as(view.eye, view.other, true, slack, pos, reach, group, used, mut seen, mut tally)
     } else {
-        cull_as(view.eye, view.other, false, pos, reach, group, used, mut seen, mut tally)
+        cull_as(view.eye, view.other, false, slack, pos, reach, group, used, mut seen, mut tally)
     }
 }
 
 @inline(always) @overflow(wrap)
 priv fn cull_as(
-    planes: [f32; 24], other: [f32; 24], apart: bool,
+    planes: [f32; 24], other: [f32; 24], apart: bool, slack: f32,
     pos: [math.Vec3], reach: [f32], group: [u32], used: u64,
     mut seen: [u32], mut tally: [Tally],
 ) -> u64 {
@@ -199,7 +199,7 @@ priv fn cull_as(
         let r = std.simd.f32x4.load_slice(reach, i)
         let worst = inside4(planes, x, y, z)
         if apart { worst = worst.max(inside4(other, x, y, z)) }
-        let bits = (worst.add(r) >= std.simd.f32x4.splat(0.0)).bitmask()
+        let bits = (worst.add(r) >= std.simd.f32x4.splat(-slack)).bitmask()
         let at = i.to_u32()
         seen[n] = at
         n += (bits & 1).to_u64()

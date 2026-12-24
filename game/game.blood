@@ -18,6 +18,7 @@ struct Lift {
     moved: bool = false
     age: f32 = 0.0
     gap: f32 = 0.0
+    hold: bxr.input.Pose = bxr.input.Pose.IDENTITY
 }
 pub struct Game {
     desk: Desk
@@ -26,10 +27,21 @@ pub struct Game {
     hands: Hands
     loco: bxr.interact.Locomotion
     lifts: [Lift;2] = [Lift {};2]
-    pressed: [u32;2] = [0;2]
     seconds_left: f32 = 0.0
     calibrated: u32 = 0
     headset: bool = false
+    reach: [Reach;2] = [Reach {};2]
+    falls: [Fall;4] = [Fall {};4]
+    speaker: f32 = 0.0
+    ring: f32 = 0.0
+    idle: f32 = 0.0
+    serial: u32 = 0
+    /// Eye height above the player's own floor, the offset last applied, and the longest stretch seen.
+    eyes: f32 = 1.2
+    stature: u32 = 20
+    span: f32 = 0.0
+    /// Whose walls the player is kept out of.
+    walled: u32 = 9
 }
 
 pub fn setup(mut w: bxr.World) -> Game {
@@ -41,28 +53,27 @@ pub fn setup(mut w: bxr.World) -> Game {
     loco.on_page = false
     loco.run.on = false
     loco.hint.on = false
-    loco.teleport.ground.push(bxr.interact.Ground { center: v(0.0,0.0,0.14), half: math.Vec2.new(3.48,3.07) })
-    loco.teleport.walls.push(math.Aabb.new(v(-1.39,0.0,-1.11),v(1.39,1.21,-0.033)))
-    loco.teleport.walls.push(math.Aabb.new(v(-3.24,0.0,-2.8),v(3.24,2.5,-1.75)))
+    loco.teleport.ground.push(bxr.interact.Ground { center: v(0.0,0.0,-0.03), half: math.Vec2.new(3.56,3.34) })
     let hands = Hands.new(mut w,look,scene.k)
     Game { desk: s, scene, tracker: bxr.input.Tracker.new(), loco, hands }
 }
 
-/// Called on entry and explicit recenter. Never move the head in response to a ticket or an event.
-fn Game.calibration(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
-    let vr = f.mode == bxr.abi.MODE_VR
-    if !vr {
-        if g.headset { w.rig = bxr.input.Rig {}; g.headset = false }
-        return
+/// Everything in a hand or in the air goes home. Used when the shift changes under it.
+fn Game.put_back(mut g: Game, mut w: bxr.World) {
+    for i in 0..2u64 {
+        let lift = g.lifts[i]
+        if lift.id==0 { continue }
+        g.lifts[i] = Lift {}
+        g.home(mut w,lift.index,lift.id,lift.home,lift.turn,lift.scale)
     }
-    if !g.headset || g.calibrated != g.desk.calibrate {
-        g.headset = true
-        g.calibrated = g.desk.calibrate
-        w.rig = bxr.input.Rig {}
-        let ground = if g.desk.movement==3 { 1.26 - f.head.pos.y } else { 0.0 }
-        w.rig.stand(f.head,v(0.0,ground,0.135),0.0)
-        g.scene.revision = 0
+    for i in 0..4u64 {
+        let fall = g.falls[i]
+        if fall.id==0 { continue }
+        g.falls[i] = Fall {}
+        g.home(mut w,fall.index,fall.id,fall.home,fall.turn,fall.scale)
     }
+    g.desk.held = 0
+    g.hands.wear(2, mut w, Palm {})
 }
 
 fn Game.pick_up(mut g: Game, w: bxr.World, a: bxr.interact.Actor, h: Target) {
@@ -126,7 +137,7 @@ fn Game.carry(mut g: Game, mut w: bxr.World, a: bxr.interact.Actor, f: bxr.input
     w.set_scale(e,lift.scale.scale(scale))
     if lift.id>=140 && lift.id<=144 {
         for cable in g.scene.live {
-            if cable.kind==CABLE && cable.index/LINKS==lift.id-140 {
+            if cable.kind==Binding.Cable && cable.index/LINKS==lift.id-140 {
                 cable_link(mut w,cable,g.desk,w.pos(e),true)
             }
         }
@@ -144,18 +155,31 @@ fn Game.carry(mut g: Game, mut w: bxr.World, a: bxr.interact.Actor, f: bxr.input
     g.lifts[i]=lift
 }
 
-fn Game.inputs(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+fn Game.inputs(mut g: Game, mut w: bxr.World, seen: bxr.input.Frame) {
+    let vr = seen.mode==bxr.abi.MODE_VR
+    let f = if vr { g.stretched(seen) } else { seen }
     g.tracker.update(f)
-    let vr = f.mode==bxr.abi.MODE_VR
-    let actors = bxr.interact.actors(g.tracker,f)
-    for i in 0..2u64 { g.loco.mute[i] = g.lifts[i].id!=0 }
-    g.loco.settings = bxr.interact.Settings.from_numbers(g.desk.movement.to_f32(),g.desk.turn.to_f32(),1.15,1.0,0.0)
+    if g.walled != g.desk.room { g.walled = g.desk.room; g.loco.teleport.walls = Scene.barriers(g.desk.room) }
+    // A hand that is busy with something on the desk is not asking to go anywhere.
+    for i in 0..2u64 { g.loco.mute[i] = g.lifts[i].id!=0 || g.reach[i].near }
+    g.loco.settings = bxr.interact.Settings.from_numbers(g.desk.movement.to_f32(),g.desk.turn.to_f32(),1.55,1.0,0.0)
     let moved = g.loco.step(mut w,g.tracker,f)
-    g.hands.draw(mut w,g.tracker,f)
+    g.hands.pose(g.tracker,f)
+    if vr {
+        g.vr_hands(mut w,f,moved.jumped)
+        g.gravity(mut w,f.dt)
+        g.teach(mut w,f)
+        if g.scene.props.noise!=0 { g.desk.hear(g.scene.props.noise); g.scene.props.noise=0 }
+        g.hands.draw(mut w)
+        g.scene.strap(mut w,g.hands,g.desk)
+        return
+    }
+    g.hands.draw(mut w)
+    let actors = bxr.interact.actors(g.tracker,f)
     g.desk.hovering=0
     for i in 0..2u64 {
         let a = actors[i]
-        if moved.jumped || !a.active || (i==0 && !vr) || g.loco.busy[i] {
+        if moved.jumped || !a.active || i==0 || g.loco.busy[i] {
             g.hands.beams[i].hide(mut w)
             if g.lifts[i].id!=0 {
                 g.lifts[i].gap+=f.dt
@@ -174,15 +198,8 @@ fn Game.inputs(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
                 g.desk.screenU=h.u
                 g.desk.screenV=h.v
             }
-            if vr && !h.direct {
-                let color = if held { tint(GREEN) } else { tint(WHITE) }
-                g.hands.beams[i].show(mut w,f.head.pos,a.aim.pos,h.point,a.aim.forward().neg(),color,held)
-            } else { g.hands.beams[i].hide(mut w) }
-        } else { g.hands.beams[i].hide(mut w) }
-        let buttons = f.hands[i].buttons
-        if vr && (buttons & bxr.abi.BTN_SECONDARY)!=0 && (g.pressed[i] & bxr.abi.BTN_SECONDARY)==0 { g.desk.act(ACT_RECENTER) }
-        if vr && !f.menu_open && (buttons & bxr.abi.BTN_PRIMARY)!=0 && (g.pressed[i] & bxr.abi.BTN_PRIMARY)==0 { g.desk.focus_panel(32,h) }
-        g.pressed[i]=buttons
+        }
+        g.hands.beams[i].hide(mut w)
         if g.lifts[i].id!=0 {
             if !held { g.release(mut w,i,h,true) }
             else { g.carry(mut w,a,f,h) }
@@ -194,7 +211,6 @@ fn Game.inputs(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
             } else {
                 g.desk.touch(h.id,h)
             }
-            if vr { w.haptic(a.hand,0.27,26.0) }
         }
     }
 }
@@ -207,6 +223,7 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         g.desk.tick()
     }
     g.scene.present(mut w,g.desk,f)
+    g.scene.perform(mut w,g.desk,f)
     if f.view_count>0 {
         g.inputs(mut w,f)
         g.scene.point_to(mut w,g.desk,f)

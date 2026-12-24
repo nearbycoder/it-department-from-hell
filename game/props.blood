@@ -1,0 +1,178 @@
+/// The moving parts of the paperwork: printing, posting, ringing, hovering and hoisting.
+namespace hell
+
+/// Left and right swap for a left-handed desk. A mirrored turn keeps its X and flips the rest.
+fn mirrored(q: math.Quat) -> math.Quat { math.Quat.from_xyzw(q.x, -q.y, -q.z, q.w) }
+/// Where the desk's own things stand in a headset, within an arm's reach.
+fn within_reach(n: u32) -> Option<(math.Vec3, math.Quat)> {
+    if n == 0 { return .Some((v(0.395, 0.011, -0.135), ry(-0.5))) }
+    if n == 2 { return .Some((v(0.560, 0.011, -0.345), ry(-0.62))) }
+    if n == 3 { return .Some((v(0.835, 0.011, -0.430), ry(-0.9))) }
+    if n == 4 { return .Some((v(-0.905, 0.011, -0.330), ry(0.9))) }
+    .None
+}
+fn smooth(t: f32) -> f32 { let c = std.f32.clamp(t, 0.0, 1.0); c * c * (3.0 - 2.0 * c) }
+
+/// Runs once a frame after the scene has been bound to the desk.
+fn Scene.perform(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
+    let vr = f.mode == bxr.abi.MODE_VR
+    let p = r.props
+    w.set_shown(p.office, vr)
+    w.set_shown(p.bill, vr)
+    w.set_shown(r.pad, vr && (s.tablet == 1 || f.menu_open))
+    if !vr {
+        for e in [p.card, p.watch, p.deck, p.spot] { w.set_shown(e, false) }
+        w.set_shown(p.keys, true)
+        w.set_shown(p.mouse, true)
+        return
+    }
+    let height = table_height(s)
+    let dt = f.dt
+    p.printing += dt
+    p.flying += dt
+    p.arriving += dt
+    p.poked += dt
+    p.inked += dt
+
+    // Paper.
+    let page = s.page()
+    if p.page != page && !(s.mode == MODE_TRAINING && s.lesson < L_TICKET && s.lesson != 0) { p.page = page; p.printing = if p.flying < 0.6 { -0.75 } else { -0.05 } }
+    if p.printing > 0.0 && p.printing - dt <= 0.0 { p.noise = CUE_PRINT }
+    let out = p.page == page && p.printing > 0.0
+    w.set_shown(p.slip, out && !s.free_build())
+    if out && s.held != SLIP && p.printing < 1.1 {
+        let t = smooth(p.printing / 0.95)
+        w.set_pos(p.slip, v(0.0, 0.0032 + 0.006 * (1.0 - t), 0.006 - 0.148 * (1.0 - t)))
+        w.set_scale(p.slip, v(1.0, 1.0, 0.04 + 0.96 * t))
+        w.set_pos(p.slip, v(0.0, 0.0036, -0.127 + 0.133 * t))
+    }
+    w.set_shown(p.courier, p.flying < 0.8)
+    if p.flying < 0.8 {
+        let t = p.flying / 0.8
+        w.set_pos(p.courier, w.pos(p.tube).add(v(0.0, 0.16 + t * t * 2.4, 0.0)))
+    }
+
+    // Phone.
+    let ringing = s.ringing()
+    let shake = if ringing && s.comfort == 0 { std.f32.sin(r.phase * 74.0) * 0.045 * flag((r.phase * 1.3).to_u32() % 2 == 0).to_f32() } else { 0.0 }
+    if s.held != HANDSET { w.set_rot(p.handset, rz(shake)) }
+    w.set_color(p.lamp, tint(if ringing { if (r.phase * 5.0).to_u32() % 2 == 0 { RED } else { 0x401008 } } else if s.onCall != 0 { GREEN } else { 0x33281a }))
+
+    // Alarm. It turns, it does not strobe.
+    let alarm = s.disasters != 0 && (s.chill == 0 || s.mode == MODE_TRAINING)
+    w.set_color(p.beacon, tint(if alarm { RED } else { 0x4a1512 }))
+    w.set_shown(p.beam, alarm)
+    if alarm {
+        let glow = 0.6 + 0.4 * std.f32.sin(r.phase * 3.4)
+        w.set_scale(p.beam, v(0.50 * glow + 0.12, 0.30 * glow + 0.08, 1.0))
+    }
+
+    // The hoist lowers whichever machine was asked for.
+    let station = if s.station == 5 { 0 } else { s.station }
+    if p.station != station {
+        if p.station != 99 { p.arriving = 0.0; p.noise = CUE_HOIST }
+        p.station = station
+    }
+    let drop = if p.arriving < 1.25 { let t = p.arriving / 1.25; let u = 1.0 - t; u * u * 1.5 - 0.014 * std.f32.sin(t * 3.14 * 3.0) * u } else { 0.0 }
+    w.set_pos(r.stations[station.to_u64()], r.berths[station.to_u64()].add(v(0.0, drop, 0.0)))
+    w.set_shown(p.hook, p.arriving < 1.25)
+    w.set_pos(p.hook, v(0.0, drop + 0.62, -0.60))
+
+    // The tablet comes to you.
+    let side: f32 = if s.lefty == 1 { -1.0 } else { 1.0 }
+    let pad = v(side * 0.50, height + 0.31, -0.22)
+    let eye = f.head.pos
+    // Reading matter faces the chair, not every nod of the head.
+    let chair = v(0.0, height + 0.46, 0.05)
+    // Wandering off is a matter of distance, with some slack so that nothing flickers at the edge.
+    p.roam = strayed(f) > (if p.roam { 0.62 } else { 0.86 })
+    let turn = ry(bxr.input.heading(f.head))
+    let ahead = turn.mul_vec3(v(0.0, 0.0, -1.0))
+    let right = turn.mul_vec3(math.Vec3.X)
+    if s.tablet == 1 && !p.padOut {
+        let at = eye.add(ahead.scale(0.52)).add(right.scale(side * 0.10)).sub(v(0.0, 0.24, 0.0))
+        p.pad = bxr.input.Pose { pos: at, rot: bxr.input.look_along(at.sub(eye)) }
+    }
+    p.padOut = s.tablet == 1
+    let place = if p.roam { p.pad } else { bxr.input.Pose { pos: pad, rot: bxr.input.look_along(pad.sub(chair)) } }
+    w.set_pos(r.pad, place.pos.sub(w.pos(r.table)))
+    w.set_rot(r.pad, place.rot)
+    w.set_scale(r.pad, math.Vec3.splat(0.66))
+
+    // Bill.
+    let flip: f32 = if s.layout == 1 { -1.0 } else { 1.0 }
+    // Beside whatever is being worked on, level with the eyes. It makes room for the tablet.
+    let board = v(0.585 * flip, height + (if s.tablet == 1 { 0.80 } else { 0.50 }), -0.50)
+    // On a stroll he only speaks up when there is something to say.
+    let says = s.schooled() || s.lesson == L_DONE || s.onCall != 0 || (s.showHint == 1 && !p.roam) || (s.message != 0 && r.event < 3.4)
+    let perch = v(0.36 * flip, height + (if s.tablet == 1 { 0.98 } else { 0.70 }), -0.56)
+    let goal = perch
+    if p.roam {
+        goal = eye.add(ahead.scale(0.86)).sub(right.scale(0.66)).sub(v(0.0, 0.02, 0.0))
+        board = eye.add(ahead.scale(0.86)).sub(right.scale(0.34)).sub(v(0.0, 0.24, 0.0))
+    } else if s.mode == MODE_TRAINING && s.lesson == L_WALK { goal = v(-0.20, height + 0.50, -0.40) }
+    else if s.mode == MODE_TRAINING && s.lesson == L_BILL { goal = v(0.04, std.f32.min(eye.y - 0.10, height + 0.52), -0.36) }
+    else if (s.schooled() || s.showHint == 1) && s.advice != 0 && s.advice != BILL && s.held == 0 {
+        if r.find(w, s, s.advice) is .Some(i) {
+            let spot = r.spot(w, i)
+            let up = v(0.0, spot.half.length() + 0.135, -0.055)
+            goal = spot.center.add(up)
+        }
+    }
+    let now = w.pos(p.bill)
+    let pace = std.f32.min(1.0, dt * (if now.distance(goal) > 0.3 { 3.4 } else { 5.0 }))
+    let at = now.lerp(goal, pace)
+    let bob = 0.006 * std.f32.sin(r.phase * 2.6)
+    w.set_pos(p.bill, at)
+    let face = eye.sub(at)
+    let yaw = std.f32.atan2(face.x, face.z)
+    let hop = if p.poked < 0.5 { std.f32.sin(p.poked * TAU * 2.0) * (0.5 - p.poked) } else { 0.0 }
+    let lean = goal.sub(now)
+    w.set_rot(p.bill, ry(yaw + hop * 1.6).mul(rx(std.f32.clamp(lean.z * 0.7, -0.35, 0.35))).mul(rz(std.f32.clamp(-lean.x * 0.7, -0.4, 0.4) + hop)))
+    w.set_pos(p.duck, v(0.0, -0.075 + bob, 0.0))
+    w.set_rot(p.rotor, ry(r.phase * 31.0))
+    w.set_shown(p.card, says)
+    let stand = w.pos(p.card)
+    let next = if stand.distance(board) > 2.5 { board } else { stand.lerp(board, std.f32.min(1.0, dt * (if p.roam { 2.6 } else { 7.0 }))) }
+    w.set_pos(p.card, next)
+    w.set_rot(p.card, bxr.input.look_along(next.sub(if p.roam { eye } else { chair })))
+    let stroll = s.mode == MODE_TRAINING && s.lesson == L_WALK
+    w.set_shown(p.spot, stroll)
+    if stroll {
+        w.set_pos(p.arrow, v(0.0, 0.92 + 0.07 * std.f32.sin(r.phase * 3.0), 0.0))
+        w.set_rot(p.arrow, ry(std.f32.atan2(eye.x - STROLL_X, eye.z - STROLL_Z)))
+    }
+    w.set_shown(p.skip, s.schooled())
+    w.set_shown(p.clock, s.mode == MODE_TRAINING && s.lesson >= L_PUNCH)
+    if s.mode == MODE_TRAINING && s.lesson >= L_PUNCH { w.set_shown(r.stations[station.to_u64()], false) }
+
+    // Software.
+    let console = s.station == 5
+    let plan = console && s.planning()
+    w.set_shown(p.deck, plan)
+    w.set_shown(p.keys, !console)
+    w.set_shown(p.mouse, !console)
+    r.props = p
+}
+
+/// A watch on the wrist you do not write with.
+fn Scene.strap(r: Scene, mut w: bxr.World, h: Hands, s: Desk) {
+    let i: u64 = if s.lefty == 1 { 1 } else { 0 }
+    let p = h.palms[i]
+    w.set_shown(r.props.watch, p.live)
+    if !p.live { return }
+    let up = p.back
+    let along = p.rot.mul_vec3(math.Vec3.Z)
+    // As large as the sleeve it is strapped over.
+    let size = std.f32.clamp(p.joints[6].distance(p.joints[21]) / 0.0649, 0.72, 1.35)
+    w.set_scale(r.props.watch, math.Vec3.splat(size))
+    // Read across the forearm, like a watch.
+    let right = up.cross(along)
+    let top = p.joints[0].add(up.scale(0.0225 * size)).add(along.scale(0.011 * size))
+    w.set_pos(r.props.watch, top)
+    let q = math.Quat.from_rotation_arc(math.Vec3.Y, up)
+    let x = q.mul_vec3(math.Vec3.X)
+    let want = if i == 0 { along.neg() } else { along }
+    let _ = right
+    w.set_rot(r.props.watch, math.Quat.from_rotation_arc(x, want).mul(q))
+}

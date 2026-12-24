@@ -1,5 +1,61 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# IT VR
+# IT Department From Hell
+
+An IT support simulator for people who haven't suffered enough. You are the whole department. Fix the
+computers, exorcise the printer, stamp the paperwork, and try to clock out before the building does.
+
+**[Play it in a browser or a headset](https://nearbycoder.github.io/it-department-from-hell/play.html)** ·
+[Visit the help desk](https://nearbycoder.github.io/it-department-from-hell/)
+
+It is made for VR hands. Tickets, stamps, cables, screws, memory sticks and the phone are things you pick
+up. It also plays with a mouse, a keyboard or a touch screen.
+
+## Run it
+
+You need Node 22 or newer. The compiled simulation is in the repository, so nothing else is needed to play.
+
+```sh
+npm install
+npm run dev      # http://localhost:4173, rebuilds as you edit
+npm test         # the simulation, in Node
+npm run e2e      # the site, the game and emulated headsets, in Chrome
+```
+
+A headset only opens WebXR on a secure page. Use the hosted game, or forward the port over USB with
+`adb reverse tcp:4173 tcp:4173`.
+
+To change the simulation, install the [Blood](https://blood-lang.org) toolchain with
+`sh .github/install-blood.sh` and run `npm run compile`.
+
+## Controls in a headset
+
+| | Controllers | Bare hands |
+| --- | --- | --- |
+| Pick up, press, turn | Grip or trigger, or just poke | Pinch, make a fist, or poke |
+| Walk | Left stick | |
+| Turn, teleport | Right stick | Thumbs-up lean, or an L with finger and thumb |
+| Back to the desk | B or Y | |
+| Tablet | A or X | Show yourself your open palm |
+
+The controller on the front edge of the desk sets the desk height, your height and how far your arms
+reach. Left-handed layouts, snap turning and stress-free shifts are in the settings.
+
+## Where things are
+
+| | |
+| --- | --- |
+| `game/` | The simulation, the office and the hands, in Blood |
+| `content/` | Tickets, people, lessons and the contract between the game and the page |
+| `web/` | The help desk site, the page around the game, printed surfaces and sound |
+| `vendor/blood-xr/` | [Blood XR](https://github.com/nearbycoder/blood-xr) with this game's surface model |
+| `tests/` | Simulation tests, and a robot that plays the game by hand in an emulated headset |
+| `scripts/` | Builds, the dev server and the trailers, which are filmed in the game |
+
+## License
+
+[MIT](LICENSE). Fonts keep their own licenses, next to the files in `web/fonts`. Models and printed
+surfaces are drawn by the code here. The recorded sounds, the trailer's score and the two paintings in
+`assets/art` were generated for this game.
 
 Created in [T3 Code](https://t3.codes).

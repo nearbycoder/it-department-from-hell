@@ -1,4 +1,4 @@
-import {mark,surface} from './textures.js'
+import {mark,surface} from './canvas.js'
 import {bit,layers,money,objectName,countdown} from './cases.js'
 import {staff} from '../content/people.mjs'
 import {messages} from '../content/contract.mjs'
@@ -7,7 +7,7 @@ import {messages} from '../content/contract.mjs'
 // All targets are at least 34 mm high. The hand beam provides a cursor without
 // dirtying the texture every frame. Page breaks never split a control.
 const W=1200,H=800,L=30,bodyWidth=W-L*2
-const black='#171923',paper='#f4eeDC',gray='#d7d4c7',red='#be2738',lime='#1d6747'
+const black='#e8ecef',paper='#e8ecef',back='#14181d',bar='#0c0f12',plate='#20262d',gray='#262d35',red='#f0b64c',lime='#1f7a4d',dim='#8f9aa5'
 export class Tablet{
   constructor(renderer){
     this.c=surface(W,H)
@@ -47,12 +47,15 @@ export class Tablet{
     return out
   }
   key(x,y,w,h,label,run,tone='',detail=''){
-    const active=tone==='active',main=tone==='main'||tone==='alert',dark=active||main||tone==='term'
-    this.rect(x,y+3,w,h,black)
-    this.rect(x+2,y+2,w-4,h-3,active?lime:main?red:tone==='term'?black:tone==='warn'?'#fdcb7a':tone==='value'?gray:'#fbfaf2')
+    const active=tone==='active',main=tone==='main'||tone==='alert'
+    const c=this.c
+    c.fillStyle=active?lime:tone==='alert'?'#a8322a':main?red:tone==='term'?'#0c0f12':tone==='warn'?'#6b4a17':tone==='value'?back:'#2d353e'
+    c.beginPath();c.roundRect(x+1,y+2,w-2,h-3,12);c.fill()
+    if(tone!=='value'){c.strokeStyle='rgba(255,255,255,.10)';c.lineWidth=2;c.stroke()}
+    const text=main&&tone!=='alert'?'#14181d':'#f4f6f8'
     const center=x+w/2
-    this.write(label,center,y+h/2+(detail?-13:2),31,dark?'#fff9e6':black,w-20,'center')
-    if(detail)this.write(detail,center,y+h/2+20,25,dark?'#f2dfcd':'#50505c',w-20,'center','Inter',500)
+    this.write(label,center,y+h/2+(detail?-13:2),31,text,w-20,'center')
+    if(detail)this.write(detail,center,y+h/2+20,25,main&&tone!=='alert'?'#3a2f18':'#a9b3bd',w-20,'center','Inter',500)
     if(run)this.boxes.push({x,y,w,h,run})
   }
   measure(row){
@@ -84,7 +87,7 @@ export class Tablet{
       case 'header':this.write(row.body,L,y+22,33,red,width);break
       case 'text':{
         let color=black
-        const bg={good:'#c0e9ca',warn:'#ffcc98',mono:'#d9d6ca',output:'#151c24',callout:'#ffdd88'}[row.tone]
+        const bg={good:'#1c4a35',warn:'#5a3d14',mono:'#0f1317',output:'#0a0d10',callout:plate}[row.tone]
         if(bg)this.rect(L,y,width,h-8,bg)
         if(row.tone==='output')color='#a2fdba'
         row.lines.forEach((line,j)=>this.write(line,L+16,y+29+j*38,31,color,width-36,'left','Inter',600))
@@ -92,7 +95,7 @@ export class Tablet{
       }
       case 'person':{
         const v=staff[row.n],im=this.people,i=v.portrait
-        this.rect(L,y+3,108,108,black)
+        this.rect(L,y+3,108,108,bar)
         if(im.naturalWidth){
           const s=im.naturalWidth/4,t=im.naturalHeight/4
           this.c.drawImage(im,s*(i%4),Math.floor(i/4)*t,s,t,L+3,y+6,102,102)
@@ -105,7 +108,7 @@ export class Tablet{
         row.data.forEach(([key,value],i)=>{
           const x=L+i%3*(width/3),v=y+Math.floor(i/3)*67
           this.rect(x,v,width/3-6,61,gray)
-          this.write(key,x+12,v+32,24,'#585760',150)
+          this.write(key,x+12,v+32,24,dim,150,'left','Inter',500)
           this.write(value,x+width/3-20,v+32,29,black,187,'right')
         })
         break
@@ -113,11 +116,11 @@ export class Tablet{
         this.write(row.name,L,y+20,27,black,840)
         this.write(row.value+' / '+row.max+row.unit,W-L,y+20,27,red,268,'right')
         this.rect(L,y+41,width,22,gray)
-        this.rect(L,y+41,width*Math.min(row.value/row.max,1),22,lime)
+        this.rect(L,y+41,width*Math.min(row.value/row.max,1),22,'#4fae82')
         break
       case 'bars':{
         const dx=width/row.data.length
-        this.rect(L,y,width,h-9,black)
+        this.rect(L,y,width,h-9,bar)
         row.data.forEach((v,i)=>{
           const x=L+(i+.5)*dx,top=row.limit?.[i]
           const color=top!==undefined&&v>top?'#ff8868':'#81efc0'
@@ -131,7 +134,7 @@ export class Tablet{
       case 'topology':
         layers.forEach((label,i)=>{
           const x=L+i%4*width/4,v=y+Math.floor(i/4)*62,ok=bit(row.mask,i)
-          this.rect(x,v,width/4-6,56,ok?lime:red)
+          this.rect(x,v,width/4-6,56,ok?lime:'#a8322a')
           this.write(label+'  '+(ok?'OK':'FAIL'),x+14,v+29,26,'#fff',width/4-35)
         })
         break
@@ -140,8 +143,8 @@ export class Tablet{
   repaint(model,d,state){
     const c=this.c
     this.boxes.length=0
-    this.rect(0,0,W,H,paper)
-    this.rect(0,0,W,83,black)
+    this.rect(0,0,W,H,back)
+    this.rect(0,0,W,83,bar)
     mark(c,21,12,63,'#ff423b')
     this.write(model.title,104,43,36,paper,515)
     const time=d.mode===2?countdown(Math.max(0,480-d.seconds)):money(d.cash)
@@ -158,9 +161,9 @@ export class Tablet{
     this.pages=pages.length
     this.page=Math.min(this.pages-1,Math.max(0,this.page))
     for(const row of pages[this.page])this.paint(...row)
-    this.rect(0,628,W,61,'#282b33')
-    this.write(state.feedback||objectName(d.held||d.hovering,d)||messages[d.message]||'Trigger or pinch to choose. A / X opens the ticket.',L,660,26,'#ffe697',W-60)
-    this.rect(0,689,W,111,'#c1c1bc')
+    this.rect(0,628,W,61,bar)
+    this.write(state.feedback||objectName(d.held||d.hovering,d)||messages[d.message]||'Trigger or pinch to choose. A / X opens the ticket.',L,660,26,'#f0d9a8',W-60)
+    this.rect(0,689,W,111,'#0c0f12')
     if(state.paused){
       this.key(18,704,145,74,'Pause','@pause')
       this.key(173,704,175,74,'Guide','@guide')

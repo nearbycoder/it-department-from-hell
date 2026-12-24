@@ -66,6 +66,7 @@ const ACT_SPIN: u32 = 61
 const ACT_ASSIST: u32 = 62
 const ACT_PLACE: u32 = 63
 const ACT_RECOVER: u32 = 64
+const ACT_LESSON: u32 = 65
 const JOB_MONITOR: u32 = 0
 const JOB_MOUSE: u32 = 1
 const JOB_SPILL: u32 = 2
@@ -130,6 +131,7 @@ const MODE_SANDBOX: u32 = 10
 const MODE_ASMR: u32 = 11
 const MODE_DAILY: u32 = 12
 const MODE_COOP: u32 = 13
+const MODE_TRAINING: u32 = 14
 const FX_HEAT: u32 = 0
 const FX_PAPER: u32 = 1
 const FX_QUEUE: u32 = 2
@@ -148,13 +150,13 @@ const LAB_TRAFFIC: u32 = 6
 const LAB_LEASES: u32 = 7
 const LAB_RECORDS: u32 = 8
 
-const SAVE_WORDS: u64 = 367
+const SAVE_WORDS: u64 = 377
 const VERSION: u32 = 1
 const STORY_COUNT: u32 = 250
 const JOB_COUNT: u32 = 50
 const PART_COUNT: u32 = 36
 const DISASTER_COUNT: u32 = 15
-const MODE_COUNT: u32 = 14
+const MODE_COUNT: u32 = 15
 const COMPANY_COUNT: u32 = 6
 const PERSON_COUNT: u32 = 16
 const PART_KIND_TABLE: [u32; 36] = [7, 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6]
@@ -171,12 +173,12 @@ const PART_SOCKET_TABLE: [u32; 36] = [0, 1, 1, 1, 0, 0, 0, 0, 2, 2, 2, 0, 0, 0, 
 fn part_socket(i: u32) -> u32 { PART_SOCKET_TABLE[(i % 36).to_u64()] }
 const PART_TIER_TABLE: [u32; 36] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4]
 fn part_tier(i: u32) -> u32 { PART_TIER_TABLE[(i % 36).to_u64()] }
-const MODE_GOAL_TABLE: [u32; 14] = [0, 0, 4, 4, 6, 5, 6, 7, 5, 5, 0, 0, 3, 5]
-fn mode_goal(i: u32) -> u32 { MODE_GOAL_TABLE[(i % 14).to_u64()] }
-const MODE_BUDGET_TABLE: [u32; 14] = [145, 240, 350, 0, 510, 120, 0, 630, 320, 130, 0, 0, 350, 400]
-fn mode_budget(i: u32) -> u32 { MODE_BUDGET_TABLE[(i % 14).to_u64()] }
-const MODE_RANK_TABLE: [u32; 14] = [0, 2, 5, 0, 4, 2, 2, 5, 6, 2, 8, 8, 4, 3]
-fn mode_rank(i: u32) -> u32 { MODE_RANK_TABLE[(i % 14).to_u64()] }
+const MODE_GOAL_TABLE: [u32; 15] = [0, 0, 4, 4, 6, 5, 6, 7, 5, 5, 0, 0, 3, 5, 2]
+fn mode_goal(i: u32) -> u32 { MODE_GOAL_TABLE[(i % 15).to_u64()] }
+const MODE_BUDGET_TABLE: [u32; 15] = [145, 240, 350, 0, 510, 120, 0, 630, 320, 130, 0, 0, 350, 400, 145]
+fn mode_budget(i: u32) -> u32 { MODE_BUDGET_TABLE[(i % 15).to_u64()] }
+const MODE_RANK_TABLE: [u32; 15] = [0, 2, 5, 0, 4, 2, 2, 5, 6, 2, 8, 8, 4, 3, 0]
+fn mode_rank(i: u32) -> u32 { MODE_RANK_TABLE[(i % 15).to_u64()] }
 const JOB_RANK_TABLE: [u32; 50] = [0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 2, 1, 0, 2, 2, 2, 2, 2, 3, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 2, 2, 3, 3, 3, 4, 4, 3, 4, 2, 4, 4, 5]
 fn job_rank(i: u32) -> u32 { JOB_RANK_TABLE[(i % 50).to_u64()] }
 const JOB_STATION_TABLE: [u32; 50] = [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5]
@@ -241,7 +243,7 @@ pub struct Desk {
     pub chill: u32 = 0
     pub volume: u32 = 65
     pub deskHeight: u32 = 10
-    pub movement: u32 = 3
+    pub movement: u32 = 0
     pub turn: u32 = 0
     pub reach: u32 = 1
     pub lefty: u32 = 0
@@ -342,6 +344,10 @@ pub struct Desk {
     pub cutoff: u32 = 0
     pub forecast: u32 = 0
     pub edits: u32 = 0
+    pub lesson: u32 = 0
+    pub stature: u32 = 20
+    pub arms: u32 = 0
+    pub posture: u32 = 0
     pub hovering: u32 = 0
     pub held: u32 = 0
     pub screenU: u32 = 0
@@ -349,6 +355,12 @@ pub struct Desk {
     pub pointerDown: u32 = 0
     pub focus: u32 = 0
     pub calibrate: u32 = 0
+    pub advice: u32 = 0
+    pub tablet: u32 = 0
+    pub onCall: u32 = 0
+    pub cue: u32 = 0
+    pub cues: u32 = 0
+    pub mark: u32 = 0
     pub queue: [u32; 4] = [0; 4]
     pub installed: [u32; 7] = [0; 7]
     pub stock: [u32; 36] = [0; 36]
@@ -516,36 +528,46 @@ fn Desk.pack(s: Desk, mut data: [u32]) {
     data[134] = s.cutoff
     data[135] = s.forecast
     data[136] = s.edits
-    data[137] = s.hovering
-    data[138] = s.held
-    data[139] = s.screenU
-    data[140] = s.screenV
-    data[141] = s.pointerDown
-    data[142] = s.focus
-    data[143] = s.calibrate
-    for j in 0..4u64 { data[144 + j] = s.queue[j] }
-    for j in 0..7u64 { data[148 + j] = s.installed[j] }
-    for j in 0..36u64 { data[155 + j] = s.stock[j] }
-    for j in 0..36u64 { data[191 + j] = s.collection[j] }
-    for j in 0..7u64 { data[227 + j] = s.savedBuild[j] }
-    for j in 0..5u64 { data[234 + j] = s.plugs[j] }
-    for j in 0..5u64 { data[239 + j] = s.route[j] }
-    for j in 0..4u64 { data[244 + j] = s.bays[j] }
-    for j in 0..4u64 { data[248 + j] = s.plan[j] }
-    for j in 0..3u64 { data[252 + j] = s.load[j] }
-    for j in 0..3u64 { data[255 + j] = s.limit[j] }
-    for j in 0..16u64 { data[258 + j] = s.people[j] }
-    for j in 0..8u64 { data[274 + j] = s.history[j] }
-    for j in 0..8u64 { data[282 + j] = s.stats[j] }
-    for j in 0..8u64 { data[290 + j] = s.placement[j] }
-    for j in 0..6u64 { data[298 + j] = s.layoutKeys[j] }
-    for j in 0..6u64 { data[304 + j] = s.readout[j] }
-    for j in 0..5u64 { data[310 + j] = s.orderLog[j] }
-    for j in 0..3u64 { data[315 + j] = s.traffic[j] }
-    for j in 0..3u64 { data[318 + j] = s.headroom[j] }
-    for j in 0..15u64 { data[321 + j] = s.response[j] }
-    for j in 0..15u64 { data[336 + j] = s.incidentAge[j] }
-    for j in 0..16u64 { data[351 + j] = s.calls[j] }
+    data[137] = s.lesson
+    data[138] = s.stature
+    data[139] = s.arms
+    data[140] = s.posture
+    data[141] = s.hovering
+    data[142] = s.held
+    data[143] = s.screenU
+    data[144] = s.screenV
+    data[145] = s.pointerDown
+    data[146] = s.focus
+    data[147] = s.calibrate
+    data[148] = s.advice
+    data[149] = s.tablet
+    data[150] = s.onCall
+    data[151] = s.cue
+    data[152] = s.cues
+    data[153] = s.mark
+    for j in 0..4u64 { data[154 + j] = s.queue[j] }
+    for j in 0..7u64 { data[158 + j] = s.installed[j] }
+    for j in 0..36u64 { data[165 + j] = s.stock[j] }
+    for j in 0..36u64 { data[201 + j] = s.collection[j] }
+    for j in 0..7u64 { data[237 + j] = s.savedBuild[j] }
+    for j in 0..5u64 { data[244 + j] = s.plugs[j] }
+    for j in 0..5u64 { data[249 + j] = s.route[j] }
+    for j in 0..4u64 { data[254 + j] = s.bays[j] }
+    for j in 0..4u64 { data[258 + j] = s.plan[j] }
+    for j in 0..3u64 { data[262 + j] = s.load[j] }
+    for j in 0..3u64 { data[265 + j] = s.limit[j] }
+    for j in 0..16u64 { data[268 + j] = s.people[j] }
+    for j in 0..8u64 { data[284 + j] = s.history[j] }
+    for j in 0..8u64 { data[292 + j] = s.stats[j] }
+    for j in 0..8u64 { data[300 + j] = s.placement[j] }
+    for j in 0..6u64 { data[308 + j] = s.layoutKeys[j] }
+    for j in 0..6u64 { data[314 + j] = s.readout[j] }
+    for j in 0..5u64 { data[320 + j] = s.orderLog[j] }
+    for j in 0..3u64 { data[325 + j] = s.traffic[j] }
+    for j in 0..3u64 { data[328 + j] = s.headroom[j] }
+    for j in 0..15u64 { data[331 + j] = s.response[j] }
+    for j in 0..15u64 { data[346 + j] = s.incidentAge[j] }
+    for j in 0..16u64 { data[361 + j] = s.calls[j] }
 }
 
 fn unpack(data: [u32]) -> Desk {
@@ -687,36 +709,40 @@ fn unpack(data: [u32]) -> Desk {
     s.cutoff = data[134]
     s.forecast = data[135]
     s.edits = data[136]
-    for j in 0..4u64 { s.queue[j] = data[144 + j] }
-    for j in 0..7u64 { s.installed[j] = data[148 + j] }
-    for j in 0..36u64 { s.stock[j] = data[155 + j] }
-    for j in 0..36u64 { s.collection[j] = data[191 + j] }
-    for j in 0..7u64 { s.savedBuild[j] = data[227 + j] }
-    for j in 0..5u64 { s.plugs[j] = data[234 + j] }
-    for j in 0..5u64 { s.route[j] = data[239 + j] }
-    for j in 0..4u64 { s.bays[j] = data[244 + j] }
-    for j in 0..4u64 { s.plan[j] = data[248 + j] }
-    for j in 0..3u64 { s.load[j] = data[252 + j] }
-    for j in 0..3u64 { s.limit[j] = data[255 + j] }
-    for j in 0..16u64 { s.people[j] = data[258 + j] }
-    for j in 0..8u64 { s.history[j] = data[274 + j] }
-    for j in 0..8u64 { s.stats[j] = data[282 + j] }
-    for j in 0..8u64 { s.placement[j] = data[290 + j] }
-    for j in 0..6u64 { s.layoutKeys[j] = data[298 + j] }
-    for j in 0..6u64 { s.readout[j] = data[304 + j] }
-    for j in 0..5u64 { s.orderLog[j] = data[310 + j] }
-    for j in 0..3u64 { s.traffic[j] = data[315 + j] }
-    for j in 0..3u64 { s.headroom[j] = data[318 + j] }
-    for j in 0..15u64 { s.response[j] = data[321 + j] }
-    for j in 0..15u64 { s.incidentAge[j] = data[336 + j] }
-    for j in 0..16u64 { s.calls[j] = data[351 + j] }
+    s.lesson = data[137]
+    s.stature = data[138]
+    s.arms = data[139]
+    s.posture = data[140]
+    for j in 0..4u64 { s.queue[j] = data[154 + j] }
+    for j in 0..7u64 { s.installed[j] = data[158 + j] }
+    for j in 0..36u64 { s.stock[j] = data[165 + j] }
+    for j in 0..36u64 { s.collection[j] = data[201 + j] }
+    for j in 0..7u64 { s.savedBuild[j] = data[237 + j] }
+    for j in 0..5u64 { s.plugs[j] = data[244 + j] }
+    for j in 0..5u64 { s.route[j] = data[249 + j] }
+    for j in 0..4u64 { s.bays[j] = data[254 + j] }
+    for j in 0..4u64 { s.plan[j] = data[258 + j] }
+    for j in 0..3u64 { s.load[j] = data[262 + j] }
+    for j in 0..3u64 { s.limit[j] = data[265 + j] }
+    for j in 0..16u64 { s.people[j] = data[268 + j] }
+    for j in 0..8u64 { s.history[j] = data[284 + j] }
+    for j in 0..8u64 { s.stats[j] = data[292 + j] }
+    for j in 0..8u64 { s.placement[j] = data[300 + j] }
+    for j in 0..6u64 { s.layoutKeys[j] = data[308 + j] }
+    for j in 0..6u64 { s.readout[j] = data[314 + j] }
+    for j in 0..5u64 { s.orderLog[j] = data[320 + j] }
+    for j in 0..3u64 { s.traffic[j] = data[325 + j] }
+    for j in 0..3u64 { s.headroom[j] = data[328 + j] }
+    for j in 0..15u64 { s.response[j] = data[331 + j] }
+    for j in 0..15u64 { s.incidentAge[j] = data[346 + j] }
+    for j in 0..16u64 { s.calls[j] = data[361 + j] }
     s
 }
 
 fn Desk.setting(mut s: Desk, id: u32, v: u32) {
     if id == 0 { s.chill = std.num.min(v, 1) }
     if id == 1 { s.volume = std.num.min(v, 100) }
-    if id == 2 { s.deskHeight = std.num.min(v, 24) }
+    if id == 2 { s.deskHeight = std.num.min(v, 30) }
     if id == 3 { s.movement = std.num.min(v, 3) }
     if id == 4 { s.turn = std.num.min(v, 2) }
     if id == 5 { s.reach = std.num.min(v, 2) }
@@ -726,4 +752,7 @@ fn Desk.setting(mut s: Desk, id: u32, v: u32) {
     if id == 9 { s.comfort = std.num.min(v, 1) }
     if id == 10 { s.os = std.num.min(v, 2) }
     if id == 11 { s.room = std.num.min(v, 2) }
+    if id == 12 { s.stature = std.num.min(v, 40) }
+    if id == 13 { s.arms = std.num.min(v, 4) }
+    if id == 14 { s.posture = std.num.min(v, 1) }
 }

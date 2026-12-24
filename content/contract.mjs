@@ -5,7 +5,7 @@ export const fields = {
   schema:1,mode:0,seed:1,rng:1,elapsed:0,day:1,stage:0,serial:0,order:0,scenario:0,job:0,caller:0,variant:0,
   seconds:0,age:0,rank:0,xp:0,cash:0,patience:90,uptime:100,streak:0,done:0,workarounds:0,
   backlog:2,team:0,meeting:0,company:0,room:0,perks:0,owned:0,decor:0,layout:0,os:0,
-  chill:0,volume:65,deskHeight:10,movement:3,turn:0,reach:1,lefty:0,quality:0,snap:1,comfort:1,
+  chill:0,volume:65,deskHeight:10,movement:0,turn:0,reach:1,lefty:0,quality:0,snap:1,comfort:1,
   station:0,tool:0,scanned:0,chat:0,trust:0,escalated:0,paid:0,earned:0,lastXp:0,shortcut:0,
   errors:0,urgency:0,approval:0,complication:0,showHint:0,rotation:0,badge:0,revision:1,message:0,sfx:0,
   coffee:0,breakTime:0,buzz:0,missed:0,avoided:0,bonus:0,disasters:0,lastDisaster:0,chain:0,disasterTime:0,
@@ -23,8 +23,15 @@ export const fields = {
   style:0,explained:0,understood:0,
   // Isolated console editor. A permission mask, ordered conveyor or tiny load balancer.
   changes:0,orderLen:0,fromPool:0,validated:0,cutoff:0,forecast:0,edits:0,
+  // Orientation: the current lesson, 0 when there is none.
+  lesson:0,
+  // How this player fits the office: eye height in 2 cm steps around 20, arm extension, and whether the desk
+  // height was set by hand (1) or follows the player (0).
+  stature:20,arms:0,posture:0,
   // Host coordinates are transient. These are excluded from saves and co-op.
-  hovering:0,held:0,screenU:0,screenV:0,pointerDown:0,focus:0,calibrate:0
+  hovering:0,held:0,screenU:0,screenV:0,pointerDown:0,focus:0,calibrate:0,
+  // What the hands are doing in a headset: next target, tablet out, on a call, sounds and tube traffic.
+  advice:0,tablet:0,onCall:0,cue:0,cues:0,mark:0
 }
 export const arrays = {
   queue:4,installed:7,stock:36,collection:36,savedBuild:7,
@@ -35,10 +42,10 @@ export const actions = [
   'device','key','power','screw','glass','selectPart','slot','paste','wire','bench','shop','kit','saveBuild','loadBuild',
   'source','port','clip','replace','switch','trace','rack','bay','blower','load','rebuild','scale','cap',
   'hatch','cancel','clear','guide','toner','rite','print','command','config','process',
-  'coffee','break','contain','buy','decorate','company','setting','approve','back','pause','recenter','layout','spin','assist','place','recover'
+  'coffee','break','contain','buy','decorate','company','setting','approve','back','pause','recenter','layout','spin','assist','place','recover','lesson'
 ]
-export const settings = ['chill','volume','deskHeight','movement','turn','reach','lefty','quality','snap','comfort','os','room']
-export const limits = [1,100,24,3,2,2,1,2,1,1,2,2]
+export const settings = ['chill','volume','deskHeight','movement','turn','reach','lefty','quality','snap','comfort','os','room','stature','arms','posture']
+export const limits = [1,100,30,3,2,2,1,2,1,1,2,2,40,4,1]
 export const flags = { active:0, report:1, shift:2, victory:3, failed:4 }
 export const effectsAudio=['','keys','snap','plug','driver','drive','power','alert','printer','sparks','coffee','paper','stamp']
 export const devices = ['Monitor lead','USB receiver','Charger','Drain tray','Dry board','Video cable','Clear overload','UPS reset','PC switch','Clean port','USB drive','Keys','Coffee','Ticket pad','Keyboard','Mouse']
@@ -77,5 +84,9 @@ export const messages = [
  'Change validated. Apply it at the console.', 'Nothing is running on that worker.', 'Plan reset.', //147
  'Choose the affected node in the trace.', 'Finish the plan before applying.',
  'Recovery step accepted.', 'Out of order. The incident is spreading.', 'Incident stopped at its source.',
- 'They got it. Trust improved.', 'They asked for that again in another language.', 'Explanation already on file.'
+ 'They got it. Trust improved.', 'They asked for that again in another language.', 'Explanation already on file.', //155
+ 'Not that one yet. Follow the gold brackets.', 'Welcome to the company. Sorry.',
+ 'Locked from the outside. Facilities says that is a feature.', 'Fitted. The desk now matches your body, unlike the chair.' //159
 ]
+// Sounds of the physical desk, by cue number. They belong to one headset and are never shared.
+export const handCues=['','ring','whoosh','print','thud','buzz','tick','quack','sip','hoist','lift','drop','click','pickup','hangup']

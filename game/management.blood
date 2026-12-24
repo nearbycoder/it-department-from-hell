@@ -188,6 +188,8 @@ fn Desk.intervene(mut s: Desk, action: u32, detail: u32) {
 fn Desk.respond(mut s: Desk, i: u32, route: u32, step: u32) {
     if i>=DISASTER_COUNT || (s.disasters & bit(i))==0 { s.say(66,1); return }
     if route==1 { s.contain(i,1); return }
+    // The big red button without a budget behind it.
+    if route==2 { s.contain(i,0); return }
     let j=i.to_u64()
     if step!=s.response[j] {
         s.frustrate(2)

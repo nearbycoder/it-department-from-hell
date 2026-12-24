@@ -1,0 +1,358 @@
+/// One glove, grown once from rounded shapes around a resting skeleton and bent to any other.
+/// Rest space is metres: x along the fingers, y towards the thumb, z out of the back of the hand.
+namespace hell
+
+/// Corners of the box it is grown in, and how fine the net over it is.
+const REST_LOW: math.Vec3 = math.Vec3.new(-0.139, -0.078, -0.026)
+const NET: f32 = 0.0034
+const NET_X: u64 = 86
+const NET_Y: u64 = 51
+const NET_Z: u64 = 27
+/// The end of the sleeve.
+const HEM: f32 = -0.128
+/// The palm, then three to the thumb and three to every finger.
+const BONES: u64 = 16
+/// Numbers for each vertex: three times a bone, how much of it, a place and a direction in it.
+const FLESH: u64 = 24
+
+/// Two points with a radius at each.
+@derive(Copy)
+struct Limb { a: math.Vec3, b: math.Vec3, ra: f32, rb: f32 }
+
+fn Limb.away(l: Limb, p: math.Vec3) -> f32 {
+    let run = l.b.sub(l.a)
+    let t = std.f32.clamp(p.sub(l.a).dot(run) / std.f32.max(run.length_sq(), 0.0000001), 0.0, 1.0)
+    p.distance(l.a.add(run.scale(t))) - (l.ra + (l.rb - l.ra) * t)
+}
+/// The nearer of two surfaces, with the corner between them filled in.
+fn meld(a: f32, b: f32, k: f32) -> f32 {
+    let h = std.f32.max(k - std.f32.abs(a - b), 0.0) / k
+    std.f32.min(a, b) - h * h * k * 0.25
+}
+
+@derive(Copy)
+struct Bone { at: math.Vec3 = ZERO, x: math.Vec3 = ZERO, y: math.Vec3 = ZERO, z: math.Vec3 = ZERO, long: f32 = 1.0, wide: f32 = 1.0 }
+
+struct Flesh {
+    count: u64 = 0
+    skin: Vec<f32> = []
+    uv: Vec<f32> = []
+    faces: Vec<u32> = []
+    rest: [Bone; 16] = [Bone {}; 16]
+}
+
+/// The skeleton it is grown around: fingers straight and well apart, so none grow together.
+fn resting() -> Palm {
+    let p = Palm { live: true, back: math.Vec3.Z }
+    p.joints[0] = v(-0.088, -0.004, 0.026)
+    p.joints[1] = v(-0.060, 0.018, 0.018)
+    p.joints[2] = v(-0.025, 0.043, 0.010)
+    p.joints[3] = v(0.005, 0.057, 0.002)
+    p.joints[4] = v(0.031, 0.063, -0.003)
+    p.wide[0] = 0.026
+    let girth: [f32; 4] = [0.0155, 0.0136, 0.0116, 0.0104]
+    for i in 0..4u64 { p.wide[i + 1] = girth[i] }
+    let across: [f32; 4] = [0.033, 0.011, -0.011, -0.031]
+    let ahead: [f32; 4] = [0.021, 0.026, 0.021, 0.011]
+    let above: [f32; 4] = [0.032, 0.035, 0.033, 0.028]
+    let first: [f32; 4] = [0.043, 0.047, 0.043, 0.034]
+    let second: [f32; 4] = [0.026, 0.029, 0.027, 0.020]
+    let third: [f32; 4] = [0.022, 0.023, 0.023, 0.020]
+    for i in 0..4u64 {
+        let j = 5 + i * 5
+        let run = v(1.0, across[i] * 9.5, -0.06).normalize_or_zero()
+        let slim = if i == 3 { 0.88 } else { 1.0 }
+        p.joints[j + 1] = v(ahead[i], across[i], above[i])
+        p.joints[j] = p.joints[0].lerp(p.joints[j + 1], 0.35)
+        p.joints[j + 2] = p.joints[j + 1].add(run.scale(first[i]))
+        p.joints[j + 3] = p.joints[j + 2].add(run.scale(second[i]))
+        p.joints[j + 4] = p.joints[j + 3].add(run.scale(third[i]))
+        p.wide[j] = 0.012
+        p.wide[j + 1] = 0.0128 * slim
+        p.wide[j + 2] = 0.0113 * slim
+        p.wide[j + 3] = 0.0102 * slim
+        p.wide[j + 4] = 0.0090 * slim
+    }
+    p
+}
+
+/// Which joints bone `i` runs between.
+fn ends(i: u64) -> (u64, u64) {
+    if i <= 3 { return (i, i + 1) }
+    let j = 6 + (i - 4) / 3 * 5 + (i - 4) % 3
+    (j, j + 1)
+}
+
+/// A bone as a frame. Fingers bend about the line across the hand, so that line steadies them. The
+/// thumb crosses it, and is steadied by the back of the hand instead. `hand` is -1 for a left one.
+fn boned(p: Palm, i: u64, thumb: math.Vec3, back: math.Vec3, hand: f32) -> Bone {
+    if i == 0 {
+        let run = p.joints[6].lerp(p.joints[21], 0.5).sub(p.joints[0])
+        let x = run.normalize_or_zero()
+        let y = thumb.sub(x.scale(thumb.dot(x))).normalize_or_zero()
+        return Bone { at: p.joints[0], x, y, z: x.cross(y).scale(hand), long: run.length(), wide: p.joints[6].distance(p.joints[21]) }
+    }
+    let (a, b) = ends(i)
+    let run = p.joints[b].sub(p.joints[a])
+    let x = run.normalize_or_zero()
+    let wide = p.wide[a] + p.wide[b]
+    if i <= 3 {
+        let z = back.sub(x.scale(back.dot(x))).normalize_or_zero()
+        return Bone { at: p.joints[a], x, y: z.cross(x).scale(hand), z, long: run.length(), wide }
+    }
+    let y = thumb.sub(x.scale(thumb.dot(x))).normalize_or_zero()
+    Bone { at: p.joints[a], x, y, z: x.cross(y).scale(hand), long: run.length(), wide }
+}
+
+/// The shapes a hand is made of.
+struct Shape { palm: Vec<Limb>, limbs: Vec<Limb> }
+
+fn Shape.new(p: Palm) -> Shape {
+    let s = Shape { palm: [], limbs: [] }
+    for i in 0..4u64 {
+        let top = p.joints[6 + i * 5]
+        let low = i == 3
+        s.palm.push(Limb { a: v(-0.084, top.y * 0.42, 0.022), b: top.sub(v(0.002, 0.0, 0.0045)), ra: 0.0150, rb: if low { 0.0122 } else { 0.0136 } })
+    }
+    s.palm.push(Limb { a: v(-0.068, 0.012, 0.012), b: p.joints[2].add(v(-0.004, -0.002, 0.001)), ra: 0.0165, rb: 0.0142 })
+    s.palm.push(Limb { a: v(-0.070, -0.018, 0.014), b: v(-0.012, -0.030, 0.018), ra: 0.0150, rb: 0.0125 })
+    s.palm.push(Limb { a: v(-0.058, 0.0, 0.017), b: v(0.008, 0.004, 0.020), ra: 0.0155, rb: 0.0140 })
+    s.palm.push(Limb { a: v(-0.026, 0.038, 0.012), b: v(-0.006, 0.028, 0.021), ra: 0.0100, rb: 0.0105 })
+    for i in 0..2u64 {
+        let y = i.to_f32() * 0.022 - 0.013
+        s.palm.push(Limb { a: v(-0.080, y, 0.022), b: v(-0.140, y, 0.022), ra: 0.0188, rb: 0.0212 })
+    }
+    for i in 1..BONES {
+        let (a, b) = ends(i)
+        let tip = b == 4 || b % 5 == 4
+        let to = if tip { p.joints[b].sub(p.joints[b].sub(p.joints[a]).normalize_or_zero().scale(p.wide[b] * 0.45)) } else { p.joints[b] }
+        s.limbs.push(Limb { a: p.joints[a], b: to, ra: p.wide[a], rb: p.wide[b] })
+    }
+    s
+}
+fn Shape.body(s: Shape, p: math.Vec3) -> f32 {
+    let d = 1.0
+    for l in s.palm { d = meld(d, l.away(p), 0.014) }
+    // The padded roll at the end of the sleeve.
+    for i in 0..2u64 {
+        let y = i.to_f32() * 0.022 - 0.013
+        d = meld(d, Limb { a: v(-0.114, y, 0.022), b: v(-0.123, y, 0.022), ra: 0.0240, rb: 0.0240 }.away(p), 0.005)
+    }
+    d
+}
+fn Shape.away(s: Shape, p: math.Vec3) -> f32 {
+    let d = s.body(p)
+    for f in 0..5u64 {
+        let one = 1.0
+        for i in 0..3u64 {
+            if f == 0 && i == 0 { continue }
+            one = meld(one, s.limbs[f * 3 + i].away(p), 0.003)
+        }
+        d = meld(d, one, if f == 0 { 0.009 } else { 0.0045 })
+    }
+    // Cut off square, with the edge rolled over.
+    -meld(-d, p.x - HEM, 0.011)
+}
+/// The way out of the surface, from four places around a point.
+fn Shape.facing(s: Shape, p: math.Vec3) -> math.Vec3 {
+    let out = ZERO
+    for i in 0..4u64 {
+        let c = v(if i == 0 || i == 3 { 1.0 } else { -1.0 }, if i == 1 || i == 3 { 1.0 } else { -1.0 }, if i == 2 || i == 3 { 1.0 } else { -1.0 })
+        out = out.add(c.scale(s.away(p.add(c.scale(0.0007)))))
+    }
+    out.normalize_or_zero()
+}
+
+fn cell(x: u64, y: u64, z: u64) -> u64 { x + (y + z * NET_Y) * NET_X }
+
+fn Flesh.new() -> Flesh {
+    let out = Flesh {}
+    let p = resting()
+    for i in 0..BONES { out.rest[i] = boned(p, i, math.Vec3.Y, math.Vec3.Z, 1.0) }
+    let s = Shape.new(p)
+    // Distances on a grid, then one vertex in every cell the surface passes through.
+    let far: Vec<f32> = Vec.with_capacity<f32>(NET_X * NET_Y * NET_Z)
+    for _ in 0..NET_X * NET_Y * NET_Z { far.push(1.0) }
+    // Four cells at a time first. Most of the box is nowhere near the hand.
+    for bz in 0..(NET_Z + 3) / 4 { for by in 0..(NET_Y + 3) / 4 { for bx in 0..(NET_X + 3) / 4 {
+        let middle = v(bx.to_f32() * 4.0 + 1.5, by.to_f32() * 4.0 + 1.5, bz.to_f32() * 4.0 + 1.5)
+        if s.away(REST_LOW.add(middle.scale(NET))) > 0.0145 { continue }
+        for z in bz * 4..std.num.min(bz * 4 + 4, NET_Z) { for y in by * 4..std.num.min(by * 4 + 4, NET_Y) { for x in bx * 4..std.num.min(bx * 4 + 4, NET_X) {
+            far[cell(x, y, z)] = s.away(REST_LOW.add(v(x.to_f32(), y.to_f32(), z.to_f32()).scale(NET)))
+        } } }
+    } } }
+    let which: Vec<u32> = Vec.with_capacity<u32>(NET_X * NET_Y * NET_Z)
+    for _ in 0..NET_X * NET_Y * NET_Z { which.push(0) }
+    let at: Vec<math.Vec3> = []
+    let up: Vec<math.Vec3> = []
+    for z in 0..NET_Z - 1 { for y in 0..NET_Y - 1 { for x in 0..NET_X - 1 {
+        let sum = ZERO
+        let n: f32 = 0.0
+        for e in 0..12u64 {
+            let axis = e / 4
+            let u = e & 1
+            let w = e >> 1 & 1
+            let a: [u64; 3] = if axis == 0 { [0, u, w] } else if axis == 1 { [u, 0, w] } else { [u, w, 0] }
+            let b: [u64; 3] = if axis == 0 { [1, u, w] } else if axis == 1 { [u, 1, w] } else { [u, w, 1] }
+            let da = far[cell(x + a[0], y + a[1], z + a[2])]
+            let db = far[cell(x + b[0], y + b[1], z + b[2])]
+            if (da < 0.0) == (db < 0.0) { continue }
+            let from = v(a[0].to_f32(), a[1].to_f32(), a[2].to_f32())
+            sum = sum.add(from.lerp(v(b[0].to_f32(), b[1].to_f32(), b[2].to_f32()), da / (da - db)))
+            n += 1.0
+        }
+        if n == 0.0 { continue }
+        let q = REST_LOW.add(v(x.to_f32(), y.to_f32(), z.to_f32()).add(sum.scale(1.0 / n)).scale(NET))
+        // Onto the surface itself, which takes the grid's steps out of it.
+        for _ in 0..2u64 { q = q.sub(s.facing(q).scale(std.f32.clamp(s.away(q), -NET * 0.5, NET * 0.5))) }
+        at.push(q)
+        up.push(s.facing(q))
+        which[cell(x, y, z)] = at.len().to_u32()
+    } } }
+    // The back is printed on the left half of the cloth and the palm on the right, so a vertex on the
+    // seam is there twice.
+    let twice: Vec<u32> = []
+    for _ in 0..at.len() * 2 { twice.push(0) }
+    for z in 1..NET_Z - 1 { for y in 1..NET_Y - 1 { for x in 1..NET_X - 1 {
+        let here = far[cell(x, y, z)] < 0.0
+        for axis in 0..3u64 {
+            let there = far[if axis == 0 { cell(x + 1, y, z) } else if axis == 1 { cell(x, y + 1, z) } else { cell(x, y, z + 1) }] < 0.0
+            if here == there { continue }
+            let q: [u32; 4] = if axis == 0 { [which[cell(x, y - 1, z - 1)], which[cell(x, y, z - 1)], which[cell(x, y, z)], which[cell(x, y - 1, z)]] }
+                else if axis == 1 { [which[cell(x - 1, y, z - 1)], which[cell(x - 1, y, z)], which[cell(x, y, z)], which[cell(x, y, z - 1)]] }
+                else { [which[cell(x - 1, y - 1, z)], which[cell(x, y - 1, z)], which[cell(x, y, z)], which[cell(x - 1, y, z)]] }
+            if q[0] == 0 || q[1] == 0 || q[2] == 0 || q[3] == 0 { continue }
+            let lean: f32 = 0.0
+            for k in 0..4u64 { lean += up[(q[k] - 1).to_u64()].z }
+            let side: u64 = if lean >= 0.0 { 0 } else { 1 }
+            let r: [u32; 4] = [0; 4]
+            for k in 0..4u64 {
+                let i = (q[k] - 1).to_u64()
+                if twice[i * 2 + side] == 0 {
+                    out.add(s, at[i], up[i], side)
+                    twice[i * 2 + side] = out.count.to_u32()
+                }
+                r[k] = twice[i * 2 + side] - 1
+            }
+            let turn: [u64; 6] = if here { [0, 1, 2, 0, 2, 3] } else { [0, 2, 1, 0, 3, 2] }
+            for k in turn { out.faces.push(r[k]) }
+        }
+    } } }
+    out
+}
+
+/// Ties a new vertex to the bones it lies on. It never listens to a neighbouring finger.
+fn Flesh.add(mut f: Flesh, s: Shape, p: math.Vec3, n: math.Vec3, side: u64) {
+    let far: [f32; 16] = [1.0; 16]
+    far[0] = s.body(p)
+    let best: u64 = 0
+    for i in 1..BONES {
+        far[i] = s.limbs[i - 1].away(p)
+        if far[i] < far[best] { best = i }
+    }
+    let chain = if best == 0 { 99 } else { (best - 1) / 3 }
+    let pull: [f32; 16] = [0.0; 16]
+    for i in 0..BONES {
+        let mine = i == 0 || (if chain == 99 { (i - 1) % 3 == 0 } else { (i - 1) / 3 == chain })
+        if !mine { continue }
+        let k = std.f32.max(0.0, 1.0 - (far[i] - far[best]) / 0.0105)
+        pull[i] = k * k
+    }
+    let sum: f32 = 0.0
+    let used: [u64; 3] = [0; 3]
+    let share: [f32; 3] = [0.0; 3]
+    for k in 0..3u64 {
+        let top: u64 = 0
+        for i in 0..BONES { if pull[i] > pull[top] { top = i } }
+        used[k] = top
+        share[k] = pull[top]
+        sum += pull[top]
+        pull[top] = 0.0
+    }
+    for k in 0..3u64 {
+        let b = f.rest[used[k]]
+        let d = p.sub(b.at)
+        f.skin.push(used[k].to_f32())
+        f.skin.push(share[k] / sum)
+        f.skin.push(d.dot(b.x))
+        f.skin.push(d.dot(b.y))
+        f.skin.push(d.dot(b.z))
+        f.skin.push(n.dot(b.x))
+        f.skin.push(n.dot(b.y))
+        f.skin.push(n.dot(b.z))
+    }
+    f.uv.push((p.y + 0.078) / 0.170 * 0.5 + (if side == 0 { 0.0 } else { 0.5 }))
+    f.uv.push((0.147 - p.x) / 0.280)
+    f.count += 1
+}
+
+/// Writes the glove as worn by a hand, in the hand's own frame. `hand` is -1 for a left one.
+fn Flesh.bend(f: Flesh, p: Palm, hand: f32, mut verts: [f32], mut index: [u32]) -> (u64, u64) {
+    let now: [Bone; 16] = [Bone {}; 16]
+    for i in 0..BONES {
+        let b = boned(p, i, math.Vec3.Y, v(hand, 0.0, 0.0), hand)
+        let was = f.rest[i]
+        let long = b.long / was.long
+        let wide = std.f32.clamp(b.wide / was.wide, 0.72, 1.35)
+        // The directions carry the size. It hardly bends a normal, which the shader evens out anyway.
+        now[i] = Bone { at: b.at, x: b.x.scale(long), y: b.y.scale(wide), z: b.z.scale(wide) }
+    }
+    for i in 0..f.count {
+        let at = ZERO
+        let up = ZERO
+        for k in 0..3u64 {
+            let o = i * FLESH + k * 8
+            let much = f.skin[o + 1]
+            if much == 0.0 { continue }
+            let b = now[f.skin[o].to_u64()]
+            at = at.add(b.at.add(b.x.scale(f.skin[o + 2])).add(b.y.scale(f.skin[o + 3])).add(b.z.scale(f.skin[o + 4])).scale(much))
+            up = up.add(b.x.scale(f.skin[o + 5]).add(b.y.scale(f.skin[o + 6])).add(b.z.scale(f.skin[o + 7])).scale(much))
+        }
+        up = up.normalize_or_zero()
+        let o = i * bxr.abi.VERTEX_STRIDE
+        verts[o] = at.x
+        verts[o + 1] = at.y
+        verts[o + 2] = at.z
+        verts[o + 3] = up.x
+        verts[o + 4] = up.y
+        verts[o + 5] = up.z
+        verts[o + 6] = f.uv[i * 2]
+        verts[o + 7] = f.uv[i * 2 + 1]
+    }
+    // A left hand is a mirror image, so its triangles turn the other way.
+    let n = f.faces.len()
+    let i: u64 = 0
+    while i < n {
+        index[i] = f.faces[i]
+        index[i + 1] = f.faces[if hand < 0.0 { i + 2 } else { i + 1 }]
+        index[i + 2] = f.faces[if hand < 0.0 { i + 1 } else { i + 2 }]
+        i += 3
+    }
+    (f.count, n)
+}
+
+test "a glove closes, follows its rest skeleton and mirrors" {
+    let f = Flesh.new()
+    assert f.count > 2500 && f.count < 9000
+    assert f.faces.len() % 3 == 0 && f.faces.len() > 12000
+    let p = resting()
+    // The resting skeleton as a right hand holds it.
+    for j in 0..25u64 { let q = p.joints[j]; p.joints[j] = v(q.z, q.y, -q.x) }
+    let verts: Vec<f32> = []
+    let index: Vec<u32> = []
+    for _ in 0..f.count * 8 { verts.push(0.0) }
+    for _ in 0..f.faces.len() { index.push(0) }
+    let (n, m) = f.bend(p, 1.0, mut verts.slice_mut(0, verts.len()), mut index.slice_mut(0, index.len()))
+    assert n == f.count && m == f.faces.len()
+    // It encloses about as much as a hand does, which also says that it faces outwards.
+    let volume: f32 = 0.0
+    let i: u64 = 0
+    while i < m {
+        let a = index[i].to_u64() * 8
+        let b = index[i + 1].to_u64() * 8
+        let c = index[i + 2].to_u64() * 8
+        volume += v(verts[a], verts[a + 1], verts[a + 2]).dot(v(verts[b], verts[b + 1], verts[b + 2]).cross(v(verts[c], verts[c + 1], verts[c + 2]))) / 6.0
+        i += 3
+    }
+    assert volume > 0.0003 && volume < 0.0008
+}

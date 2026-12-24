@@ -97,5 +97,6 @@ export const modes = [
   ['sandbox','Sandbox Mode','Every kit, every tool, no targets. Break things for science.',0,0,8],
   ['asmr','ASMR Mode','No tickets. Just fans, keys, cables and tiny plastic latches.',0,0,8],
   ['daily','Daily Disaster','Today’s shared three-ticket catastrophe. New rotation at midnight UTC.',3,350,4],
-  ['coop','Cooperative IT Support','Share the queue with a friend. One office, two technicians, five tickets.',5,400,3]
+  ['coop','Cooperative IT Support','Share the queue with a friend. One office, two technicians, five tickets.',5,400,3],
+  ['training','New Hire Orientation','Your first morning. Bill the duck shows you how to use your hands, close a ticket and fix a PC.',2,145,0]
 ].map(([id,name,body,goal,budget,rank])=>({id,name,body,goal,budget,rank}))

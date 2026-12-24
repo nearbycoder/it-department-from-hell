@@ -2,27 +2,27 @@
 /// linear bytes in the engine. One mesh and one material for every set of instanced details.
 namespace hell
 
-const WHITE: u32 = 0xf4e8cf
-const SHELL: u32 = 0xdac9a9
-const SAND: u32 = 0x9c907a
-const BLACK: u32 = 0x11141c
-const INK: u32 = 0x222630
-const SLATE: u32 = 0x414959
-const IRON: u32 = 0x747d8b
-const SILVER: u32 = 0xd0d7db
-const GOLD: u32 = 0xffb342
-const YELLOW: u32 = 0xffda39
-const BLOOD: u32 = 0xe02e29
-const RED: u32 = 0xff3621
-const PINK: u32 = 0xff4276
-const ORANGE: u32 = 0xff6621
-const AQUA: u32 = 0x3aeeef
-const GREEN: u32 = 0x72ff79
-const BLUE: u32 = 0x3590ee
-const VIOLET: u32 = 0x9c5cff
-const OPTIC: u32 = 0x16354a
-const PCB: u32 = 0x0f594e
-const COPPER: u32 = 0xd6763d
+const WHITE: u32 = 0xcfcabd
+const SHELL: u32 = 0xaea58f
+const SAND: u32 = 0x857d6b
+const BLACK: u32 = 0x0f1114
+const INK: u32 = 0x1b1d21
+const SLATE: u32 = 0x383d44
+const IRON: u32 = 0x7b8187
+const SILVER: u32 = 0xc6cacd
+const GOLD: u32 = 0xc99a45
+const YELLOW: u32 = 0xc7951c
+const BLOOD: u32 = 0x74201c
+const RED: u32 = 0xc0382a
+const PINK: u32 = 0xa2485c
+const ORANGE: u32 = 0xa8521f
+const AQUA: u32 = 0x4f9ba0
+const GREEN: u32 = 0x6fdc8c
+const BLUE: u32 = 0x27496a
+const VIOLET: u32 = 0x6a5796
+const OPTIC: u32 = 0x132c3b
+const PCB: u32 = 0x0d4038
+const COPPER: u32 = 0xb06a38
 const ZERO: math.Vec3 = math.Vec3.ZERO
 const UNIT: math.Quat = math.Quat.IDENTITY
 const HALF: f32 = 1.5707963
@@ -44,6 +44,31 @@ fn spectrum(n: u32) -> u32 {
 }
 fn posing(w: bxr.World, e: bxr.Entity) -> bxr.input.Pose { bxr.input.Pose { pos: w.world_pos(e), rot: w.world_rot(e) } }
 
+/// A cylinder for a rounding material: its rims are the same points with normals that turn the corner.
+fn turned_rod(n: u32) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    for i in 0..=n {
+        let a = i.to_f32() / n.to_f32() * TAU
+        let (x, z) = (std.f32.cos(a), std.f32.sin(a))
+        for j in 0..8u32 {
+            let top = j < 4
+            let y: f32 = if top { 0.5 } else { -0.5 }
+            let lean = if j == 0 || j == 7 || j == 1 || j == 6 { HALF } else if j == 2 || j == 5 { HALF * 0.5 } else { 0.0 }
+            let out: f32 = if j == 0 || j == 7 { 0.0 } else { 0.5 }
+            let flatly = std.f32.sin(lean) * y * 2.0
+            let _ = m.vertex(v(x * out, y, z * out), v(x * std.f32.cos(lean), flatly, z * std.f32.cos(lean)), i.to_f32() / n.to_f32(), j.to_f32() / 7.0)
+        }
+    }
+    for i in 0..n {
+        for j in 0..7u32 {
+            let a = i * 8 + j
+            m.triangle(a, a + 8, a + 9)
+            m.triangle(a, a + 9, a + 1)
+        }
+    }
+    m
+}
+
 @derive(Copy)
 struct Kit {
     anchor: bxr.MeshId
@@ -57,6 +82,8 @@ struct Kit {
     plastic: bxr.MaterialId
     smooth: bxr.MaterialId
     metal: bxr.MaterialId
+    turned: bxr.MeshId
+    steel: bxr.MaterialId
     glow: bxr.MaterialId
     pane: bxr.MaterialId
     atlas: bxr.MaterialId
@@ -70,6 +97,19 @@ struct Kit {
     halo: bxr.MaterialId
     mini: bxr.MaterialId
     legends: bxr.MaterialId
+    /// Gloves, a translucent demonstration hand, and the pages printed for a headset.
+    fabric: bxr.MaterialId
+    padded: bxr.MaterialId
+    leather: bxr.MaterialId
+    spirit: bxr.MaterialId
+    paper: bxr.MaterialId
+    speech: bxr.MaterialId
+    watch: bxr.MaterialId
+    disks: [bxr.MaterialId; 3]
+    legend: bxr.MaterialId
+    cards: bxr.MaterialId
+    posters: bxr.MaterialId
+    readout: bxr.MaterialId
 }
 
 fn Kit.new(mut w: bxr.World) -> Kit {
@@ -84,28 +124,43 @@ fn Kit.new(mut w: bxr.World) -> Kit {
     Kit {
         anchor: w.mesh(bxr.geo.cuboid(math.Vec3.splat(0.0001)))
         box: w.mesh(bxr.geo.cuboid(math.Vec3.ONE))
-        bevel: w.mesh(bxr.geo.soft_box(1))
-        rod: w.mesh(bxr.geo.cylinder(0.5, 1.0, 20))
-        tube: w.mesh(bxr.geo.cylinder(0.5, 1.0, 7))
-        ball: w.mesh(bxr.geo.sphere(0.5, 14, 8))
-        ring: w.mesh(bxr.geo.torus(0.458, 0.042, 36, 6))
+        bevel: w.mesh(bxr.geo.soft_box(2))
+        rod: w.mesh(bxr.geo.cylinder(0.5, 1.0, 40))
+        tube: w.mesh(bxr.geo.cylinder(0.5, 1.0, 10))
+        ball: w.mesh(bxr.geo.sphere(0.5, 32, 18))
+        ring: w.mesh(bxr.geo.torus(0.458, 0.042, 56, 10))
         flat: w.mesh(move tile)
-        plastic: w.material(bxr.Material { roughness: 0.63 })
-        smooth: w.material(bxr.Material { roughness: 0.46, flags: bxr.abi.MATF_ROUND })
-        metal: w.material(bxr.Material { metallic: 0.52, roughness: 0.35 })
-        glow: w.material(bxr.Material { shade: l, color: math.Vec3.splat(3.9) })
+        turned: w.mesh(turned_rod(40))
+        // Params of a lit material: grain, label sheet, smudges, worn edges.
+        plastic: w.material(bxr.Material { roughness: 0.52, params: math.Vec4.new(0.34, 0.0, 0.34, 0.0) })
+        smooth: w.material(bxr.Material { roughness: 0.44, flags: bxr.abi.MATF_ROUND, params: math.Vec4.new(0.30, 0.0, 0.40, 0.55) })
+        metal: w.material(bxr.Material { metallic: 0.86, roughness: 0.36, params: math.Vec4.new(0.10, 0.0, 0.46, 0.0) })
+        steel: w.material(bxr.Material { metallic: 0.86, roughness: 0.34, flags: bxr.abi.MATF_ROUND, params: math.Vec4.new(0.10, 0.0, 0.46, 0.20) })
+        glow: w.material(bxr.Material { shade: l, color: math.Vec3.splat(1.9) })
         pane: w.material(bxr.Material { metallic: 0.12, roughness: 0.16, flags: trans, opacity: 0.23 })
-        atlas: w.material(bxr.Material { shade: l, texture: 2, params: math.Vec4.new(0.38, 1.0, 0.0, 0.0) })
+        atlas: w.material(bxr.Material { texture: 2, roughness: 0.66, params: math.Vec4.new(0.10, 1.0, 0.30, 0.0) })
         screen: w.material(bxr.Material { shade: l, texture: 3, params: exact })
         tablet: w.material(bxr.Material { shade: l, texture: 4, params: exact })
-        trace: w.material(bxr.Material { texture: 5, roughness: 0.44, metallic: 0.20 })
-        mat: w.material(bxr.Material { texture: 6, roughness: 0.94 })
-        grain: w.material(bxr.Material { texture: 7, roughness: 0.61 })
+        trace: w.material(bxr.Material { texture: 5, roughness: 0.38, metallic: 0.10, params: math.Vec4.new(0.08, 0.0, 0.2, 0.0) })
+        mat: w.material(bxr.Material { texture: 6, roughness: 0.84, params: math.Vec4.new(0.70, 0.0, 0.42, 0.0) })
+        grain: w.material(bxr.Material { texture: 7, roughness: 0.40, params: math.Vec4.new(0.10, 0.0, 0.50, 0.0) })
         city: w.material(bxr.Material { shade: l, texture: 8, params: exact })
         shadow: w.material(bxr.Material { shade: l, flags: trans, texture: 9, opacity: 0.86 })
         halo: w.material(bxr.Material { shade: l, flags: bxr.abi.MATF_ADDITIVE | bxr.abi.MATF_NO_DEPTH_WRITE, texture: 9, opacity: 0.36 })
-        legends: w.material(bxr.Material { shade: l, texture: 11, flags: trans, params: math.Vec4.new(0.68, 2.0, 0.0, 0.0) })
+        legends: w.material(bxr.Material { texture: 11, roughness: 0.6, flags: trans, params: math.Vec4.new(0.0, 2.0, 0.0, 0.0) })
         mini: w.material(bxr.Material { shade: l, texture: 10, params: exact })
+        fabric: w.material(bxr.Material { roughness: 0.86, params: math.Vec4.new(0.9, 0.0, 0.3, 0.0) })
+        padded: w.material(bxr.Material { roughness: 0.88, flags: bxr.abi.MATF_ROUND, params: math.Vec4.new(0.9, 0.0, 0.3, 0.0) })
+        leather: w.material(bxr.Material { texture: 22, roughness: 0.74, params: math.Vec4.new(0.22, 0.0, 0.30, 0.0) })
+        spirit: w.material(bxr.Material { shade: bxr.abi.SHADE_GLOW, emissive: math.Vec3.splat(0.62), params: math.Vec4.new(1.5, 2.4, 0.0, 0.0) })
+        paper: w.material(bxr.Material { texture: 12, roughness: 0.92 })
+        speech: w.material(bxr.Material { shade: l, texture: 13, params: exact })
+        watch: w.material(bxr.Material { shade: l, texture: 14, params: exact })
+        disks: [w.material(bxr.Material { texture: 15, roughness: 0.8 }), w.material(bxr.Material { texture: 16, roughness: 0.8 }), w.material(bxr.Material { texture: 17, roughness: 0.8 })]
+        legend: w.material(bxr.Material { shade: l, texture: 18, params: math.Vec4.new(1.0, 0.0, 0.0, 0.0) })
+        posters: w.material(bxr.Material { texture: 20, roughness: 0.30, params: math.Vec4.new(0.03, 3.0, 0.15, 0.0) })
+        readout: w.material(bxr.Material { shade: l, texture: 21, params: exact })
+        cards: w.material(bxr.Material { texture: 19, roughness: 0.55, params: math.Vec4.new(0.08, 1.0, 0.25, 0.0) })
     }
 }
 
@@ -128,6 +183,9 @@ fn Kit.block(k: Kit, mut w: bxr.World, parent: bxr.Entity, at: math.Vec3, size: 
         let radius = std.f32.min(edge, 0.49 * std.f32.min(size.x, std.f32.min(size.y, size.z)))
         return k.mesh(mut w, parent, k.bevel, k.smooth, at, size, rgb, rot, radius)
     }
+    // Nothing made in a factory has a perfectly sharp edge. It is what catches the light.
+    let least = std.f32.min(size.x, std.f32.min(size.y, size.z))
+    if least > 0.0045 { return k.mesh(mut w, parent, k.bevel, k.smooth, at, size, rgb, rot, std.f32.clamp(least * 0.10, 0.0005, 0.003)) }
     k.mesh(mut w, parent, k.box, k.plastic, at, size, rgb, rot)
 }
 fn Kit.b(k: Kit, mut w: bxr.World, p: bxr.Entity, at: math.Vec3, size: math.Vec3, rgb: u32,
@@ -142,7 +200,8 @@ fn Kit.light(k: Kit, mut w: bxr.World, p: bxr.Entity, at: math.Vec3, size: math.
 }
 fn Kit.disc(k: Kit, mut w: bxr.World, p: bxr.Entity, at: math.Vec3, diameter: f32, depth: f32, rgb: u32,
             rot: math.Quat = UNIT, metal: bool = false) {
-    let _ = k.mesh(mut w, p, k.rod, if metal { k.metal } else { k.plastic }, at, v(diameter, depth, diameter), rgb, rot)
+    let edge = std.f32.clamp(std.f32.min(diameter, depth) * 0.14, 0.0003, 0.0035)
+    let _ = k.mesh(mut w, p, k.turned, if metal { k.steel } else { k.smooth }, at, v(diameter, depth, diameter), rgb, rot, edge)
 }
 fn Kit.orb(k: Kit, mut w: bxr.World, p: bxr.Entity, at: math.Vec3, size: math.Vec3, rgb: u32, rot: math.Quat = UNIT) {
     let _ = k.mesh(mut w, p, k.ball, k.smooth_sphere(), at, size, rgb, rot)
@@ -156,7 +215,16 @@ fn Kit.face(k: Kit, mut w: bxr.World, p: bxr.Entity, material: bxr.MaterialId, a
     k.mesh(mut w, p, k.flat, material, at, v(width, height, 1.0), rgb, rot, param)
 }
 fn Kit.label(k: Kit, mut w: bxr.World, p: bxr.Entity, id: u32, at: math.Vec3, width: f32, height: f32, rot: math.Quat = UNIT) {
+    if id >= 35 && id <= 38 { let _ = k.face(mut w, p, k.posters, at, width, height, rot, 0xffffff, (id - 35).to_f32()); return }
     let _ = k.face(mut w, p, k.atlas, at, width, height, rot, 0xffffff, id.to_f32())
+}
+/// A printed strip from one of the eight rows of the label sheet, 2.88 times as wide as it is high.
+fn Kit.card(k: Kit, mut w: bxr.World, p: bxr.Entity, row: u32, i: u32, at: math.Vec3, width: f32, height: f32, rot: math.Quat = UNIT) {
+    let _ = k.face(mut w, p, k.cards, at, width, height, rot, 0xffffff, (row * 8 + i).to_f32())
+}
+/// Cloth, carpet, plaster and anything else that swallows light.
+fn Kit.soft(k: Kit, mut w: bxr.World, p: bxr.Entity, at: math.Vec3, size: math.Vec3, rgb: u32, edge: f32 = 0.003, rot: math.Quat = UNIT) {
+    let _ = k.mesh(mut w, p, k.bevel, k.padded, at, size, rgb, rot, edge)
 }
 fn Kit.shade(k: Kit, mut w: bxr.World, p: bxr.Entity, x: f32, y: f32, z: f32, width: f32, depth: f32) {
     let _ = k.face(mut w, p, k.shadow, v(x, y, z), width, depth, rx(-HALF), 0x000000)

@@ -1,0 +1,363 @@
+/// Everything the tablet used to do that a hand can do instead: a phone that rings, a ticket on
+/// real paper, rubber stamps, a pneumatic tube, a hoist pendant and floppy disks. In a headset
+/// this is the whole job. A flat page keeps its own controls and never shows these.
+namespace hell
+
+const SLIP: u32 = 310
+const TUBE: u32 = 311
+const STAMP_FIXED: u32 = 312
+const STAMP_BODGE: u32 = 313
+const STAMP_BOSS: u32 = 314
+const HANDSET: u32 = 315
+const CRADLE: u32 = 316
+const CALL_KEY: u32 = 317
+const PANIC: u32 = 320
+const PENDANT: u32 = 321
+const BILL: u32 = 326
+const CHECK: u32 = 327
+const WIPE: u32 = 328
+const TOGGLE: u32 = 330
+const NODE: u32 = 336
+const FLOPPY: u32 = 340
+const DRIVE: u32 = 343
+const STICK: u32 = 344
+const TIMECARD: u32 = 345
+const TIMECLOCK: u32 = 346
+
+/// Models that move by themselves. The rest of the props are bound like any other equipment.
+@derive(Copy)
+struct Props {
+    office: bxr.Entity = NONE
+    slip: bxr.Entity = NONE
+    courier: bxr.Entity = NONE
+    handset: bxr.Entity = NONE
+    phone: bxr.Entity = NONE
+    lamp: bxr.Entity = NONE
+    beacon: bxr.Entity = NONE
+    beam: bxr.Entity = NONE
+    bill: bxr.Entity = NONE
+    rotor: bxr.Entity = NONE
+    card: bxr.Entity = NONE
+    watch: bxr.Entity = NONE
+    clock: bxr.Entity = NONE
+    deck: bxr.Entity = NONE
+    keys: bxr.Entity = NONE
+    /// Seconds since a new page began to print, a capsule left, and a machine began to arrive.
+    printing: f32 = 9.0
+    flying: f32 = 9.0
+    arriving: f32 = 9.0
+    page: u32 = 0
+    station: u32 = 99
+    poked: f32 = 9.0
+    inked: f32 = 9.0
+    noise: u32 = 0
+    tube: bxr.Entity = NONE
+    hook: bxr.Entity = NONE
+    duck: bxr.Entity = NONE
+    mouse: bxr.Entity = NONE
+    skip: bxr.Entity = NONE
+    spot: bxr.Entity = NONE
+    arrow: bxr.Entity = NONE
+    /// Away from the desk, Bill and the tablet come along.
+    roam: bool = false
+    pad: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    padOut: bool = false
+}
+
+/// Pages come out for a new case, its receipt, the end of a day and the end of a shift.
+fn Desk.page(s: Desk) -> u32 { s.serial * 8 + s.stage + 1 }
+
+fn Desk.ringing(s: Desk) -> bool {
+    if s.stage != 0 || s.free_build() || s.verified != 0 || s.onCall != 0 { return false }
+    if s.mode == MODE_TRAINING { return s.lesson == L_PHONE }
+    s.complication == 1 || s.complication == 2 || (s.chat & 1) == 0 && s.scanned == 0 && s.age < 40
+}
+/// A plan is being made on the change deck.
+fn Desk.planning(s: Desk) -> bool {
+    if s.station != 5 || s.stage != 0 || job_station(s.job) != 5 || s.step != 1 { return false }
+    if apparatus(s.job) == LAB_NONE { s.config != s.probe } else { s.validated == 0 }
+}
+fn Desk.disks_out(s: Desk) -> bool {
+    s.station == 5 && s.stage == 0 && job_station(s.job) == 5 && s.step < 3 && !s.planning()
+}
+
+fn Kit.stamp(k: Kit, mut w: bxr.World, p: bxr.Entity, rgb: u32) {
+    k.b(mut w, p, v(0.0,-0.034,0.0), v(0.058,0.012,0.040), 0x7a4b2c, 0.003)
+    k.b(mut w, p, v(0.0,-0.043,0.0), v(0.054,0.007,0.036), rgb)
+    k.disc(mut w, p, v(0.0,-0.016,0.0), 0.017, 0.030, 0x9a6238)
+    k.orb(mut w, p, v(0.0,0.016,0.0), v(0.037,0.046,0.037), rgb)
+    k.disc(mut w, p, v(0.0,-0.003,0.0), 0.024, 0.005, GOLD)
+}
+
+fn Scene.paperwork(mut room: Scene, mut w: bxr.World) {
+    let k = room.k
+    let office = k.group(mut w, room.table, ZERO)
+    room.props.office = office
+    room.desk = ALWAYS
+
+    // A writing slope. Tickets feed out of its top edge and lie on it ready to be stamped.
+    let slope = k.group(mut w, office, v(-0.445,0.094,-0.255), ry(0.62).mul(rx(0.56)))
+    room.bind(w, slope, Binding.Perch)
+    k.b(mut w, slope, v(0.0,-0.013,0.0), v(0.228,0.020,0.292), 0x5b3a28, 0.004)
+    k.soft(mut w, slope, v(0.0,-0.002,0.0), v(0.212,0.004,0.276), 0x1d342d, 0.0015)
+    k.b(mut w, slope, v(0.0,0.004,0.143), v(0.216,0.017,0.010), 0x7a4b2c, 0.002)
+    let printer = k.group(mut w, slope, v(0.0,0.010,-0.158))
+    k.b(mut w, printer, ZERO, v(0.236,0.062,0.062), SHELL, 0.010)
+    k.b(mut w, printer, v(0.0,-0.005,0.031), v(0.204,0.009,0.006), BLACK)
+    k.label(mut w, printer, 24, v(-0.063,0.0318,0.0), 0.070, 0.030, rx(-HALF))
+    k.light(mut w, printer, v(0.083,0.032,0.004), v(0.011,0.002,0.006), GREEN)
+    k.disc(mut w, printer, v(0.121,0.006,0.0), 0.034, 0.010, INK, rz(HALF))
+    k.b(mut w, office, v(-0.445,0.030,-0.300), v(0.150,0.056,0.090), 0x3d271c, 0.004, ry(0.62))
+    let slip = k.group(mut w, slope, v(0.0,0.0032,0.006))
+    room.props.slip = slip
+    k.b(mut w, slip, ZERO, v(0.194,0.0016,0.254), WHITE)
+    let _ = k.face(mut w, slip, k.paper, v(0.0,0.0013,0.0), 0.192, 0.252, rx(-HALF))
+    room.mark(SLIP, slip, v(0.194,0.014,0.254), true)
+
+    // Three rubber stamps on a little tree.
+    let tree = k.group(mut w, office, v(-0.640,0.010,-0.205), ry(0.98))
+    room.bind(w, tree, Binding.Perch)
+    k.b(mut w, tree, v(0.0,0.012,0.0), v(0.244,0.022,0.082), INK, 0.006)
+    k.b(mut w, tree, v(0.0,0.060,-0.034), v(0.236,0.098,0.010), 0x7a4b2c, 0.004)
+    for i in 0..3u32 {
+        let x = -0.080 + 0.080 * i.to_f32()
+        let rgb = if i == 0 { 0x1f7a4d } else if i == 1 { BLOOD } else { GOLD }
+        let stamp = k.group(mut w, tree, v(x,0.070,0.004))
+        k.stamp(mut w, stamp, rgb)
+        room.mark(STAMP_FIXED+i, stamp, v(0.060,0.088,0.050), true, v(0.0,-0.004,0.0))
+        let tag = k.group(mut w, tree, v(x,0.0245,0.028), rx(-0.60))
+        k.b(mut w, tag, v(0.0,0.0,-0.002), v(0.072,0.026,0.003), BLACK)
+        k.card(mut w, tag, 0, i, v(0.0,0.0,0.0004), 0.070, 0.0243)
+    }
+
+    // The outgoing tube. Paper goes in, somebody else's problem comes out.
+    let tube = k.group(mut w, office, v(-0.700,0.0,-0.420), ry(0.92))
+    room.bind(w, tube, Binding.Perch)
+    k.disc(mut w, tube, v(0.0,0.015,0.0), 0.168, 0.030, INK)
+    k.disc(mut w, tube, v(0.0,0.115,0.0), 0.120, 0.190, IRON, UNIT, true)
+    k.disc(mut w, tube, v(0.0,0.216,0.0), 0.150, 0.024, BLOOD)
+    k.b(mut w, tube, v(0.0,0.150,0.058), v(0.112,0.088,0.036), INK, 0.010)
+    k.b(mut w, tube, v(0.0,0.150,0.076), v(0.086,0.058,0.004), BLACK)
+    let _ = k.loop(mut w, tube, v(0.0,0.150,0.079), 0.104, GOLD, rx(HALF), true)
+    k.b(mut w, tube, v(0.0,0.078,0.062), v(0.098,0.034,0.006), INK)
+    k.card(mut w, tube, 0, 3, v(0.0,0.078,0.0655), 0.095, 0.033)
+    let _ = k.mesh(mut w, tube, k.rod, k.pane, v(0.0,1.18,0.0), v(0.112,1.92,0.112), 0xbfe0ea)
+    for i in 0..3u64 { k.disc(mut w, tube, v(0.0,0.62+i.to_f32()*0.56,0.0), 0.126, 0.018, IRON, UNIT, true) }
+    room.props.tube = tube
+    room.mark(TUBE, tube, v(0.140,0.140,0.130), false, v(0.0,0.150,0.060))
+    let courier = k.group(mut w, office, ZERO)
+    k.disc(mut w, courier, ZERO, 0.070, 0.150, BLOOD)
+    k.disc(mut w, courier, ZERO, 0.074, 0.104, WHITE)
+    w.set_shown(courier, false)
+    room.props.courier = courier
+
+    // A crane pendant for the machine hoist, with the traditional big red button.
+    let pendant = k.group(mut w, office, v(-0.665,0.470,-0.350), ry(1.02).mul(rx(-0.06)))
+    room.bind(w, pendant, Binding.Perch)
+    k.b(mut w, pendant, ZERO, v(0.118,0.340,0.050), 0x9c7a22, 0.016)
+    k.b(mut w, pendant, v(0.0,-0.004,0.023), v(0.102,0.322,0.012), 0x1d2024, 0.008)
+    k.disc(mut w, pendant, v(0.0,0.196,0.0), 0.046, 0.060, INK)
+    k.disc(mut w, pendant, v(0.0,1.05,0.0), 0.017, 1.70, BLACK)
+    for i in 0..5u32 {
+        let y = 0.136 - 0.045 * i.to_f32()
+        let key = k.group(mut w, pendant, v(0.0,y,0.034))
+        let cap = k.block(mut w, key, ZERO, v(0.092,0.038,0.016), SLATE, 0.005)
+        room.bind(w, cap, Binding.Hoist, i)
+        k.card(mut w, key, 1, i, v(0.0,0.0,0.0083), 0.086, 0.030)
+        room.mark(PENDANT+i, key, v(0.096,0.042,0.024))
+    }
+    let panic = k.group(mut w, pendant, v(0.0,-0.115,0.036))
+    k.disc(mut w, panic, v(0.0,0.0,-0.004), 0.082, 0.006, GOLD, rx(HALF))
+    k.disc(mut w, panic, v(0.0,0.0,0.006), 0.034, 0.022, IRON, rx(HALF))
+    k.disc(mut w, panic, v(0.0,0.0,0.022), 0.062, 0.018, RED, rx(HALF))
+    k.orb(mut w, panic, v(0.0,0.0,0.030), v(0.056,0.056,0.018), RED)
+    room.mark(PANIC, panic, v(0.074,0.074,0.060), false, v(0.0,0.0,0.014))
+    k.card(mut w, pendant, 0, 4, v(0.0,-0.1555,0.0295), 0.040, 0.0139)
+    let beacon = k.group(mut w, pendant, v(0.0,0.243,0.010))
+    k.disc(mut w, beacon, v(0.0,-0.018,0.0), 0.066, 0.016, INK)
+    let glow = k.mesh(mut w, beacon, k.ball, k.glow, v(0.0,0.012,0.0), v(0.054,0.062,0.054), RED)
+    w.set_shown(glow, true)
+    let beam = k.face(mut w, beacon, k.halo, v(0.0,0.012,0.040), 0.50, 0.28, UNIT, RED)
+    room.props.beacon = glow
+    room.props.beam = beam
+
+    // The phone. It has not stopped ringing since 1997.
+    let phone = k.group(mut w, office, v(0.735,0.012,-0.215), ry(-1.05))
+    room.bind(w, phone, Binding.Perch)
+    room.props.phone = phone
+    k.shade(mut w, phone, 0.0, 0.0002, 0.0, 0.36, 0.34)
+    k.b(mut w, phone, v(0.0,0.030,0.010), v(0.226,0.056,0.196), BLOOD, 0.020, rx(0.10))
+    k.b(mut w, phone, v(0.0,0.064,-0.052), v(0.216,0.030,0.066), BLOOD, 0.012)
+    for i in 0..2u64 {
+        let x = -0.074 + 0.148*i.to_f32()
+        k.b(mut w, phone, v(x,0.088,-0.075), v(0.040,0.030,0.012), 0x8a2520, 0.004)
+        k.b(mut w, phone, v(x,0.088,-0.030), v(0.040,0.024,0.012), 0x8a2520, 0.004)
+        k.disc(mut w, phone, v(x,0.080,-0.052), 0.018, 0.012, BLACK)
+    }
+    let ringer = k.bulb(mut w, phone, v(0.0,0.0635,0.094), v(0.064,0.009,0.005), GOLD)
+    room.props.lamp = ringer
+    for i in 0..3u32 {
+        let key = k.group(mut w, phone, v(-0.066+0.066*i.to_f32(),0.062,0.048), rx(0.10))
+        k.b(mut w, key, ZERO, v(0.056,0.017,0.052), WHITE, 0.006)
+        k.label(mut w, key, 40+i, v(0.0,0.0088,0.0), 0.034, 0.034, rx(-HALF))
+        room.mark(CALL_KEY+i, key, v(0.060,0.026,0.056))
+    }
+    let cradle = k.group(mut w, phone, v(0.0,0.101,-0.052))
+    room.mark(CRADLE, cradle, v(0.23,0.06,0.09))
+    let handset = k.group(mut w, phone, v(0.0,0.111,-0.052))
+    room.props.handset = handset
+    k.b(mut w, handset, v(0.0,0.012,0.0), v(0.164,0.028,0.036), BLOOD, 0.012)
+    for i in 0..2u64 {
+        let x = -0.092 + 0.184*i.to_f32()
+        k.disc(mut w, handset, v(x,0.0,0.0), 0.058, 0.038, BLOOD)
+        k.disc(mut w, handset, v(x,-0.020,0.0), 0.046, 0.004, BLACK)
+    }
+    room.mark(HANDSET, handset, v(0.236,0.050,0.060), true)
+
+    // A second screen's worth of status, on a wrist.
+    let watch = k.group(mut w, NONE, ZERO)
+    k.b(mut w, watch, v(0.0,-0.004,0.0), v(0.052,0.010,0.042), INK, 0.004)
+    let _ = k.face(mut w, watch, k.watch, v(0.0,0.0018,0.0), 0.047, 0.036, rx(-HALF))
+    let _ = k.mesh(mut w, watch, k.turned, k.smooth, v(0.0,-0.0260,0.0), v(0.0450,0.024,0.0680), BLACK, rz(HALF), 0.002)
+    w.set_shown(watch, false)
+    room.props.watch = watch
+    room.onboarding(mut w)
+    room.controller(mut w)
+}
+
+/// Bill, who is a rubber duck, a drone and technically your line manager.
+fn Scene.onboarding(mut room: Scene, mut w: bxr.World) {
+    let k = room.k
+    let bill = k.group(mut w, NONE, v(-0.40,1.30,-0.60))
+    let body = k.group(mut w, bill, v(0.0,-0.075,0.0))
+    k.orb(mut w, body, v(0.0,0.045,0.0), v(0.117,0.089,0.148), YELLOW)
+    k.orb(mut w, body, v(0.0,0.100,0.028), v(0.098,0.098,0.093), YELLOW)
+    k.orb(mut w, body, v(0.0,0.088,0.076), v(0.064,0.024,0.047), ORANGE)
+    k.orb(mut w, body, v(0.0,0.053,-0.061), v(0.057,0.089,0.043), YELLOW, rx(-0.67))
+    for i in 0..2u64 {
+        let s = if i == 0 { -1.0 } else { 1.0 }
+        k.orb(mut w, body, v(s*0.027,0.111,0.065), math.Vec3.splat(0.017), BLACK)
+        k.orb(mut w, body, v(s*0.025,0.115,0.072), math.Vec3.splat(0.005), WHITE)
+        k.orb(mut w, body, v(s*0.050,0.046,-0.009), v(0.036,0.059,0.094), 0xc9951a, rx(0.18))
+    }
+    // A lanyard, because he is staff, and a propeller, because he was over budget.
+    let _ = k.loop(mut w, body, v(0.0,0.066,0.018), 0.100, BLOOD, rx(0.22))
+    k.b(mut w, body, v(0.0,0.040,0.076), v(0.034,0.044,0.003), WHITE, 0.001, rx(-0.24))
+    k.b(mut w, body, v(0.0,0.050,0.0755), v(0.022,0.012,0.003), BLOOD, 0.001, rx(-0.24))
+    k.disc(mut w, body, v(0.0,0.152,0.026), 0.050, 0.012, INK)
+    k.disc(mut w, body, v(0.0,0.166,0.026), 0.009, 0.026, IRON)
+    let rotor = k.group(mut w, body, v(0.0,0.180,0.026))
+    k.b(mut w, rotor, v(0.046,0.0,0.0), v(0.088,0.003,0.017), BLOOD, 0.001, rx(0.30))
+    k.b(mut w, rotor, v(-0.046,0.0,0.0), v(0.088,0.003,0.017), AQUA, 0.001, rx(-0.30))
+    k.orb(mut w, rotor, ZERO, math.Vec3.splat(0.015), GOLD)
+    room.mark(BILL, bill, v(0.140,0.180,0.170))
+    let card = k.group(mut w, NONE, ZERO)
+    k.b(mut w, card, v(0.0,0.0,-0.006), v(0.470,0.244,0.008), BLACK, 0.006)
+    let _ = k.face(mut w, card, k.speech, ZERO, 0.460, 0.230)
+    let skip = k.group(mut w, card, v(0.150,-0.148,0.0))
+    k.b(mut w, skip, ZERO, v(0.150,0.036,0.014), SLATE, 0.005)
+    k.card(mut w, skip, 0, 7, v(0.0,0.0,0.0073), 0.095, 0.033)
+    room.mark(SKIP, skip, v(0.150,0.042,0.030))
+    room.props.skip = skip
+    // Chain hoist: two slings and a spreader bar that arrive with a machine.
+    let hook = k.group(mut w, room.props.office, v(0.0,0.62,-0.60))
+    k.b(mut w, hook, v(0.0,0.10,0.0), v(0.62,0.034,0.034), 0xb98d22, 0.006)
+    for i in 0..2u64 {
+        let x = -0.29 + 0.58*i.to_f32()
+        k.disc(mut w, hook, v(x,-0.17,0.0), 0.007, 0.54, IRON, UNIT, true)
+        k.disc(mut w, hook, v(x*0.5,0.36,0.0), 0.007, 0.60, IRON, rz(if i==0 { -0.50 } else { 0.50 }), true)
+    }
+    k.disc(mut w, hook, v(0.0,1.35,0.0), 0.013, 1.5, IRON, UNIT, true)
+    w.set_shown(hook, false)
+    room.props.hook = hook
+    w.set_shown(card, false)
+    w.set_shown(bill, false)
+    room.props.bill = bill
+    room.props.duck = body
+    room.props.rotor = rotor
+    room.props.card = card
+
+    // The last lesson. It rises out of the mat once and is never seen again.
+    let clock = k.group(mut w, room.props.office, v(0.0,0.0,-0.440))
+    k.b(mut w, clock, v(0.0,0.170,0.0), v(0.250,0.340,0.150), 0x5c6b5d, 0.014)
+    k.disc(mut w, clock, v(0.0,0.232,0.076), 0.168, 0.012, WHITE, rx(HALF))
+    let _ = k.loop(mut w, clock, v(0.0,0.232,0.082), 0.180, INK, rx(HALF))
+    k.b(mut w, clock, v(0.0,0.262,0.085), v(0.007,0.062,0.003), BLACK)
+    k.b(mut w, clock, v(0.021,0.222,0.085), v(0.046,0.007,0.003), BLACK, 0.0, rz(-0.42))
+    k.disc(mut w, clock, v(0.0,0.232,0.086), 0.013, 0.004, RED, rx(HALF))
+    let slot = k.group(mut w, clock, v(0.0,0.098,0.080))
+    k.b(mut w, slot, ZERO, v(0.142,0.034,0.022), INK, 0.004)
+    k.b(mut w, slot, v(0.0,0.0,0.012), v(0.108,0.010,0.002), BLACK)
+    k.light(mut w, slot, v(0.061,0.0,0.012), v(0.007,0.010,0.003), GREEN)
+    room.mark(TIMECLOCK, slot, v(0.150,0.080,0.070))
+    k.label(mut w, clock, 0, v(0.0,0.044,0.0765), 0.112, 0.034)
+    let punch = k.group(mut w, clock, v(0.200,0.090,0.120), rx(-0.42))
+    k.b(mut w, punch, ZERO, v(0.088,0.160,0.003), WHITE)
+    k.label(mut w, punch, 23, v(0.0,0.0,0.0022), 0.084, 0.154)
+    room.mark(TIMECARD, punch, v(0.092,0.165,0.024), true)
+    k.b(mut w, clock, v(0.200,0.022,0.128), v(0.106,0.044,0.050), INK, 0.006, rx(-0.42))
+    w.set_shown(clock, false)
+    room.props.clock = clock
+}
+
+/// Software you can hold. Each option of a recovery step arrives on its own floppy, and a change
+/// plan is made with six switches, three node keys and one lever.
+fn Scene.software(mut room: Scene, mut w: bxr.World, crt: bxr.Entity) {
+    let k = room.k
+    let drive = k.group(mut w, crt, v(0.125,0.094,0.236))
+    room.mark(DRIVE, drive, v(0.178,0.052,0.060))
+    room.bind(w, drive, Binding.Drive)
+    let caddy = k.group(mut w, crt, v(-0.030,0.010,0.330))
+    room.bind(w, caddy, Binding.Caddy)
+    k.b(mut w, caddy, v(0.0,0.008,0.028), v(0.470,0.018,0.120), INK, 0.006)
+    for i in 0..3u32 {
+        let x = -0.152 + 0.152*i.to_f32()
+        k.b(mut w, caddy, v(x,0.022,0.028), v(0.142,0.018,0.030), SLATE, 0.004)
+        let disk = k.group(mut w, caddy, v(x,0.078,0.026), rx(-0.52))
+        let rgb = if i == 0 { 0x263f7c } else if i == 1 { 0x7c2636 } else { 0x2a5a46 }
+        k.b(mut w, disk, ZERO, v(0.132,0.128,0.007), rgb, 0.002)
+        k.b(mut w, disk, v(0.0,-0.047,0.0040), v(0.066,0.032,0.0016), SILVER)
+        k.b(mut w, disk, v(0.012,-0.047,0.0049), v(0.012,0.024,0.0004), BLACK)
+        let _ = k.face(mut w, disk, k.disks[i.to_u64()], v(0.0,0.0145,0.0044), 0.124, 0.0775)
+        room.mark(FLOPPY+i, disk, v(0.136,0.132,0.026), true)
+        room.bind(w, disk, Binding.Disk, i)
+    }
+    let deck = k.group(mut w, crt, v(0.0,0.056,0.398), rx(0.34))
+    room.props.deck = deck
+    k.b(mut w, deck, v(0.0,-0.022,0.0), v(0.600,0.044,0.226), 0x2b3038, 0.010)
+    k.b(mut w, deck, v(0.0,0.0008,0.0), v(0.582,0.003,0.208), 0x4b5361, 0.002)
+    let _ = k.face(mut w, deck, k.legend, v(-0.058,0.0028,-0.006), 0.456, 0.082, rx(-HALF))
+    for i in 0..3u32 {
+        let key = k.group(mut w, deck, v(-0.210+0.152*i.to_f32(),0.008,-0.079))
+        let cap = k.block(mut w, key, ZERO, v(0.132,0.016,0.034), SLATE, 0.005)
+        room.bind(w, cap, Binding.Node, i)
+        k.card(mut w, key, 2, i, v(0.0,0.0083,0.0), 0.080, 0.028, rx(-HALF))
+        room.mark(NODE+i, key, v(0.136,0.026,0.040))
+    }
+    for i in 0..6u32 {
+        let base = k.group(mut w, deck, v(-0.248+0.076*i.to_f32(),0.003,0.068))
+        k.b(mut w, base, ZERO, v(0.048,0.008,0.062), BLACK, 0.003)
+        let lever = k.group(mut w, base, v(0.0,0.003,0.0))
+        k.disc(mut w, lever, v(0.0,0.017,0.0), 0.011, 0.034, SILVER, UNIT, true)
+        k.orb(mut w, lever, v(0.0,0.036,0.0), math.Vec3.splat(0.021), if i < 3 { BLOOD } else { GOLD })
+        room.bind(w, lever, Binding.Toggle, i)
+        let lamp = k.bulb(mut w, base, v(0.0,0.005,-0.026), v(0.022,0.002,0.006), GREEN)
+        room.bind(w, lamp, Binding.ToggleLamp, i)
+        room.mark(TOGGLE+i, base, v(0.058,0.062,0.066), false, v(0.0,0.026,0.0))
+    }
+    let check = k.group(mut w, deck, v(0.236,0.010,-0.034))
+    k.disc(mut w, check, v(0.0,-0.004,0.0), 0.094, 0.010, GOLD)
+    k.disc(mut w, check, v(0.0,0.008,0.0), 0.074, 0.022, 0x1f7a4d)
+    k.card(mut w, check, 0, 5, v(0.0,0.0194,0.0), 0.066, 0.023, rx(-HALF))
+    room.mark(CHECK, check, v(0.086,0.044,0.086), false, v(0.0,0.006,0.0))
+    let wipe = k.group(mut w, deck, v(0.236,0.007,0.068))
+    k.b(mut w, wipe, ZERO, v(0.080,0.014,0.034), BLOOD, 0.004)
+    k.card(mut w, wipe, 0, 6, v(0.0,0.0073,0.0), 0.070, 0.0243, rx(-HALF))
+    room.mark(WIPE, wipe, v(0.084,0.028,0.040))
+    // The rescued USB stick exists as an object until it is in its port.
+    let stick = k.group(mut w, crt, v(-0.02,0.018,0.268), ry(0.5))
+    k.b(mut w, stick, ZERO, v(0.027,0.016,0.056), RED, 0.003)
+    k.b(mut w, stick, v(0.0,0.0,-0.034), v(0.020,0.010,0.018), SILVER)
+    room.mark(STICK, stick, v(0.050,0.046,0.092), true)
+    room.bind(w, stick, Binding.BitOff, 10)
+}
