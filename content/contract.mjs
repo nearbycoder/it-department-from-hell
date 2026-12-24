@@ -27,7 +27,7 @@ export const fields = {
 }
 export const arrays = {
   queue:4,installed:7,stock:36,collection:36,savedBuild:7,
-  plugs:5,route:5,bays:4,plan:4,load:3,limit:3,people:16,history:8,stats:8,placement:8,layoutKeys:6,readout:6,orderLog:5,traffic:3,headroom:3
+  plugs:5,route:5,bays:4,plan:4,load:3,limit:3,people:16,history:8,stats:8,placement:8,layoutKeys:6,readout:6,orderLog:5,traffic:3,headroom:3,response:15,incidentAge:15
 }
 export const actions = [
   'start','station','tool','scan','dialogue','hint','defer','shortcut','close','next','verify','selectCase',
@@ -74,5 +74,6 @@ export const messages = [
  'Refit the glass and tighten both screws before handoff.', 'Close up and test under power.',
  'Open the change editor before applying.', 'Changes staged.', 'That plan fails the check. Review the evidence.', //144
  'Change validated. Apply it at the console.', 'Nothing is running on that worker.', 'Plan reset.', //147
- 'Choose the affected node in the trace.', 'Finish the plan before applying.'
+ 'Choose the affected node in the trace.', 'Finish the plan before applying.',
+ 'Recovery step accepted.', 'Out of order. The incident is spreading.', 'Incident stopped at its source.'
 ]

@@ -16,8 +16,7 @@ pub fn Desk.act(mut s: Desk, code: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0) {
         if a == 0 && s.workshop() { s.say(134, 1); return }
         s.setting(a, b)
         if a == 0 && s.chill == 1 {
-            s.disasters = 0
-            s.chain = 0
+            s.stand_down()
             s.patience = 100
             s.uptime = 100
         }
@@ -32,8 +31,7 @@ pub fn Desk.act(mut s: Desk, code: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0) {
         s.streak = 0
         s.patience = 85
         s.uptime = 90
-        s.disasters = 0
-        s.chain = 0
+        s.stand_down()
         s.seconds = 0
         s.cash = minus(s.cash, 40)
         s.backlog = 4
@@ -72,7 +70,12 @@ pub fn Desk.act(mut s: Desk, code: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0) {
         s.cycle(a, true)
         return
     }
-    if code >= ACT_COFFEE { s.personal(code, a, b); s.route_status(); return }
+    if code >= ACT_COFFEE {
+        s.personal(code,a,b,c)
+        if code==ACT_BREAK && s.message==63 && (s.disasters & 1024)!=0 { s.contain(10,2) }
+        s.route_status()
+        return
+    }
     s.active = 1
     s.verified = 0
     if code == ACT_DEVICE || code == ACT_KEY {
@@ -91,6 +94,7 @@ pub fn Desk.act(mut s: Desk, code: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0) {
     } else if code == ACT_COMMAND || code == ACT_CONFIG {
         s.terminal(code, a)
     }
+    s.intervene(code,a)
     s.route_status()
 }
 
@@ -105,6 +109,9 @@ fn Desk.valid(s: Desk) -> bool {
     if s.device > 2047 || s.keyHits > 2 || s.boot > 6 || s.defect > 127 || s.wires > 15 || s.paste > 1 || s.verified > 1 || s.rotation >= 24 { return false }
     if s.network > 255 || s.lastDisaster >= DISASTER_COUNT || s.broken > 5 || s.clips > 31 || s.badBay > 4 || s.replicas > s.cap || s.cap > 12 || s.ritual > 6 { return false }
     if !s.console_valid() { return false }
+    if s.disasterTime>32 || s.chain>3 { return false }
+    for age in s.incidentAge { if age>32 { return false } }
+    for v in s.response { if v>2 { return false } }
     for v in s.people { if v > 10 { return false } }
     for v in s.collection { if v > 1 { return false } }
     for v in s.placement { if v > 4916220 { return false } }

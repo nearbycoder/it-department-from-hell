@@ -1,5 +1,6 @@
 // A window describes its content once. The flat host draws DOM controls, the headset
 // paints a touchable tablet, and both dispatch these same short, numbered game actions.
+import {responses,orderFor} from '../content/responses.mjs'
 import {lab,editor} from './lab.js'
 import {parts,sockets,kinds,units,eras,modes,decor,systems,ranks,languages,looms,companies,upgrades,environments} from '../content/catalog.mjs'
 import {problems,stations} from '../content/problems.mjs'
@@ -121,10 +122,20 @@ export function app(name,d,context={}){
       !d.done&&T('Nothing yet. Try fixing something.'),
       Array.from(d.history).filter(Boolean).map(i=>T(stories[i-1].title)),again)
     case 'incidents':return W('Incident command','alert',
-      d.disasters?[T('Uncontained incidents can cause more trouble. Each manual fix costs 3 patience.','warn'),
-        disasters.map((v,i)=>bit(d.disasters,i)&&[H(v.name),T(v.body),B(action(v.action,'contain '+i,'tools'),b('On-call '+cost(25),'contain '+i+' 1','','people'))]).flat(),
-        T('Next risk  /  '+disasters[disasters[d.lastDisaster].next].name+(d.chain>=3?'':' • '+(32-d.disasterTime)+'s'),'mono')]:
+      d.disasters?[T('Work at the source, follow a recovery order for 3 patience, or send an on-call tech.','warn'),
+        disasters.map((v,i)=>bit(d.disasters,i)&&[H(v.name),T(v.body),B(action(v.action,'@response '+i,'tools'),b('On-call '+cost(25),'contain '+i+' 1','','people'))]).flat(),
+        T(d.chain>=3||d.disasterTime>=32?'Propagation stopped. Contain the remaining incidents.':'Next risk  /  '+disasters[disasters[d.lastDisaster].next].name+' • '+(32-d.disasterTime)+'s','mono')]:
       T('All clear. The fire has been moved to a different cost center.','good'),again)
+    case 'response':{
+      if(!bit(d.disasters,a))return app('incidents',d,context)
+      const event=disasters[a],step=d.response[a], [rule,...items]=responses[event.id]
+      return W(event.name,'alert',T(event.body,'warn'),
+        items.length>3&&[H('Fix it on site'),explanation('Go to equipment',items[4],items[3]+' Earn 2 patience.','tools')],
+        H('Recovery order  ·  '+step+' of 3'),T(rule,'callout'),
+        ...orderFor(d,a).map(i=>B(b(items[i],i<step?'':'contain '+a+' 0 '+i,i<step?'active':'',i<step?'check':'arrow'))),
+        B(b('On-call '+cost(25),'contain '+a+' 1','','people'),n('All incidents','incidents','alert')),
+        T(d.chain>=3||d.incidentAge[a]>=32?'The incident has reached its limit.':'Next risk in '+Math.max(0,32-d.incidentAge[a])+'s. A wrong step costs five seconds.','mono'))
+    }
     case 'equipment':return app(localActions[d.station],d,context)
     case 'telemetry':return W('Diagnostics','scan',
       T(d.scanned?p.clue:'The diagnostic probe is the yellow tool on the right.','callout'),

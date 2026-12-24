@@ -148,7 +148,7 @@ const LAB_TRAFFIC: u32 = 6
 const LAB_LEASES: u32 = 7
 const LAB_RECORDS: u32 = 8
 
-const SAVE_WORDS: u64 = 318
+const SAVE_WORDS: u64 = 348
 const VERSION: u32 = 1
 const STORY_COUNT: u32 = 250
 const JOB_COUNT: u32 = 50
@@ -364,6 +364,8 @@ pub struct Desk {
     pub orderLog: [u32; 5] = [0; 5]
     pub traffic: [u32; 3] = [0; 3]
     pub headroom: [u32; 3] = [0; 3]
+    pub response: [u32; 15] = [0; 15]
+    pub incidentAge: [u32; 15] = [0; 15]
     peer: bool = false
     actionCount: u32 = 0
     pending: [u32; 32] = [0;32]
@@ -532,6 +534,8 @@ fn Desk.pack(s: Desk, mut data: [u32]) {
     for j in 0..5u64 { data[307 + j] = s.orderLog[j] }
     for j in 0..3u64 { data[312 + j] = s.traffic[j] }
     for j in 0..3u64 { data[315 + j] = s.headroom[j] }
+    for j in 0..15u64 { data[318 + j] = s.response[j] }
+    for j in 0..15u64 { data[333 + j] = s.incidentAge[j] }
 }
 
 fn unpack(data: [u32]) -> Desk {
@@ -690,6 +694,8 @@ fn unpack(data: [u32]) -> Desk {
     for j in 0..5u64 { s.orderLog[j] = data[307 + j] }
     for j in 0..3u64 { s.traffic[j] = data[312 + j] }
     for j in 0..3u64 { s.headroom[j] = data[315 + j] }
+    for j in 0..15u64 { s.response[j] = data[318 + j] }
+    for j in 0..15u64 { s.incidentAge[j] = data[333 + j] }
     s
 }
 

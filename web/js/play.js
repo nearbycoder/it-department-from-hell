@@ -64,6 +64,7 @@ class Shift{
     this.paused=false
     this.lastPointer=d.pointerDown
     this.serial=d.serial
+    this.crises=d.disasters
     this.lastStep=d.step
     this.accepted=d.validated
     this.revision=d.revision
@@ -239,7 +240,7 @@ class Shift{
           this.sim.send('recenter')
           this.notice('Centered on the work mat.',1400)
           break
-        case '!to':
+        case '!field':case '!to':
           this.command('station',[a])
           this.paused=false
           this.openPanel(a===5?'terminal':this.xr||this.rt.metrics.flat?'equipment':'',false)
@@ -287,7 +288,7 @@ class Shift{
           if(name==='selectPart'&&this.panel.startsWith('part ')&&d.selection)this.openPanel('slots')
           if(name==='bay'&&d.message===9&&this.panel.startsWith('bay '))this.openPanel('rack')
           if(name==='approve'&&d.message===73&&(d.mode!==7||d.approval>=2))this.openPanel('ticket')
-          if(name==='contain'&&!d.disasters&&this.panel==='incidents')this.openPanel('ticket')
+          if(name==='contain'&&!(d.disasters&(1<<a)))this.openPanel(d.disasters?'incidents':'ticket',false)
           if(name==='command'&&d.step===3)this.notice('Service restored. Verify the fix.')
       }
     }
@@ -305,6 +306,12 @@ class Shift{
       this.schedule()
       this.refresh()
       this.partner?.broadcast()
+    }
+    if(this.crises!==d.disasters){
+      this.crises=d.disasters
+      if(this.panel.startsWith('response ')&&!(d.disasters&(1<<Number(this.panel.split(' ')[1])))){
+        this.openPanel(d.disasters?'incidents':'ticket',false)
+      }
     }
     // Guest actions complete when the lead answers. Follow that response on either desk.
     if(this.lastStep!==d.step||this.accepted!==d.validated){

@@ -45,7 +45,7 @@ export function solve(sim,{clock=()=>sim.frame(1),includeClose=true}={}){
   act('dialogue',1)
   if(d.complication===3)act('approve')
   if(d.mode===7)for(let i=0;i<2;i++)act('approve',(d.caller+d.approval+d.variant)%3)
-  for(let i=0;i<15;i++)if(bit(d.disasters,i))act('contain',i)
+  for(let i=0;i<15;i++)if(bit(d.disasters,i))for(let j=d.response[i];j<3;j++)act('contain',i,0,j)
   if(k.station===0){
     if(k.id==='spill'&&bit(d.device,2))act('device',2)
     for(const n of [0,1,3,4,2,5,6,7,8,9,10])if(!bit(d.device,n))act('device',n)
