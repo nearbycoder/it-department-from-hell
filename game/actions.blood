@@ -86,6 +86,8 @@ pub fn Desk.act(mut s: Desk, code: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0) {
         s.rack_action(code, a, b)
     } else if code >= ACT_HATCH && code <= ACT_PRINT {
         s.printer(code, a)
+    } else if code == ACT_PROCESS {
+        s.edit_console(a,b)
     } else if code == ACT_COMMAND || code == ACT_CONFIG {
         s.terminal(code, a)
     }
@@ -102,6 +104,7 @@ fn Desk.valid(s: Desk) -> bool {
     if s.trust > 10 || s.meeting >= 6 || s.urgency > 3 || s.layout > 2 || s.complication > 3 || s.approval > 2 || s.chat > 7 || s.showHint > 1 { return false }
     if s.device > 2047 || s.keyHits > 2 || s.boot > 6 || s.defect > 127 || s.wires > 15 || s.paste > 1 || s.verified > 1 || s.rotation >= 24 { return false }
     if s.network > 255 || s.lastDisaster >= DISASTER_COUNT || s.broken > 5 || s.clips > 31 || s.badBay > 4 || s.replicas > s.cap || s.cap > 12 || s.ritual > 6 { return false }
+    if !s.console_valid() { return false }
     for v in s.people { if v > 10 { return false } }
     for v in s.collection { if v > 1 { return false } }
     for v in s.placement { if v > 4916220 { return false } }

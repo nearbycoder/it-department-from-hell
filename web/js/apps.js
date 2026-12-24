@@ -1,5 +1,6 @@
 // A window describes its content once. The flat host draws DOM controls, the headset
 // paints a touchable tablet, and both dispatch these same short, numbered game actions.
+import {lab,editor} from './lab.js'
 import {parts,sockets,kinds,units,eras,modes,decor,systems,ranks,languages,looms,companies,upgrades,environments} from '../content/catalog.mjs'
 import {problems,stations} from '../content/problems.mjs'
 import {stories} from '../content/stories.mjs'
@@ -203,21 +204,23 @@ export function app(name,d,context={}){
       d.ghost&&[T(d.scanned?'Sequence   '+chant(d).join('   ')+'    /    '+d.ritual+' correct':'Scan the ghost for the sequence.','callout'),
         B(...pinNames.slice(0,3).map((label,i)=>b(label,'rite '+i)))],
       B(b('Diagnose','scan','','scan'),action('Test print','print','printer')),again)
+    case 'editor':return editor(d,{W,B,T,b,action,n})
     case 'terminal':{
       const run=playbook(d)
       return W(systems[d.os][0]+'  /  Console','terminal',
         T('IT.OP   '+contact.asset+'    /    '+(p.steps?'STEP '+Math.min(3,d.step+1)+' OF 3':'LOCAL SESSION'),'mono'),
         run?[H(p.name),T(run.finding,'output'),
-          d.step===1&&[T('Trace points to '+run.target+'. Choose its node.','callout'),
+          d.step===1&&[T(d.validated?'Validated on '+run.target+'. Apply the right operation.':'Trace points to '+run.target+'. Choose its node.',d.validated?'good':'callout'),
             B(...run.names.map((label,i)=>b(label,'config '+i,d.config===i+1?'active':'')))],
-          ...run.actions.map((label,i)=>B(b((i+1)+'   '+label,'command '+i,'term','arrow')))]:
+          d.step===1&&lab(d).kind!=='none'&&B(d.validated?n('Review plan','editor','tools'):action(lab(d).title,'@editor','tools')),
+          ...(d.step!==1||d.validated||lab(d).kind==='none'?run.actions.map((label,i)=>B(b((i+1)+'   '+label,'command '+i,'term','arrow'))):[])]:
         T(d.step===3?'Restored. Run check to verify.':'System ready. Your current ticket needs hands-on work at the '+stations[p.station].toLowerCase()+'.','output'),
         {kind:'terminal'},
         B(n('Commands','manual','help'),n('Service map','topology','network'),n('Cloud','cloud','cloud')),
         B(d.verified?n('Reply','reply','send'):b('Verify','verify','main','check'),n('Ticket','ticket','ticket'),n('Apps','home','apps')))
     }
     case 'manual':return W('Console manual','file',T('This is a closed, fictional machine. No system commands or real credentials.','callout'),
-      T('1, 2, 3   Run a listed option.\ntarget 2   Select the second node.\nscan   Check equipment.\ncheck   Verify the repair.\nmap   Read the service graph.\nstatus   Read the monitors.\nticket   See the case.\nlog   View closed tickets.\nclear   Clear the output.\nexit   Close this window.','mono'),
+      T('1, 2, 3   Run a listed option.\ntarget 2   Select the second node.\nedit   Open the change editor.\npick 1   Toggle the first item.\nreset plan   Clear staged changes.\nvalidate   Check the current plan.\nscan   Check equipment.\ncheck   Verify the repair.\nmap   Read the service graph.\nstatus   Read the monitors.\nticket   See the case.\nlog   View closed tickets.\nclear   Clear the output.\nexit   Close this window.','mono'),
       B(action('Return to console','@terminal','terminal'),n('Ticket','ticket','ticket')))
     case 'department':{
       const next=ranks[d.rank+1]

@@ -78,9 +78,10 @@ export function scriptInput(text,d){
   const normal=s=>s.trim().toLowerCase().replace(/\s+/g,' ')
   const arg=normal(text)
   const line=playbook(d)
-  const commands={help:'manual',map:'topology',ticket:'ticket',scan:'scan',check:'verify',log:'history',clear:'clear',status:'telemetry',exit:'dismiss'}
+  const commands={help:'manual',edit:'editor',validate:'process 7','reset plan':'process 6',map:'topology',ticket:'ticket',scan:'scan',check:'verify',log:'history',clear:'clear',status:'telemetry',exit:'dismiss'}
   if(Object.hasOwn(commands,arg))return commands[arg]
   if(!line)return ''
+  if(d.step===1&&/^pick [1-6]$/.test(arg))return 'process '+(Number(arg.at(-1))-1)
   for(let i=0;i<3;i++){
     if(['target '+(i+1),'target '+line.names[i]].includes(arg))return 'config '+i
     if(['run '+(i+1),String(i+1),normal(line.actions[i])].includes(arg))return 'command '+i
@@ -181,6 +182,7 @@ export function guidance(d) {
     if(d.hatch)return 'Shut the cover before printing.'
     return 'Press green Print to test.'
   }
+  if(d.step===1&&d.config===d.probe&&!d.validated)return 'Stage and validate your plan in the editor.'
   return d.step===1&&d.config!==d.probe?'Select '+addresses(d)[d.probe-1]+' in Terminal.':'Read the latest finding in Terminal.'
 }
 export function objectName(id,d) {

@@ -20,12 +20,14 @@ export const fields = {
   // Printer & terminal
   hatch:0,pages:0,jam:0,guide:1,ink:1,ghost:0,ritual:0,printTest:0,
   step:0,config:0,probe:0,process:0,verified:0,active:0,
+  // Isolated console editor. A permission mask, ordered conveyor or tiny load balancer.
+  changes:0,orderLen:0,fromPool:0,validated:0,cutoff:0,forecast:0,edits:0,
   // Host coordinates are transient. These are excluded from saves and co-op.
   hovering:0,held:0,screenU:0,screenV:0,pointerDown:0,focus:0,calibrate:0
 }
 export const arrays = {
   queue:4,installed:7,stock:36,collection:36,savedBuild:7,
-  plugs:5,route:5,bays:4,plan:4,load:3,limit:3,people:16,history:8,stats:8,placement:8
+  plugs:5,route:5,bays:4,plan:4,load:3,limit:3,people:16,history:8,stats:8,placement:8,layoutKeys:6,readout:6,orderLog:5,traffic:3,headroom:3
 }
 export const actions = [
   'start','station','tool','scan','dialogue','hint','defer','shortcut','close','next','verify','selectCase',
@@ -69,5 +71,8 @@ export const messages = [
  'Rotate the cable comb into place.', 'Cancel the queue before clearing the jam.', 'The deck is missing a component.', 'That destination is already selected.', 'Benchmark saved.', //129
  'Match the printed slot plan.', 'A blowout in the cloud bill. Lower the replica count.', 'A UPS or the power grid is offline.', 'A side job cleared a ticket.', 'That setting is fixed for this mode.', //134
  'A second pair of hands helped.', 'Clear the incident board before verifying.', 'The old part is fried. Fit a new one.', 'Maintenance postponed.', 'Use the key tester to find the sticky key.', //139
- 'Refit the glass and tighten both screws before handoff.', 'Close up and test under power.'
+ 'Refit the glass and tighten both screws before handoff.', 'Close up and test under power.',
+ 'Open the change editor before applying.', 'Changes staged.', 'That plan fails the check. Review the evidence.', //144
+ 'Change validated. Apply it at the console.', 'Nothing is running on that worker.', 'Plan reset.', //147
+ 'Choose the affected node in the trace.', 'Finish the plan before applying.'
 ]

@@ -62,6 +62,7 @@ export class Tablet{
       case 'meter':return 79
       case 'terminal':return 0
       case 'topology':return 129
+      case 'bars':return 134
       case 'grid':return 67*Math.ceil(row.data.length/3)
       case 'person':
         row.lines=this.lines(row.body,bodyWidth-176,30)
@@ -114,6 +115,19 @@ export class Tablet{
         this.rect(L,y+41,width,22,gray)
         this.rect(L,y+41,width*Math.min(row.value/row.max,1),22,lime)
         break
+      case 'bars':{
+        const dx=width/row.data.length
+        this.rect(L,y,width,h-9,black)
+        row.data.forEach((v,i)=>{
+          const x=L+(i+.5)*dx,top=row.limit?.[i]
+          const color=top!==undefined&&v>top?'#ff8868':'#81efc0'
+          this.write(v+(top===undefined?'':' / '+top),x,y+21,30,color,dx-9,'center','Plex')
+          const bar=Math.max(2,54*v/row.max)
+          this.rect(x-dx*.31,y+85-bar,dx*.62,bar,color)
+          this.write(row.labels[i],x,y+104,26,paper,dx-6,'center','Plex')
+        })
+        break
+      }
       case 'topology':
         layers.forEach((label,i)=>{
           const x=L+i%4*width/4,v=y+Math.floor(i/4)*62,ok=bit(row.mask,i)

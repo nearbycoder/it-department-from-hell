@@ -1,3 +1,4 @@
+import {lab} from './lab.js'
 import {isTyping,typeKey} from './keyboard.js'
 import {Simulation,Saves,today} from './engine.js'
 import {app} from './apps.js'
@@ -63,6 +64,8 @@ class Shift{
     this.paused=false
     this.lastPointer=d.pointerDown
     this.serial=d.serial
+    this.lastStep=d.step
+    this.accepted=d.validated
     this.revision=d.revision
     this.elapsed=d.elapsed
     this.stage=d.stage
@@ -183,7 +186,7 @@ class Shift{
     else{
       this.output.push('> '+value)
       const [key]=reply.split(' ')
-      if(['manual','topology','ticket','history','telemetry'].includes(key))this.openPanel(key)
+      if(['manual','editor','topology','ticket','history','telemetry'].includes(key))this.openPanel(key)
       else if(!reply)this.output.push('Unknown. Try help or a numbered action.')
       else this.run(reply==='dismiss'?'!dismiss':reply)
       this.output=this.output.slice(-4)
@@ -302,6 +305,13 @@ class Shift{
       this.schedule()
       this.refresh()
       this.partner?.broadcast()
+    }
+    // Guest actions complete when the lead answers. Follow that response on either desk.
+    if(this.lastStep!==d.step||this.accepted!==d.validated){
+      this.lastStep=d.step
+      this.accepted=d.validated
+      if(this.panel==='editor'&&(d.step!==1||d.validated))this.openPanel('terminal',false)
+      else if(this.panel==='terminal'&&d.step===1&&!d.validated&&lab(d).kind!=='none')this.openPanel('editor')
     }
     if(d.station!==this.station){
       this.typed=''

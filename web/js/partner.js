@@ -4,7 +4,7 @@
 import {actions,version} from '../content/contract.mjs'
 import {esc,icon} from './ui.js'
 
-const allowed=new Set(actions.filter(k=>!['start','back','pause','recenter','setting','recover','process'].includes(k)))
+const allowed=new Set(actions.filter(k=>!['start','back','pause','recenter','setting','recover'].includes(k)))
 const signalSize=24000
 const limit=100000
 const packet=(name,args)=>typeof name==='string'&&allowed.has(name)&&Array.isArray(args)&&args.length<=3&&args.every(v=>Number.isSafeInteger(v)&&v>=0&&v<=limit)

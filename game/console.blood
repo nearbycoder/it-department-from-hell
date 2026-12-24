@@ -1,0 +1,188 @@
+/// MiseryOS change windows operate exclusively on tiny numeric models in this Desk.
+/// A second technician can edit the same plan. A commit always rechecks the evidence.
+namespace hell
+
+fn Desk.open_console(mut s: Desk) {
+    s.changes = 0
+    s.orderLen = 0
+    s.orderLog = [0;5]
+    s.fromPool = 0
+    s.validated = 0
+    s.cutoff = 0
+    s.edits = 0
+    s.demand = 0
+    s.forecast = 0
+    s.readout = [0;6]
+    s.traffic = [0;3]
+    s.headroom = [0;3]
+    s.layoutKeys = [0,1,2,3,4,5]
+    let kind = apparatus(s.job)
+    if kind == LAB_NONE { return }
+    // Rebuilding an editor does not consume a roll from tomorrow's shift.
+    let v = s.variant
+    if kind == LAB_POLICY || kind == LAB_SEQUENCE {
+        let n: u64 = if kind == LAB_SEQUENCE { 5 } else { 6 }
+        for i in 0..n {
+            let j = i + v.to_u64()%(n-i)
+            let prior = s.layoutKeys[i]
+            s.layoutKeys[i] = s.layoutKeys[j]
+            s.layoutKeys[j] = prior
+            v = (v * 271 + 257) % 1000003
+        }
+    } else if kind == LAB_TIMELINE {
+        s.cutoff = 3 + v%3
+        for i in 0..6u64 { s.readout[i] = flag((v>>(i.to_u32()+2))%3!=0) }
+        s.readout[0] = 1
+        s.readout[5] = 1
+    } else if kind == LAB_SURVEY {
+        for i in 0..6u64 {
+            s.readout[i] = 2 + v%32*2
+            v = (v * 271 + 257) % 1000003
+        }
+    } else if kind == LAB_CAPACITY {
+        s.demand = 7 + v%17
+        s.forecast = s.demand + 6 + v/19%9
+    } else if kind == LAB_TRAFFIC {
+        let black = s.probe-1
+        for i in 0..3u64 {
+            let off = i.to_u32()==black
+            s.traffic[i] = if off { 4+v%4 } else { 1+v%3 }
+            s.headroom[i] = if off { 0 } else { s.traffic[i]+4+v/4%2 }
+            v = (v * 271 + 257) % 1000003
+        }
+    } else if kind == LAB_LEASES {
+        // At least one protected and one stale item.
+        for i in 0..6u64 { s.readout[i] = (v>>(2*i.to_u32()))%3 }
+        s.readout[(v%6).to_u64()] = 0
+        s.readout[((v+1+v/7%5)%6).to_u64()] = 1
+    } else if kind == LAB_RECORDS {
+        s.readout[0] = v%3
+        s.readout[1] = 3+v/3%3
+    }
+}
+
+fn Desk.survey(s: Desk, i: u64) -> u32 {
+    let score = s.readout[i]
+    if i>0 { score += s.readout[i-1]/2 }
+    if i<5 { score += s.readout[i+1]/2 }
+    score
+}
+fn Desk.plan_check(s: Desk) -> bool {
+    let kind = apparatus(s.job)
+    if kind == LAB_SEQUENCE {
+        if s.orderLen != 5 { return false }
+        for j in 0..5u64 {
+            if s.orderLog[j] >= 5 || s.layoutKeys[s.orderLog[j].to_u64()] != j.to_u32() { return false }
+        }
+        return true
+    }
+    if kind == LAB_CAPACITY {
+        return s.replicas == (s.demand+4)/5 && s.cap == (s.forecast+4)/5
+    }
+    if kind == LAB_TRAFFIC {
+        for i in 0..3u64 { if s.traffic[i] > s.headroom[i] { return false } }
+        return true
+    }
+    let mask: u32 = 0
+    if kind == LAB_RECORDS {
+        mask = bit(s.readout[0]) | bit(s.readout[1])
+    } else if kind == LAB_SURVEY {
+        let best: u32 = 1000
+        for i in 0..6u64 { best = std.num.min(best,s.survey(i)) }
+        for i in 0..6u64 {
+            if s.survey(i) == best && s.changes == bit(i.to_u32()) { return true }
+        }
+        return false
+    } else {
+        for i in 0..6u64 {
+            let slot = bit(i.to_u32())
+            if kind == LAB_POLICY && s.layoutKeys[i]<3 { mask |= slot }
+            if kind == LAB_LEASES && s.readout[i]==1 { mask |= slot }
+            if kind == LAB_TIMELINE && i.to_u32()<s.cutoff && s.readout[i]==1 { mask = slot }
+        }
+    }
+    s.changes == mask
+}
+
+fn Desk.edit_console(mut s: Desk, key: u32, value: u32) {
+    let kind = apparatus(s.job)
+    if kind == LAB_NONE || s.step!=1 || key>9 { s.say(59,1); return }
+    if key==7 {
+        if s.config!=s.probe { s.say(148,1); return }
+        if s.plan_check() {
+            s.validated = 1
+            s.say(145,5)
+        } else {
+            s.validated = 0
+            s.errors += 1
+            s.frustrate(2)
+            s.say(144,1)
+        }
+        return
+    }
+    s.validated = 0
+    if key==6 {
+        s.open_console()
+        if kind==LAB_CAPACITY { s.cap=12; s.replicas=9 }
+        s.say(147,1)
+        return
+    }
+    if kind == LAB_CAPACITY {
+        if key==8 { s.rack_action(ACT_SCALE,value,0) }
+        else if key==9 { s.rack_action(ACT_CAP,value,0) }
+        return
+    }
+    if key>=6 { return }
+    if kind == LAB_POLICY || kind == LAB_LEASES {
+        s.changes ^= bit(key)
+    } else if kind == LAB_TIMELINE || kind == LAB_SURVEY {
+        s.changes = bit(key)
+    } else if kind == LAB_RECORDS {
+        let keep: u32 = if key<3 { 56 } else { 7 }
+        s.changes = (s.changes & keep) | bit(key)
+    } else if kind == LAB_SEQUENCE {
+        if key>=5 { return }
+        if (s.changes & bit(key))!=0 {
+            // Tapping a staged operation rewinds it and its dependent operations.
+            while s.orderLen>0 && (s.changes & bit(key))!=0 {
+                s.orderLen -= 1
+                s.changes &= 63 - bit(s.orderLog[s.orderLen.to_u64()])
+                s.orderLog[s.orderLen.to_u64()] = 0
+            }
+        } else if s.orderLen<5 {
+            s.orderLog[s.orderLen.to_u64()] = key
+            s.orderLen += 1
+            s.changes |= bit(key)
+        }
+    } else if kind == LAB_TRAFFIC {
+        if key>=3 { return }
+        if s.fromPool==0 {
+            if s.traffic[key.to_u64()]==0 { s.say(146,1); return }
+            s.fromPool=key+1
+            s.say(0,1)
+            return
+        }
+        let i = (s.fromPool-1).to_u64()
+        s.fromPool=0
+        if s.traffic[i]==0 || s.traffic[key.to_u64()]>=24 { s.say(146,1); return }
+        s.traffic[i]-=1
+        s.traffic[key.to_u64()]+=1
+    }
+    s.edits += 1
+    s.say(143,1)
+}
+
+fn Desk.console_valid(s: Desk) -> bool {
+    if s.changes>63 || s.orderLen>5 || s.fromPool>3 || s.validated>1 || s.cutoff>5 || s.forecast>60 || s.demand>60 { return false }
+    for k in s.layoutKeys { if k>5 { return false } }
+    for k in s.readout { if k>100 { return false } }
+    for k in s.orderLog { if k>4 { return false } }
+    for k in s.headroom { if k>24 { return false } }
+    for k in s.traffic { if k>24 { return false } }
+    if s.probe<1 || s.config>3 { return false }
+    let kind = apparatus(s.job)
+    if kind==LAB_RECORDS && (s.readout[0]>2 || s.readout[1]<3 || s.readout[1]>5) { return false }
+    if kind==LAB_LEASES { for k in s.readout { if k>2 { return false } } }
+    if kind==LAB_SEQUENCE { for i in 0..5u64 { if s.layoutKeys[i]>4 { return false } } }
+    true
+}

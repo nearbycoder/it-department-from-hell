@@ -109,6 +109,7 @@ fn Desk.issue(mut s: Desk, story: u32) {
     if job_station(s.job) == 1 || s.free_build() || s.serial == 1 { s.prepare_pc() }
     s.prepare_network()
     s.prepare_devices()
+    s.open_console()
     s.route_status()
     if s.has_perk(0) == 1 { s.scanned = 1 }
     if s.urgency == 3 && s.done != 0 { s.frustrate(2) }

@@ -13,6 +13,11 @@ const item=({label,run,tone='',icon:fig,detail})=>'<button type="button" class="
 function rows(row,g){
   switch(row.kind){
     case 'buttons':return '<div class="keys '+(row.items.length>3?'multi':'')+'">'+row.items.map(item).join('')+'</div>'
+    case 'bars':return '<div class="plot" aria-label="'+esc(row.title)+'">'+row.data.map((n,i)=>{
+      const top=row.limit?.[i],warning=top!==undefined&&n>top
+      return '<div class="'+(warning?'over':'')+'"><samp>'+esc(n+(top===undefined?'':' / '+top))+'</samp>'+
+        '<div style="height:'+Math.max(3,Math.round(44*n/row.max))+'px"></div><small>'+esc(row.labels[i])+'</small></div>'
+    }).join('')+'</div>'
     case 'header':return '<h3>'+esc(row.body)+'</h3>'
     case 'text':return '<p class="'+row.tone+'">'+esc(row.body)+'</p>'
     case 'person':{

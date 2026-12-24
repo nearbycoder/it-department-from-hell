@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { parts, modes, ranks, decor, upgrades, companies } from '../content/catalog.mjs'
 import { problems,job } from '../content/problems.mjs'
+import { apparatus, jobConsole } from '../content/consoles.mjs'
 import { stories } from '../content/stories.mjs'
 import { disasters, effects, staff } from '../content/people.mjs'
 import { arrays, fields, actions, settings, limits, version } from '../content/contract.mjs'
@@ -20,6 +21,7 @@ export function schema(){
   enumeration('JOB',problems.map(p=>p.id))
   enumeration('MODE',modes.map(m=>m.id))
   enumeration('FX',effects)
+  enumeration('LAB',apparatus)
   src+='\nconst SAVE_WORDS: u64 = '+size+'\nconst VERSION: u32 = '+version+'\n'
   src+='const STORY_COUNT: u32 = '+stories.length+'\nconst JOB_COUNT: u32 = '+problems.length+'\nconst PART_COUNT: u32 = '+parts.length+'\nconst DISASTER_COUNT: u32 = '+disasters.length+'\nconst MODE_COUNT: u32 = '+modes.length+'\nconst COMPANY_COUNT: u32 = '+companies.length+'\nconst PERSON_COUNT: u32 = '+staff.length+'\n'
   function table(name,values){
@@ -30,6 +32,7 @@ export function schema(){
   for(const k of ['kind','watts','capacity','score','price','socket','tier']) table('part_'+k,parts.map(p=>p[k]))
   for(const k of ['goal','budget','rank']) table('mode_'+k,modes.map(p=>p[k]))
   for(const k of ['rank','station']) table('job_'+k,problems.map(p=>p[k]))
+  table('apparatus',problems.map(p=>apparatus.indexOf(jobConsole(p.id).kind)))
   table('promotion',ranks.map(r=>r[0]))
   table('story_job',stories.map(t=>job[t.type]))
   table('story_caller',stories.map(t=>t.person))
@@ -62,4 +65,3 @@ export function schema(){
   src+='}\n'
   writeFileSync('game/schema.blood',src)
 }
-

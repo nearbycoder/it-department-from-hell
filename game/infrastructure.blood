@@ -214,6 +214,7 @@ fn Desk.correct(s: Desk) -> u32 { ((s.variant >> (s.step * 3)) + s.job + s.step)
 fn Desk.terminal(mut s: Desk, action: u32, index: u32) {
     if job_station(s.job) != 5 || s.step >= 3 { s.say(59, 1); return }
     if action == ACT_CONFIG {
+        if s.config != index % 3 + 1 { s.validated = 0 }
         s.config = index % 3 + 1
         s.say(0, 1)
         return
@@ -229,8 +230,13 @@ fn Desk.terminal(mut s: Desk, action: u32, index: u32) {
         s.say(if s.config == 0 { 57 } else { 116 }, 1)
         return
     }
+    if s.step == 1 && apparatus(s.job)!=LAB_NONE && (s.validated == 0 || !s.plan_check()) {
+        s.validated = 0
+        s.say(142,1)
+        return
+    }
     s.process += bit(s.step)
     s.step += 1
-    if s.step == 3 && (s.job == JOB_CLOUD || s.job == JOB_MINER || s.job == JOB_AGENT) { s.cap = 3; s.replicas = 2 }
+    if s.step == 3 && (s.job == JOB_MINER || s.job == JOB_AGENT) { s.cap = 3; s.replicas = 2 }
     s.say(if s.step == 3 { 58 } else { 55 }, 5)
 }

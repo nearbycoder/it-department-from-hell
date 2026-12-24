@@ -1,8 +1,38 @@
 // A black-box player. Only public actions, no writes to the game's memory.
 import assert from 'node:assert/strict'
+import { jobConsole } from '../content/consoles.mjs'
 import { problems } from '../content/problems.mjs'
 import { messages } from '../content/contract.mjs'
 const bit = (bits,n)=>!!(bits & (1<<n))
+export function editorSteps(d){
+  const moves=[]
+  const pick=i=>moves.push(['process',i])
+  const kind=jobConsole(problems[d.job].id).kind
+  if(kind==='policy'||kind==='leases'){
+    for(let i=0;i<6;i++)if(kind==='policy'?d.layoutKeys[i]<3:d.readout[i]===1)pick(i)
+  }else if(kind==='records'){
+    pick(d.readout[0]);pick(d.readout[1])
+  }else if(kind==='sequence'){
+    for(let i=0;i<5;i++)pick(d.layoutKeys.indexOf(i))
+  }else if(kind==='timeline'){
+    pick(d.readout.slice(0,d.cutoff).lastIndexOf(1))
+  }else if(kind==='survey'){
+    const weights=Array.from(d.readout,(w,i)=>2*w+(d.readout[i-1]||0)+(d.readout[i+1]||0))
+    pick(weights.indexOf(Math.min(...weights)))
+  }else if(kind==='capacity'){
+    moves.push(['process',9,Math.ceil(d.forecast/5)],['process',8,Math.ceil(d.demand/5)])
+  }else if(kind==='traffic'){
+    const counts=Array.from(d.traffic)
+    for(let i=0;i<3;i++)while(counts[i]>d.headroom[i]){
+      const j=counts.findIndex((n,k)=>n<d.headroom[k])
+      assert(j!==-1)
+      pick(i);pick(j)
+      counts[i]--;counts[j]++
+    }
+  }else return moves
+  pick(7)
+  return moves
+}
 export function solve(sim,{clock=()=>sim.frame(1),includeClose=true}={}){
   const d=sim.d
   const act=(...args)=>sim.send(...args)
@@ -75,7 +105,10 @@ export function solve(sim,{clock=()=>sim.frame(1),includeClose=true}={}){
   }
   if(k.station===5){
     for(let i=0;i<3;i++){
-      if(i===1)act('config',d.probe-1)
+      if(i===1){
+        act('config',d.probe-1)
+        for(const next of editorSteps(d))act(...next)
+      }
       act('command',((d.variant >>> (i*3))+d.job+i)%3)
       assert.equal(d.step,i+1,trace())
     }
@@ -87,4 +120,3 @@ export function solve(sim,{clock=()=>sim.frame(1),includeClose=true}={}){
     assert.equal(d.stage,1,trace())
   }
 }
-
