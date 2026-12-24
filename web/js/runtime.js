@@ -47,7 +47,7 @@ export class Workplace{
     sim.frame(0,0)
     x.sync(renderer)
     renderer.prepare(x)
-    await Promise.all([renderer.ready(),font])
+    await Promise.all([renderer.ready(),font,this.brighten(sim.d.room)])
     this.paint=textures(renderer)
     this.pages=pages(renderer)
     this.tablet=new Tablet(renderer)
@@ -85,7 +85,7 @@ export class Workplace{
   resize(){
     const {canvas,sim}=this
     const area=Math.max(1,canvas.clientWidth*canvas.clientHeight)
-    const budget=this.slow?230000:[2800000,1500000,5400000][sim.d.quality]??2800000
+    const budget=this.slow?this.coarse?90000:230000:[2800000,1500000,5400000][sim.d.quality]??2800000
     const ratio=Math.min(Math.sqrt(budget/area),devicePixelRatio,2.25)
     const width=Math.max(1,Math.round(canvas.clientWidth*ratio))
     const height=Math.max(1,Math.round(canvas.clientHeight*ratio))
@@ -198,6 +198,21 @@ export class Workplace{
     x.sync(gl)
     gl.begin(x)
   }
+  /** Each office has its own furniture, and so its own traced light. */
+  async brighten(room){
+    this.lights??=[]
+    this.lightRoom=room
+    try{
+      const data=await(this.lights[room]??=fetch(new URL('../light/'+room+'.bin.gz',import.meta.url)).then(async r=>{
+        if(!r.ok)throw new Error('Light '+r.status)
+        const bytes=new Uint8Array(await r.arrayBuffer())
+        // Some servers unpack it on the way.
+        if(bytes[0]!==0x1f||bytes[1]!==0x8b)return bytes
+        return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+      }))
+      if(this.lightRoom===room)this.gl.office.setField(data)
+    }catch{delete this.lights[room]}
+  }
   /** Flames are the brightest thing in the room, and never the same brightness twice. */
   firelight(m,d){
     this.lit=true
@@ -210,6 +225,7 @@ export class Workplace{
     const m=this.gl.office?.mood
     if(!m)return
     if(this.lit)return
+    if(this.lightRoom!==d.room&&this.lights)this.brighten(d.room)
     const out=(d.disasters&512)&&!d.chill
     m.panels=out?.06:1
     m.keyColor=out?[.16,.11,.08]:d.room===2?[.86,.95,1]:[1,.95,.88]
@@ -220,12 +236,28 @@ export class Workplace{
     m.glowColor=out||d.station===4||d.station===2?[0,0,0]:d.station===1?(d.pcOn?(d.boot?[.13,.03,.02]:[.03,.10,.08]):[0,0,0]):d.station===3?[.02,.05,.07]:
       d.station===5?[.03,.13,.09]:d.verified?[.04,.13,.08]:[.05,.11,.13]
   }
+  /** Without a graphics card a picture may take a second. Draw only so often that the page has most of the time. */
+  rested(now){
+    const {gl}=this.gl
+    if(this.fence){
+      if(gl.getSyncParameter(this.fence,gl.SYNC_STATUS)!==gl.SIGNALED)return false
+      gl.deleteSync(this.fence);this.fence=null
+      this.cost=now-this.drawn
+      if(this.cost>170&&!this.coarse&&this.pictures>3){this.coarse=true;this.resize()}
+    }
+    if(now-(this.drawn??-1e9)<Math.min(2500,Math.max(140,(this.cost??0)*4)))return false
+    this.drawn=now
+    this.pictures=(this.pictures??0)+1
+    // Read when this frame is over: the fence stands behind everything that is about to be drawn.
+    queueMicrotask(()=>{if(!gl.isContextLost()){this.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}})
+    return true
+  }
   flat(now){
     if(this.xr)return
     if(!document.hidden&&!this.game.asleep&&(!this.game.paused||this.game.dirty||!this.last)){
       try{
         this.advance(now)
-        if(this.gl&&!this.gl.lost&&(!this.slow||now-(this.drawn||-1e9)>140)){this.drawn=now;this.gl.drawFlat(this.sim.x)}
+        if(this.gl&&!this.gl.lost&&(!this.slow||this.rested(now)))this.gl.drawFlat(this.sim.x)
       }catch(error){this.game.fail(error);return}
     }else this.last=0
     this.raf=requestAnimationFrame(this.flatFrame)

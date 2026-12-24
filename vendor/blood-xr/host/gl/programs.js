@@ -65,7 +65,7 @@ export class Programs {
         const index = gl.getUniformBlockIndex(program, name);
         if (index !== gl.INVALID_INDEX) gl.uniformBlockBinding(program, index, binding);
       }
-      for (const [name, unit] of [['u_noise', 1], ['u_shadow', 2], ['u_soft', 3], ['u_detail', 4]]) {
+      for (const [name, unit] of [['u_noise', 1], ['u_shadow', 2], ['u_soft', 3], ['u_detail', 4], ['u_field', 5]]) {
         const at = gl.getUniformLocation(program, name);
         if (!at) continue;
         gl.useProgram(program);

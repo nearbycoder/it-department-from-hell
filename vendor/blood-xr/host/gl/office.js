@@ -12,6 +12,10 @@ export const OFFICE_BLOCK = `
   highp vec4 e_glow_color; // rgb, how strongly the detail texture shows
   highp vec4 e_window;     // rgb of the night outside, how open the blinds are`;
 
+/** Where the light volume lies in the world, in metres, and its cells. The file holds it twice: light, then side. */
+export const FIELD_MIN = [-3.9, 0, -3.66], FIELD_SIZE = [7.8, 3, 7.3], FIELD_CELLS = [78, 30, 73];
+const float = (n) => (Number.isInteger(n) ? n + '.0' : String(n));
+
 export const OFFICE_VERTEX_OUT = `
 out highp vec3 v_office;
 out highp vec3 v_metre;
@@ -40,6 +44,7 @@ flat in mediump vec2 v_seed;
 uniform highp sampler2DShadow u_shadow;
 uniform highp sampler2DShadow u_soft;
 uniform mediump sampler2D u_detail;
+uniform mediump sampler3D u_field;
 
 vec3 turned(highp vec4 q, vec3 a) { return a + 2.0 * cross(vec3(q.xyz), cross(vec3(q.xyz), a) + float(q.w) * a); }
 
@@ -88,19 +93,16 @@ vec2 shade(highp vec3 p, vec3 n) {
     + texture(u_soft, o + vec3(0.45, 1.3, 0.0) * g) + texture(u_soft, o + vec3(-1.3, 0.45, 0.0) * g));
   return vec2(mix(sharp, wide, 0.42), wide);
 }
-/** The ceiling panels as one light: above the nearest, and between two when it is between two. */
-vec4 panels(highp vec3 p) {
-  highp vec2 step = vec2(2.6, 2.4);
-  vec2 off = vec2(p.xz - step * clamp(floor(p.xz / step + 0.5), -1.0, 1.0));
-  vec2 half_way = vec2(step) * 0.5, inside = 1.0 - smoothstep(half_way * 0.35, half_way, abs(off));
-  inside = max(inside, vec2(greaterThan(abs(p.xz), step)));
-  float up = 2.92 - float(p.y);
-  return vec4(normalize(vec3(-off.x * inside.x, max(up, 0.12), -off.y * inside.y)), 1.0 / (0.75 + dot(off, off) * 1.15 + up * up * 0.30));
-}
-/** Corners are darker: the walls near the floor and ceiling, the floor near the walls. */
-float corner(highp vec3 p, vec3 n) {
-  float d = abs(n.y) > 0.6 ? min(3.9 - abs(float(p.x)), min(float(p.z) + 3.66, 3.64 - float(p.z))) : min(float(p.y), 3.0 - float(p.y));
-  return 0.52 + 0.48 * smoothstep(0.0, 0.75, d);
+/**
+ * The light of the ceiling panels as traced through the furniture, bounces and all: what arrives at p on
+ * a surface facing n, and in w how open the place is. See scripts/light/bake.mjs.
+ */
+vec4 field(highp vec3 p, vec3 side, vec3 n) {
+  highp vec3 at = (p + side * 0.07 - vec3(${FIELD_MIN.map(float)})) / vec3(${FIELD_SIZE.map(float)});
+  at.z = clamp(at.z, ${float(0.5 / FIELD_CELLS[2])}, ${float(1 - 0.5 / FIELD_CELLS[2])}) * 0.5;
+  vec4 light = texture(u_field, at);
+  vec3 lean = texture(u_field, at + vec3(0.0, 0.0, 0.5)).rgb * 2.0 - 1.0;
+  return vec4(light.rgb * light.rgb * 4.0 * max(1.0 + 2.0 * dot(lean, n), 0.0), min(light.a * 2.0, 1.0));
 }
 vec3 office(vec3 base, vec3 n, vec3 v) {
   float rough = m_info.w, metal = m_emissive.w;
@@ -147,9 +149,9 @@ vec3 office(vec3 base, vec3 n, vec3 v) {
   highp vec4 q = e_shadow * vec4(p, 1.0);
   float cone = q.w > 0.0 ? 1.0 - smoothstep(0.55, 1.05, float(length(q.xy / q.w * 2.0 - 1.0))) : 0.0;
   vec3 c = shine(n, v, l, diffuse, f0, a) * e_key_color.rgb * (2.4 / far) * mix(0.0, 1.0, cone) * open.x;
-  vec4 lid = panels(p);
-  float edge_dark = corner(p, smooth_n);
-  c += shine(n, v, lid.xyz, diffuse, f0, max(a, 0.12)) * e_key_color.rgb * lid.w * e_glow.w * 2.7 * mix(1.0, 0.16, cone) * mix(open.y, 1.0, 0.25) * edge_dark;
+  vec4 near = field(p, smooth_n, n);
+  ao *= near.w;
+  c += diffuse * near.rgb * e_key_color.rgb * e_glow.w * 0.62 * mix(1.0, 0.42, cone) * mix(open.y, 1.0, 0.3);
 
   // The desk lamp is a hooded bulb: below it, bright and close.
   to = e_lamp.xyz - p;
@@ -173,13 +175,11 @@ vec3 office(vec3 base, vec3 n, vec3 v) {
   far = float(dot(rack, rack));
   c += diffuse * vec3(0.85, 0.16, 0.07) * e_window.a * max(dot(n, vec3(rack) * inversesqrt(far)) * 0.7 + 0.3, 0.0) / (0.35 + far * 2.6);
 
-  c += diffuse * mix(e_below.rgb, e_above.rgb, n.y * 0.5 + 0.5) * ao * edge_dark * 1.7;
+  c += diffuse * mix(e_below.rgb, e_above.rgb, n.y * 0.5 + 0.5) * ao * 1.7;
   vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
   float k = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
-  vec3 seen = room(p, reflect(-v, n), rough) * mix(0.35, 1.0, open.y);
+  vec3 seen = room(p, reflect(-v, n), rough) * mix(0.35, 1.0, open.y) * mix(0.35, 1.0, near.w);
   c += seen * (f0 * (r.z - 1.04 * k) + (r.w + 1.04 * k));
-  // The floor throws some of it back up.
-  c += diffuse * e_key_color.rgb * max(-smooth_n.y, 0.0) * e_glow.w * 0.17 * open.y;
   // Graded a little towards grey, the way a camera would see an office at night.
   return max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.84), 0.0);
 }`;
@@ -293,6 +293,24 @@ export class Office {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.activeTexture(gl.TEXTURE0);
     this.matrix = null;
+    this.field = null;
+    this.setField(this.fieldData ?? null);
+  }
+
+  /** Takes the bytes of a baked light volume, or null for an even light from above. */
+  setField(data) {
+    const { gl } = this, [x, y, z] = data ? FIELD_CELLS : [1, 1, 1];
+    this.fieldData = data;
+    if (this.field) gl.deleteTexture(this.field);
+    this.field = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_3D, this.field);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, x, y, z * 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, data ?? new Uint8Array([110, 110, 110, 200, 128, 172, 128, 255]));
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.CLAMP_TO_EDGE);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   #picture(size) {
@@ -344,6 +362,7 @@ export class Office {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.sharp.texture);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.soft.texture);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.detail);
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_3D, this.field);
   }
 
   write(out, at) {
