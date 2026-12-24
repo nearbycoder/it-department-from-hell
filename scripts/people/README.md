@@ -1,6 +1,6 @@
 # Making coworkers
 
-`build.py` makes the fifteen people in `web/people`: a mesh of about 14,000 triangles each with a 44-joint
+`build.py` makes the fifteen people in `web/people`: a mesh of 12,000 to 22,000 triangles each with a 44-joint
 skeleton, thirteen expressions and one 2048 × 1024 picture. `game/people.blood` bends them. Nobody here is
 based on a real person.
 

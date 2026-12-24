@@ -104,6 +104,31 @@ vec4 field(highp vec3 p, vec3 side, vec3 n) {
   vec3 lean = texture(u_field, at + vec3(0.0, 0.0, 0.5)).rgb * 2.0 - 1.0;
   return vec4(light.rgb * light.rgb * 4.0 * max(1.0 + 2.0 * dot(lean, n), 0.0), min(light.a * 2.0, 1.0));
 }
+/** The alpha of the picture, which on a person says what they are made of there: cloth, skin, or something wet. */
+float g_made_of = 1.0;
+
+/** Light goes a little way into skin and comes out redder: round the corner, and at the edge of a shadow. */
+vec3 flesh_light(vec3 n, vec3 v, vec3 l, vec3 diffuse, float rough, float lit) {
+  vec3 reach = vec3(0.38, 0.17, 0.11);
+  vec3 wrap = clamp((dot(n, l) + reach) / (1.0 + reach), 0.0, 1.0);
+  wrap *= wrap * (1.6 - 0.6 * wrap);
+  vec3 into = vec3(pow(lit, 0.62), lit, lit * (0.88 + 0.12 * lit));
+  // Oil on top of it, broad and faint with a tighter glint in it.
+  float nl = max(dot(n, l), 0.0);
+  vec3 h = normalize(l + v);
+  float nh = max(dot(n, h), 0.0), lh = max(dot(l, h), 0.1);
+  float a = rough * rough, b = a * 0.34, da = nh * nh * (a * a - 1.0) + 1.0, db = nh * nh * (b * b - 1.0) + 1.0;
+  float s = 0.028 * (0.80 * a * a / (da * da) + 0.20 * b * b / (db * db)) / (lh * lh * (a * 4.0 + 2.0));
+  return diffuse * wrap * into + s * nl * lit;
+}
+/** Hair shines in a band across the head, not in a spot: each strand is a cylinder that hangs down. */
+vec3 hair_light(vec3 n, vec3 v, vec3 l, vec3 base) {
+  vec3 t = normalize(vec3(0.0, 1.0, 0.0) - n * (n.y - 0.12) + vec3(0.0001));
+  vec3 h = normalize(l + v);
+  float th = dot(t, h), first = sqrt(max(1.0 - (th + 0.10) * (th + 0.10), 0.0)), second = sqrt(max(1.0 - (th - 0.16) * (th - 0.16), 0.0));
+  float nl = clamp(dot(n, l) * 0.75 + 0.25, 0.0, 1.0);
+  return base * nl + (vec3(0.05) * pow(first, 90.0) + base * 0.55 * pow(second, 22.0)) * nl;
+}
 vec3 office(vec3 base, vec3 n, vec3 v) {
   float rough = m_info.w, metal = m_emissive.w;
   highp vec3 p = v_office;
@@ -117,9 +142,16 @@ vec3 office(vec3 base, vec3 n, vec3 v) {
   vec3 tx = turned(v_turn, wide ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
   vec3 ty = turned(v_turn, flatly ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0));
   float grain = m_params.x * detail, smudge = m_params.z * detail;
+#ifdef TEXTURED
+  float skin = m_params.w > 0.5 && m_params.w < 1.5 ? smoothstep(0.62, 0.70, g_made_of) * smoothstep(0.93, 0.85, g_made_of) : 0.0;
+  float wet = m_params.w > 0.5 && m_params.w < 1.5 ? smoothstep(0.64, 0.56, g_made_of) : 0.0;
+#else
+  const float skin = 0.0, wet = 0.0;
+#endif
   vec3 smooth_n = n;
   n = normalize(n + (tx * (fine.r - 0.5) + ty * (fine.g - 0.5)) * grain);
   float dirt = broad.b - 0.5;
+  rough = mix(rough, 0.11, wet) - 0.10 * skin;
   rough = clamp(rough + dirt * smudge * 0.55 + (fine.a - 0.12) * smudge * 0.22, 0.12, 1.0);
   base *= 1.0 + dirt * smudge * 0.16;
 #ifdef ROUND
@@ -148,8 +180,16 @@ vec3 office(vec3 base, vec3 n, vec3 v) {
   vec3 l = vec3(to) * inversesqrt(far);
   highp vec4 q = e_shadow * vec4(p, 1.0);
   float cone = q.w > 0.0 ? 1.0 - smoothstep(0.55, 1.05, float(length(q.xy / q.w * 2.0 - 1.0))) : 0.0;
-  vec3 c = shine(n, v, l, diffuse, f0, a) * e_key_color.rgb * (2.4 / far) * mix(0.0, 1.0, cone) * open.x;
+  vec3 key = e_key_color.rgb * (2.4 / far) * cone, c;
+#ifdef TEXTURED
+  if (m_params.w > 1.5) c = hair_light(n, v, l, diffuse) * key * open.x;
+  else if (skin > 0.01) c = mix(shine(n, v, l, diffuse, f0, a) * open.x, flesh_light(n, v, l, diffuse, rough, open.x), skin) * key;
+  else
+#endif
+  c = shine(n, v, l, diffuse, f0, a) * key * open.x;
   vec4 near = field(p, smooth_n, n);
+  // The down on a cheek catches what comes from behind it.
+  near.rgb *= 1.0 + skin * vec3(0.30, 0.20, 0.16) * (1.0 - nv) * (1.0 - nv);
   ao *= near.w;
   c += diffuse * near.rgb * e_key_color.rgb * e_glow.w * 0.62 * mix(1.0, 0.42, cone) * mix(open.y, 1.0, 0.3);
 

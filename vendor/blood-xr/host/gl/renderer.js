@@ -382,6 +382,9 @@ export class GLRenderer {
   /** Whether there is a processor doing the work of a graphics card. Then shadows are drawn once and kept. */
   sparing = false;
 
+  /** One shows everything, nought is as good as closed eyes. */
+  fade = 1;
+
   /** Draws view 0 to the canvas. */
   drawFlat(x) {
     if (this.lost) return;
@@ -450,9 +453,10 @@ export class GLRenderer {
     writeView(frameData, VIEW_FLOATS, x.input, views === 2 ? 1 - first : 0);
     frameData.copyWithin(SECOND_VIEW_AT / 4, VIEW_FLOATS, VIEW_FLOATS * 2);
     writeEnv(frameData, ENV_AT / 4, x.env, this.#fog !== 0, x.input[abi.IN_TIME]);
+    frameData[ENV_AT / 4 + 23] = this.fade;
     this.office.write(frameData, ENV_AT / 4 + OFFICE_AT);
     const h = abi.ENV_SKY_HORIZON;
-    for (let i = 0; i < 3; i++) this.clear[i] = this.#seeThrough ? 0 : encode(x.env[h + i] * x.env[abi.ENV_EXPOSURE]);
+    for (let i = 0; i < 3; i++) this.clear[i] = this.#seeThrough ? 0 : this.fade * encode(x.env[h + i] * x.env[abi.ENV_EXPOSURE]);
     const buffer = this.frames[this.#slot];
     gl.bindBuffer(gl.UNIFORM_BUFFER, buffer);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, frameData);

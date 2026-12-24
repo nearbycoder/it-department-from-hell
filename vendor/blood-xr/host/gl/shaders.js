@@ -54,7 +54,7 @@ layout(std140) uniform Env {
   highp vec4 e_top;        // rgb, 1 / fog length
   highp vec4 e_horizon;
   highp vec4 e_ground;
-  highp vec4 e_above;      // average light from the upper half, for diffuse ambient
+  highp vec4 e_above;      // average light from the upper half, for diffuse ambient, and how far the eyes are open
   highp vec4 e_below;
   highp vec4 e_lamp;       // where, 1 / reach squared
   highp vec4 e_lamp_color; // rgb, seconds
@@ -622,6 +622,9 @@ void main() {
 #else
 #ifdef TEXTURED
   vec4 texel = texture(u_texture, v_uv);
+#if SHADE == LIT
+  g_made_of = texel.a;
+#endif
   c *= texel.rgb;
   alpha *= texel.a;
 #endif
@@ -732,9 +735,9 @@ void main() {
 #endif
   // Premultiplied, so a display that ignores alpha and only adds light still dims what is faint.
 #ifdef COVER
-  color = vec4(encode(c), alpha);
+  color = vec4(encode(c) * e_above.w, alpha);
 #else
-  color = vec4(encode(c), 1.0);
+  color = vec4(encode(c) * e_above.w, 1.0);
 #endif
 #if defined(BLEND) || defined(DISSOLVE)
   color *= alpha;
@@ -757,6 +760,7 @@ void main() {
   // Half a step of noise hides the bands an 8-bit gradient would show.
   highp float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   color = vec4(encode(sky(normalize(v_ray).y, 0.0)) + (noise - 0.5) / 255.0, 1.0);
+  color.rgb *= e_above.w;
 }`;
 
 /** Clears bits that would compile to the same program. */

@@ -45,6 +45,40 @@ fn spectrum(n: u32) -> u32 {
 fn posing(w: bxr.World, e: bxr.Entity) -> bxr.input.Pose { bxr.input.Pose { pos: w.world_pos(e), rot: w.world_rot(e) } }
 
 /// A cylinder for a rounding material: its rims are the same points with normals that turn the corner.
+/// A leaf on its stalk, one unit long, that rises along y and bends over towards z. It is folded along
+/// the middle and drawn from both sides.
+fn leaf(n: u32) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    for face in 0..2u32 {
+        let up: f32 = if face == 0 { 1.0 } else { -1.0 }
+        let base = m.vertex_count().to_u32()
+        let (y, z) = (0.0f32, 0.0f32)
+        for i in 0..=n {
+            let t = i.to_f32() / n.to_f32()
+            let bend = 0.10 + 1.75 * t * t
+            let (s, c) = (std.f32.sin(bend), std.f32.cos(bend))
+            // A stalk for the first quarter, then a blade that is widest a third of the way along.
+            let u = std.f32.clamp((t - 0.24) / 0.76, 0.0, 1.0)
+            let wide = 0.010 + 0.155 * std.f32.sin(3.1416 * std.f32.sqrt(u)) * (1.0 - 0.25 * u)
+            let wave = 0.006 * std.f32.sin(t * 21.0)
+            for j in 0..5u32 {
+                let a = (j.to_f32() - 2.0) * 0.5
+                let fold = 0.22 * a.abs() * wide + wave * a * a
+                let lean = -0.35 * a
+                let normal = v(lean, s, -c).scale(up).normalize_or_zero()
+                let _ = m.vertex(v(a * wide, y + s * fold, z - c * fold), normal, j.to_f32() * 0.25, t)
+            }
+            y += c / n.to_f32()
+            z += s / n.to_f32()
+        }
+        for i in 0..n { for j in 0..4u32 {
+            let a = base + i * 5 + j
+            if face == 0 { m.triangle(a, a + 5, a + 6); m.triangle(a, a + 6, a + 1) }
+            else { m.triangle(a, a + 6, a + 5); m.triangle(a, a + 1, a + 6) }
+        } }
+    }
+    m
+}
 fn turned_rod(n: u32) -> bxr.geo.Mesh {
     let m = bxr.geo.Mesh.new()
     for i in 0..=n {
@@ -83,6 +117,7 @@ struct Kit {
     smooth: bxr.MaterialId
     metal: bxr.MaterialId
     turned: bxr.MeshId
+    leaf: bxr.MeshId
     steel: bxr.MaterialId
     glow: bxr.MaterialId
     pane: bxr.MaterialId
@@ -118,6 +153,12 @@ struct Kit {
     haze: bxr.MaterialId
     blaze: bxr.MaterialId
     litter: bxr.MaterialId
+    /// What the building is made of, and the two things in it that somebody wrote on.
+    carpet: bxr.MaterialId
+    tile: bxr.MaterialId
+    cloth: bxr.MaterialId
+    sign: bxr.MaterialId
+    board: bxr.MaterialId
 }
 
 fn Kit.new(mut w: bxr.World) -> Kit {
@@ -139,6 +180,7 @@ fn Kit.new(mut w: bxr.World) -> Kit {
         ring: w.mesh(bxr.geo.torus(0.458, 0.042, 56, 10))
         flat: w.mesh(move tile)
         turned: w.mesh(turned_rod(40))
+        leaf: w.mesh(leaf(9))
         // Params of a lit material: grain, label sheet, smudges, worn edges.
         plastic: w.material(bxr.Material { roughness: 0.52, params: math.Vec4.new(0.34, 0.0, 0.34, 0.0) })
         smooth: w.material(bxr.Material { roughness: 0.44, flags: bxr.abi.MATF_ROUND, params: math.Vec4.new(0.30, 0.0, 0.40, 0.55) })
@@ -168,12 +210,17 @@ fn Kit.new(mut w: bxr.World) -> Kit {
         legend: w.material(bxr.Material { shade: l, texture: 18, params: math.Vec4.new(1.0, 0.0, 0.0, 0.0) })
         posters: w.material(bxr.Material { texture: 20, roughness: 0.30, params: math.Vec4.new(0.03, 3.0, 0.15, 0.0) })
         readout: w.material(bxr.Material { shade: l, texture: 21, params: exact })
-        person: w.material(bxr.Material { texture: 23, roughness: 0.56, params: math.Vec4.new(0.10, 0.0, 0.12, 0.0) })
-        strands: w.material(bxr.Material { texture: 23, roughness: 0.46, flags: bxr.abi.MATF_COVER, params: math.Vec4.new(0.0, 0.0, 0.0, 0.0) })
+        person: w.material(bxr.Material { texture: 23, roughness: 0.60, params: math.Vec4.new(0.0, 0.0, 0.0, 1.0) })
+        strands: w.material(bxr.Material { texture: 23, roughness: 0.62, flags: bxr.abi.MATF_COVER, params: math.Vec4.new(0.0, 0.0, 0.0, 2.0) })
         portrait: w.material(bxr.Material { shade: l, texture: 23, params: exact })
         haze: w.material(bxr.Material { shade: l, flags: trans, texture: 24, params: math.Vec4.new(0.0, 4.0, 0.0, 0.0) })
         blaze: w.material(bxr.Material { shade: l, flags: bxr.abi.MATF_ADDITIVE | bxr.abi.MATF_NO_DEPTH_WRITE, texture: 24, color: math.Vec3.splat(1.9), params: math.Vec4.new(0.0, 4.0, 0.0, 0.0) })
         litter: w.material(bxr.Material { texture: 24, roughness: 0.8, flags: bxr.abi.MATF_COVER, params: math.Vec4.new(0.0, 4.0, 0.0, 0.0) })
+        carpet: w.material(bxr.Material { texture: 25, roughness: 0.95, params: math.Vec4.new(0.30, 0.0, 0.30, 0.0) })
+        tile: w.material(bxr.Material { texture: 26, roughness: 0.92, params: math.Vec4.new(0.10, 0.0, 0.20, 0.0) })
+        cloth: w.material(bxr.Material { texture: 27, roughness: 0.94, params: math.Vec4.new(0.30, 0.0, 0.30, 0.0) })
+        sign: w.material(bxr.Material { shade: l, texture: 28, color: math.Vec3.splat(1.25), params: exact })
+        board: w.material(bxr.Material { texture: 29, roughness: 0.16, params: math.Vec4.new(0.02, 0.0, 0.55, 0.0) })
         cards: w.material(bxr.Material { texture: 19, roughness: 0.55, params: math.Vec4.new(0.08, 1.0, 0.25, 0.0) })
     }
 }

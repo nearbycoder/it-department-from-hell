@@ -169,7 +169,7 @@ fn Scene.present(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
             let on = ((time*3.5).to_u32()+n)%7
             w.set_shown(e,on!=0 && on!=3 && (s.disasters & 512)==0)
         } else if item.kind == Binding.Lamp {
-            let skip = s.comfort == 0 && (time*6.0).to_u32()%85 == 1 && n!=1
+            let skip = s.comfort == 0 && (time*6.0).to_u32()%85 == 1 && n!=1 && n<9
             w.set_shown(e,!skip && (s.disasters & 512)==0)
         } else if item.kind == Binding.PrintHead {
             let amount = if s.pages>0 { 0.06*std.f32.sin(time*7.0) } else if s.printTest==1 { 0.11 } else { -0.045 }

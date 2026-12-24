@@ -12,7 +12,7 @@ import {mkdir,writeFile} from 'node:fs/promises'
 
 const MIN=[-3.9,0,-3.66],SIZE=[7.8,3.0,7.3],N=[78,30,73]
 const PANELS=[];for(const x of [-2.6,0,2.6])for(const z of [-2.4,0,2.4])PANELS.push([x,z])
-const PANEL=[1.12,.26,2.895],GAIN=34
+const PANEL=[1.24,.34,2.965],GAIN=34
 const BOUNCES=3
 
 if(isMainThread)await main()
@@ -78,6 +78,7 @@ async function trace(scene,rays){
   await round('direct');light.set(direct);lean.set(directLean);fill(solid,light,lean)
   for(let k=0;k<BOUNCES;k++){await round('gather');light.set(next);lean.set(nextLean);fill(solid,light,lean,open)}
   workers.forEach(w=>w.terminate())
+  soften(solid,light,lean,open)
   // Two pictures in one file: light and openness, then the side it comes from.
   const out=new Uint8Array(n*8),byte=f=>Math.max(0,Math.min(255,Math.round(f*255)))
   for(let i=0;i<n;i++){
@@ -100,6 +101,20 @@ function fill(solid,...fields){
     }
     if(!found.length)break
     for(const i of found)done[i]=1
+  }
+}
+
+/** Shadows are only as fine as the cells. Blurred by one of them, their steps are gone; nothing passes through a wall. */
+function soften(solid,...fields){
+  const step=[1,N[0],N[0]*N[1]]
+  for(const f of fields)for(let axis=0;axis<3;axis++){
+    const from=f.slice(),w=f.length/solid.length
+    for(let i=0;i<solid.length;i++){
+      if(solid[i])continue
+      const at=axis===0?i%N[0]:axis===1?Math.floor(i/N[0])%N[1]:Math.floor(i/N[0]/N[1])
+      const a=at>0&&!solid[i-step[axis]]?i-step[axis]:i,b=at<N[axis]-1&&!solid[i+step[axis]]?i+step[axis]:i
+      for(let k=0;k<w;k++)f[i*w+k]=(from[a*w+k]+2*from[i*w+k]+from[b*w+k])/4
+    }
   }
 }
 

@@ -6,7 +6,8 @@ const extra = ['fans','key2','key3','switch']
 const names = effectsAudio.slice(1).concat(extra)
 const levels = {fans:.22,alert:.46,keys:.43,key2:.43,key3:.43,coffee:.73,printer:.65,sparks:.57,snap:.92,power:.8,plug:.92}
 // Where each desk sound comes from, in metres from the front of the desk.
-const places={caller:[-.86,1.55,-1.4],phone:[.7,.95,-.25],bill:[-.35,1.3,-.55],tube:[-.7,1.1,-.4],paper:[-.45,.9,-.35],hoist:[0,1.6,-.5],desk:[0,.9,-.4],alarm:[-.6,1.4,-.45],fire:[0,1.3,-.55]}
+const places={caller:[-.86,1.55,-1.4],phone:[.7,.95,-.25],bill:[-.35,1.3,-.55],tube:[-.7,1.1,-.4],paper:[-.45,.9,-.35],hoist:[0,1.6,-.5],desk:[0,.9,-.4],alarm:[-.6,1.4,-.45],fire:[0,1.3,-.55],
+  copier:[3.5,.9,1.5],door:[-.4,1,3.6],kitchen:[-3.7,1,1.7],beyond:[2.6,1.2,-5.2],upstairs:[-1.4,3.4,.8]}
 const cueAt={ring:'phone',pickup:'phone',hangup:'phone',whoosh:'tube',print:'paper',thud:'paper',hoist:'hoist',buzz:'desk',quack:'bill',yelp:'caller',tada:'bill'}
 export class Foley {
   constructor(ambience=true){
@@ -25,7 +26,11 @@ export class Foley {
     const ctx=this.ctx=new AudioContext({latencyHint:'interactive'})
     this.gain=ctx.createGain()
     this.gain.gain.value=this.level
-    this.gain.connect(ctx.destination)
+    // Nothing in here may hurt: whatever piles up is held below full scale.
+    const lid=this.lid=ctx.createDynamicsCompressor()
+    lid.threshold.value=-12;lid.knee.value=9;lid.ratio.value=6;lid.attack.value=.003;lid.release.value=.16
+    this.gain.connect(lid).connect(ctx.destination)
+    if(this.ambience)this.furnish()
     await ctx.resume().catch(()=>{})
     const sounds=this.ambience?names:['paper','driver','stamp','keys','snap']
     await Promise.allSettled(sounds.map(async key=>{
@@ -48,6 +53,37 @@ export class Foley {
     if(this.gain)this.gain.gain.setTargetAtTime(this.level,this.ctx.currentTime,.04)
     const level=this.fanLevel=d.station===3?.63:d.mode===11?.58:d.station===1&&!d.pcOn?.09:.2
     if(this.fan)this.fan.gain.setTargetAtTime(level,this.ctx.currentTime,.35)
+  }
+  /** A small carpeted office with a hard ceiling, for everything that happens in it to sound in. */
+  furnish(){
+    const ctx=this.ctx,rate=ctx.sampleRate,long=Math.floor(rate*.42),echo=ctx.createBuffer(2,long,rate)
+    for(let c=0;c<2;c++){
+      const d=echo.getChannelData(c);let low=0
+      for(let i=0;i<long;i++){const t=i/rate;low+=((Math.random()*2-1)-low)*Math.max(.10,.62-t*1.7);d[i]=low*Math.exp(-t*15)*(t<.004?0:1)}
+      // The desk, the nearest wall, the ceiling and the far wall.
+      for(const [at,k] of [[.0053,.55],[.0097,-.40],[.0131,.34],[.0212,-.24],[.0287,.17]])d[Math.floor((at+c*.0007)*rate)]+=k
+    }
+    this.room=ctx.createConvolver();this.room.buffer=echo
+    const wet=ctx.createGain();wet.gain.value=.30
+    this.room.connect(wet).connect(this.gain)
+    this.life()
+  }
+  /** Other people's work, through a wall or two. Rare, quiet, and never the same twice in a row. */
+  life(){
+    clearTimeout(this.living)
+    this.living=setTimeout(()=>{
+      this.life()
+      if(!this.active||this.hushed||this.ctx.state!=='running'||document.hidden)return
+      let k;do k=Math.floor(Math.random()*7);while(k===this.was)
+      this.was=k
+      if(k===0)for(let j=0;j<2;j++)for(let i=0;i<9;i++)this.note('beyond',.030,i%2?980:820,i%2?978:818,.10,'sine',j*1.5+i*.05)
+      else if(k===1)for(let i=0,t=0;i<16;i++,t+=.07+Math.random()*.16)this.hiss('beyond',.07+Math.random()*.05,1500,900,.024,2,'bandpass',t)
+      else if(k===2){this.note('door',.20,82,48,.20);this.hiss('door',.05,500,220,.22,.7);this.hiss('door',.05,1900,1200,.03,3,'bandpass',.24)}
+      else if(k===3){for(let i=0;i<3;i++){this.note('copier',.028,190,240,.55,'sawtooth',i*.8);this.hiss('copier',.05,900,1500,.5,1.6,'bandpass',i*.8)}this.hiss('copier',.05,3000,1800,.08,2,'bandpass',2.5)}
+      else if(k===4){const out=this.spot('beyond',.20);for(let i=0;i<2;i++)this.syllable(out,96,.6,i*.24,.13)}
+      else if(k===5)for(let i=0;i<4;i++)this.note('upstairs',.11,66,44,.11,'sine',i*.52+Math.random()*.03)
+      else{this.hiss('kitchen',.05,420,900,1.5,3);this.note('kitchen',.05,1900,1300,.05,'sine',1.6)}
+    },7000+Math.random()*11000)
   }
   /** Crackle, for as long as something is burning. */
   burn(n){
@@ -83,6 +119,7 @@ export class Foley {
       pos.pan.value=Math.max(-1,Math.min(1,pan))
       gain.connect(pos).connect(this.gain)
     }else gain.connect(this.gain)
+    if(this.room&&!loop){const send=this.ctx.createGain();send.gain.value=.22;gain.connect(send).connect(this.room)}
     node.connect(gain)
     node.start()
     return gain
@@ -102,13 +139,24 @@ export class Foley {
       for(const [key,v] of [['positionX',x],['positionY',y],['positionZ',z],['forwardX',fx],['forwardY',fy],['forwardZ',fz],['upX',ux],['upY',uy],['upZ',uz]])l[key].setTargetAtTime(v,t,.02)
     }else{l.setPosition(x,y,z);l.setOrientation(fx,fy,fz,ux,uy,uz)}
   }
+  /** Every place has one panner, made when something first happens there. */
   spot(at,level=1){
-    const ctx=this.ctx,out=ctx.createGain(),p=ctx.createPanner()
-    p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=.6;p.rolloffFactor=.8
-    const [x,y,z]=places[at]??places.desk
-    if(p.positionX){p.positionX.value=x;p.positionY.value=y;p.positionZ.value=z}else p.setPosition(x,y,z)
+    const ctx=this.ctx,out=ctx.createGain(),known=this.known??={}
+    let p=known[at]
+    if(!p){
+      p=known[at]=ctx.createPanner()
+      p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=.6;p.rolloffFactor=.8
+      const [x,y,z]=places[at]??places.desk
+      if(p.positionX){p.positionX.value=x;p.positionY.value=y;p.positionZ.value=z}else p.setPosition(x,y,z)
+      p.connect(this.gain)
+      if(this.room){
+        // Far things are mostly echo.
+        const send=ctx.createGain();send.gain.value=['copier','door','kitchen','beyond','upstairs'].includes(at)?.8:.42
+        p.input=ctx.createGain();p.input.connect(p);p.input.connect(send).connect(this.room)
+      }
+    }
     out.gain.value=level
-    out.connect(p).connect(this.gain)
+    out.connect(p.input??p)
     return out
   }
   sample(key,at,level,rate=1,length=0){
@@ -171,12 +219,18 @@ export class Foley {
     if(l.length&&now>l[l.length-3]+l[l.length-2])this.lips=null
     return out
   }
+  /** The fans step back while somebody talks. */
+  duck(seconds){
+    if(!this.fan)return
+    const g=this.fan.gain,t=this.ctx.currentTime
+    g.cancelScheduledValues(t);g.setTargetAtTime(this.fanLevel*.45,t,.08);g.setTargetAtTime(this.fanLevel,t+seconds,.4)
+  }
   hush(){this.lips=null;if(this.voice){this.voice.gain.cancelScheduledValues(this.ctx.currentTime);this.voice.gain.setTargetAtTime(0,this.ctx.currentTime,.02);this.voice=null}}
   /** Murmurs along to a line on the card. Bill quacks. Callers sound like callers. */
   speak(text,who=-1){
     if(!this.ctx||!this.active)return
     this.hush()
-    const duck=who<0,out=this.voice=this.spot(duck?'bill':'caller',duck?.55:1.25)
+    const duck=who<0,out=this.voice=this.spot(duck?'bill':'caller',duck?.75:1.9)
     const lips=duck?null:this.lips=[]
     if(duck)this.lips=null
     const pitch=duck?285:88+(who*47%11)*13
@@ -191,6 +245,7 @@ export class Foley {
       }
       t+=/[.,?!”]$/.test(word)?.2:.045
     }
+    this.duck(t)
   }
   cue(n){
     const key=handCues[n]
@@ -219,5 +274,5 @@ export class Foley {
     else if(key==='thump'){this.note('desk',1,105,38,.20);this.hiss('desk',.55,700,160,.12,.7);for(let i=0;i<5;i++)this.hiss('desk',.16,3100+i*320,2200,.02,5,'bandpass',.07+i*.043)}
     else if(key==='hangup'){this.sample('snap',at,.55,.65);this.note(at,.12,1130,1120,.35,'triangle',.03)}
   }
-  dispose(){clearInterval(this.crackling);this.ctx?.close().catch(()=>{})}
+  dispose(){clearInterval(this.crackling);clearTimeout(this.living);this.ctx?.close().catch(()=>{})}
 }

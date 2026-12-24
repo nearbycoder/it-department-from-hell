@@ -83,7 +83,7 @@ for _ in range(5200):  # pinholes
     at = np.ix_((py + np.arange(-2, 3)) % N, (px + np.arange(-2, 3)) % N)
     dark[at] = np.maximum(dark[at], np.clip(w + 0.4 - np.hypot(xx, yy), 0, 1) * 0.8)
 lit = np.roll(dark, (-1, -1), (0, 1)) - np.roll(dark, (1, 1), (0, 1))
-grey = face * (1 - 0.62 * dark) + 0.10 * lit
+grey = face * (1 - 0.48 * dark) + 0.10 * lit
 step = np.clip((edge - 22) / 9, 0, 1)
 grey *= 0.70 + 0.30 * step
 grey[edge < 22] *= 0.93

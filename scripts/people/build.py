@@ -352,6 +352,7 @@ def person(p):
         pieces.append(cards(V, N, r.choice([i for i in skin_v if N[i][1] > .75 and V[i][1] > eye[1] + .07 and V[i][2] < eye[2] - .02], 16), lambda q, n: np.array([.9, .1, -.5]), .085, .02, 6, pair, 'last few', lift=.003, curve=.22, jitter=.4, scale=.5))
     lips = np.clip(moved('mouth/mouth-lowerlip-volume-incr') + moved('mouth/mouth-upperlip-volume-incr') , 0, 1)
     mouth = V[skin_v][lips[skin_v] > .5].mean(0); mw = np.abs(V[skin_v][lips[skin_v] > .5][:, 0]).max()
+    lips = lips * np.exp(-((V[:, 1] - mouth[1]) / .0135) ** 4)
     nose = V[skin_v][(np.abs(V[skin_v][:, 0]) < .006) & (V[skin_v][:, 1] > mouth[1] + .012) & (V[skin_v][:, 1] < eye[1])]; nose = nose[nose[:, 2].argmax()]
     def jaw(q):  # Where a beard grows.
         x, y, z = abs(q[0]), q[1], q[2]
@@ -510,7 +511,7 @@ def person(p):
     tip = np.exp(-(((at - nose) / .013) ** 2).sum(1)); earm = (np.abs(at[:, 0]) > earx * .86) * (np.abs(at[:, 1] - eary) < .04) * 1.0
     lid = np.clip(moved('expression/units/%s/eye-left-closure' % race) + moved('expression/units/%s/eye-right-closure' % race), 0, 1)[s]
     scalp = np.maximum(np.clip((at[:, 1] - (eye[1] + .040)) / .02, 0, 1), np.clip((at[:, 1] - (eye[1] - .062)) / .01, 0, 1) * np.clip((np.abs(at[:, 0]) - half * 1.62) / .008, 0, 1)) * (at[:, 1] > eye[1] - .07) * (1 - np.clip((np.abs(at[:, 0]) - earx * .86) / .004, 0, 1) * (at[:, 1] < eary + .035))
-    marks = dict(ao=ao[start[[x.name for x in solidP].index('skin')]:][:len(s)], flush=np.clip(cheeks + tip * .9 + earm * .7, 0, 1), lips=np.clip((lips[s] - .38) * 3, 0, 1), lids=np.clip(lid * 1.4 - .25, 0, 1) * (at[:, 1] > eye[1] + .002), beard=beard[s], scalp=scalp, brow=np.maximum(np.clip((at[:, 1] - (eye[1] + .031)) / .006, 0, 1), scalp), under=np.maximum(np.clip((at[:, 1] - (eye[1] + .080)) / .015, 0, 1), np.clip((earz - .004 - at[:, 2]) / .01, 0, 1) * (at[:, 1] > eary - .05)) * (np.abs(at[:, 0]) < earx * .9))
+    marks = dict(ao=ao[start[[x.name for x in solidP].index('skin')]:][:len(s)], flush=np.clip(cheeks + tip * .9 + earm * .7, 0, 1), lips=np.clip((lips[s] - .38) * 3, 0, 1), lids=np.clip(lid * 1.4 - .25, 0, 1) * (at[:, 1] > eye[1] + .002), beard=beard[s], scalp=scalp, brow=np.maximum(np.clip((at[:, 1] - (eye[1] + .019)) / .008, 0, 1), scalp), under=np.maximum(np.clip((at[:, 1] - (eye[1] + .080)) / .015, 0, 1), np.clip((earz - .004 - at[:, 2]) / .01, 0, 1) * (at[:, 1] > eary - .05)) * (np.abs(at[:, 0]) < earx * .9))
 
     atlas, places = pack(solidP)
     uv = np.concatenate([x.uv2 for x in solidP]); size = np.array(ATLAS)
@@ -520,14 +521,20 @@ def person(p):
     for x, a0 in zip(solidP, start):
         if x.hair and x.name not in ('bun', p.get('hair')): continue
         m = spread(ao[a0:a0 + len(x.idx)], x, np.nan); ok = ~np.isnan(m); f = np.where(ok, m, 1)
-        dark = np.array([.30, .20, .18]) if x.name == 'skin' else np.array([.22, .22, .24]); f = np.clip(f * 1.12, 0, 1)[..., None]; art[..., :3] *= np.where(ok[..., None], dark + (1 - dark) * f, 1)
+        dark = np.array([.30, .20, .18]) if x.name == 'skin' else np.array([.62, .60, .60]) if x.hair else np.array([.22, .22, .24]); f = np.clip(f * 1.12, 0, 1)[..., None]; art[..., :3] *= np.where(ok[..., None], dark + (1 - dark) * f, 1)
     def mark(name): m = spread(marks[name], skin, 0.0); return np.clip(m, 0, 1)[..., None]
     noise = np.random.RandomState(p['id']).rand(*art.shape[:2])
     def over(m, color, keep=.0): art[..., :3] = art[..., :3] * (1 - m) + m * (np.array(rgb(color)) * (1 - keep) + keep * art[..., :3])
     # The skins come shaved. Nobody here is.
     tone = np.array(rgb(p['tone'])); level = np.asarray(Image.fromarray(np.uint8(np.clip(art[..., :3].mean(2), 0, 1) * 255)).filter(ImageFilter.GaussianBlur(5)), float)[..., None] / 255
-    clean = tone * (.90 + .05 * noise[..., None]) * np.clip(level / tone.mean(), .93, 1.03)
-    m = mark('scalp') if p.get('bald') else mark('brow') * np.clip((tone.mean() * .94 - level) / .05, 0, 1); art[..., :3] = art[..., :3] * (1 - m) + clean * m
+    # What is painted out takes the colour of the forehead next to it, or of the face where hair was painted over that too.
+    def lit_half(zone):
+        q = art[spread(zone, skin, 0.0) > .5][:, :3]; l = q.mean(1); return np.median(q[l >= np.median(l)], 0)
+    fore = lit_half(np.exp(-(((at[:, 1] - eye[1] - .036) / .006) ** 2 + (at[:, 0] / (half * .9)) ** 2)) * (at[:, 2] > eye[2] - .01))
+    face = lit_half(1.0 * (at[:, 2] > earz + .035) * (at[:, 1] > mouth[1] - .005) * (at[:, 1] < eye[1] + .018) * (np.abs(at[:, 0]) < half * 1.9))
+    tone = fore if fore.mean() > face.mean() * .90 else face
+    clean = tone * (.97 + .04 * noise[..., None]) * np.clip(level / tone.mean(), .96, 1.03)
+    m = mark('scalp') if p.get('bald') else mark('brow') * np.clip((tone.mean() * .99 - level) / .13, 0, 1); art[..., :3] = art[..., :3] * (1 - m) + clean * m
     if p.get('hair'): over(mark('under') * .72, hc[0], .1)
     m = mark('flush') * p['flush'] * .42; art[..., :3] *= 1 - m * np.array([.02, .46, .44])
     if p.get('freckles'):
@@ -541,6 +548,12 @@ def person(p):
         over(mark('beard') * p.get('stubble', .35) * (.30 + .45 * grit), p['browcolor'], .12)
     if p.get('vest'):
         pass
+    # Alpha is spare on whatever is not hair. It says what a thing is made of: 1 cloth, .78 skin, .5 wet or polished.
+    for x, a0 in zip(solidP, start):
+        kind = .78 if x.name == 'skin' else .5 if x.name in ('eyes', 'teeth_base', 'tongue01', 'hard') else None
+        if kind is None or x.hair: continue
+        art[..., 3] = np.where(np.isnan(spread(np.ones(len(x.idx)), x, np.nan)), art[..., 3], kind)
+    if 'lips' in marks: art[..., 3] -= mark('lips')[..., 0] * .10
     rgb8 = np.clip(art * 255, 0, 255).round().astype('uint8'); atlas = Image.fromarray(rgb8, 'RGBA')
 
     write(p, P, NN, uv, order, much, tri, soft, morphs, J)

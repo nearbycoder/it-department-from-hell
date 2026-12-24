@@ -52,6 +52,10 @@ reach. Left-handed layouts, snap turning and stress-free shifts are in the setti
 | `tests/` | Simulation tests, and a robot that plays the game by hand in an emulated headset |
 | `scripts/` | Builds, the dev server, the coworkers, and the trailers, which are filmed in the game |
 
+The light in each office is traced ahead of time. After moving a wall, a lamp or anything big in
+`game/environment.blood`, run `npm run compile` and then `node scripts/light/bake.mjs`. It takes half a
+minute and needs Chrome. `scripts/surfaces/weave.py` draws the carpet, the ceiling tiles and the partition cloth.
+
 ## License
 
 [MIT](LICENSE). Fonts keep their own licenses, next to the files in `web/fonts`. Models and printed

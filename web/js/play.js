@@ -91,7 +91,9 @@ class Shift{
   async open(){
     const pick=scenario!==null&&/^\d+$/.test(scenario)&&Number(scenario)<stories.length?Number(scenario):-1
     this.start(mode,preview,pick)
-    await this.rt.open()
+    const bar=boot.querySelector('progress'),line=boot.querySelector('p')
+    const said=['Recalculating your lunch break…','Warming up the fluorescent lights…','Hanging up on a survey…','Finding your chair. It squeaks.','Printing your badge, badly…']
+    await this.rt.open(k=>{if(bar)bar.value=k;if(line)line.textContent=said[Math.round(k*(said.length))]??line.textContent})
     if(this.rt.metrics.flat)this.panel=this.panel||'ticket'
     this.bind()
     boot.hidden=true
@@ -99,6 +101,7 @@ class Shift{
     else if(this.rt.metrics.flat)this.notice('WebGL 2 unavailable. Button controls are active.')
     this.draw()
     this.rt.run()
+    this.rt.wake()
     const key=location.hash.slice(6)
     if(this.d.mode===13&&location.hash.startsWith('#desk=')&&/^[A-Z0-9]{1,7}-[A-Z0-9]{1,7}$/.test(key)){
       history.replaceState(null,'',location.pathname+location.search)

@@ -473,6 +473,7 @@ fn Game.knock(mut g: Game, mut w: bxr.World, n: u64, speed: math.Vec3) {
     g.mess.dust(mut w, p.at, 3, 0.05, 0xd8d2c4)
     g.desk.hear(CUE_SWAT)
     g.mess.left = minus(g.mess.left, 1)
+    g.desk.pests = g.mess.left
     if g.mess.left == 0 && g.mess.swarm != 99 { g.settled(mut w, g.mess.swarm) }
 }
 

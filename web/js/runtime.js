@@ -8,6 +8,7 @@ import {textures} from './textures.js'
 import {pages} from './pages.js'
 import {Tablet} from './tablet.js'
 import {People} from './people.js'
+import {dress,ticker} from './walls.js'
 
 const start=[-.04,1.425,.64]
 const look=[0,1.02,-.531]
@@ -26,9 +27,9 @@ export class Workplace{
     this.paintSecond=-1
     this.flatFrame=this.flat.bind(this)
   }
-  async open(){
+  async open(progress=()=>{}){
     const {canvas,sim}=this, x=sim.x
-    const font=Promise.all(['16px Anton','bold 32px Inter','16px Plex'].map(f=>document.fonts.load(f)))
+    const font=Promise.all(['16px Anton','bold 32px Inter','16px Plex','80px Silkscreen'].map(f=>document.fonts.load(f)))
     const renderer=this.gl=await createGLRenderer(canvas).catch(()=>null)
     if(!renderer){
       this.metrics.flat=true
@@ -47,12 +48,16 @@ export class Workplace{
     sim.frame(0,0)
     x.sync(renderer)
     renderer.prepare(x)
-    await Promise.all([renderer.ready(),font,this.brighten(sim.d.room)])
+    const parts=[renderer.ready(),font,this.brighten(sim.d.room),dress(renderer)]
+    let done=0
+    for(const part of parts)Promise.resolve(part).then(()=>progress(++done/(parts.length+1)),()=>{})
+    await Promise.all(parts)
     this.paint=textures(renderer)
     this.pages=pages(renderer)
     this.tablet=new Tablet(renderer)
     this.people=new People(sim,renderer)
     this.paint(sim.d,true)
+    this.ticker=ticker(renderer);this.ticker(sim.d)
     this.tablet.repaint(this.game.screen('ticket'),sim.d,this.game)
     renderer.begin(x)
     renderer.drawFlat(x)
@@ -112,6 +117,7 @@ export class Workplace{
       this.metrics.xr=true
       this.paintRevision=-1
       this.last=this.since=this.frames=0
+      this.blink(.9)
       this.game.headset(true)
       this.setQuality()
       const loop=(now,frame)=>{
@@ -143,6 +149,7 @@ export class Workplace{
     this.input?.clear(this.sim.x.input)
     this.xr=this.quality=this.input=null
     this.metrics.xr=false
+    this.gl.fade=1;this.stood=null;this.wake()
     this.frames=this.since=0
     this.game.headset(false)
     this.ctrl?.write(this.sim.x.input,this.canvas.width,this.canvas.height,0)
@@ -174,6 +181,7 @@ export class Workplace{
       if(x.events[at]===abi.EVENT_HAPTIC)this.input.pulse(x.events[at+1],x.eventFloats[at+2],x.eventFloats[at+3])
     }
     // Blood XR rewrites the head pose to where the player stands at the desk.
+    if(this.xr)this.eyes(dt,x.input)
     if(this.xr)game.sound.listen(x.input.subarray(abi.IN_HEAD,abi.IN_HEAD+7))
     game.afterFrame(now)
     if(!gl||gl.lost)return
@@ -191,6 +199,7 @@ export class Workplace{
       this.fuss=fuss
       this.bare=bare
       this.paint(d,false,game.typed,!!this.xr)
+      this.ticker(d)
       this.mood(d)
       if(this.xr)game.spoken(this.pages(d,{feedback:game.feedback,bare}))
     }
@@ -198,6 +207,19 @@ export class Workplace{
     x.sync(gl)
     gl.begin(x)
   }
+  /** Closes the eyes and opens them again over some seconds. */
+  blink(seconds){this.opening=seconds;this.open01=0;if(this.gl)this.gl.fade=0}
+  /** A step of more than an arm's length in one frame was a leap, and a leap is easier on the stomach behind closed eyes. */
+  eyes(dt,input){
+    const x=input[abi.IN_HEAD],z=input[abi.IN_HEAD+2],was=this.stood
+    if(was&&this.gl.fade===1&&Math.hypot(x-was[0],z-was[1])>.45)this.blink(.26)
+    this.stood=[x,z]
+    if(this.gl.fade===1)return
+    this.open01=Math.min(1,this.open01+Math.min(dt,.05)/this.opening)
+    this.gl.fade=this.open01>=1?1:this.open01*this.open01*(3-2*this.open01)
+  }
+  /** On a flat screen the page does the same. */
+  wake(){this.canvas.animate?.([{opacity:0},{opacity:1}],{duration:matchMedia('(prefers-reduced-motion:reduce)').matches?0:650,easing:'ease-out'})}
   /** Each office has its own furniture, and so its own traced light. */
   async brighten(room){
     this.lights??=[]
