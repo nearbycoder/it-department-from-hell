@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>IT Department From Hell — HellDesk Support Portal</title>
-  <meta name="description" content="The servers are on fire. The printer is possessed. You’re the entire IT department. Play a free open-source IT support simulator in your browser or WebXR headset.">
+  <meta name="description" content="The servers are on fire. The printer is possessed. You’re the entire IT department. A free, open-source IT support simulator played with your own hands in a Quest browser, or with a mouse.">
   <meta name="theme-color" content="#101115">
   <meta property="og:title" content="IT Department From Hell">
-  <meta property="og:description" content="An IT support simulator for people who haven’t suffered enough.">
+  <meta property="og:description" content="An IT support simulator for people who haven’t suffered enough. Made for VR hands.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="https://nearbycoder.github.io/it-department-from-hell/media/meltdown.webp">
+  <meta property="og:image" content="https://nearbycoder.github.io/it-department-from-hell/media/shot-cover.webp">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="media/meltdown.webp" as="image">
+  <link rel="preload" href="media/shot-cover.webp" as="image">
   <link rel="stylesheet" href="common.css">
   <link rel="stylesheet" href="portal.css">
   <script type="module" src="js/portal.js"></script>
@@ -26,6 +26,7 @@
       <button data-open="tickets">Support Tickets <span class="count">99+</span></button>
       <button data-open="modes">Game Modes</button>
       <button data-open="staff">Staff Directory</button>
+      <button data-open="evidence">Evidence</button>
       <button data-open="reports">Incident Reports</button>
     </nav>
     <div class="nav-tools">
@@ -35,7 +36,7 @@
   </header>
   <main class="desk" id="main">
     <div class="wall" aria-hidden="true">
-      <img src="media/meltdown.webp" fetchpriority="high" alt="">
+      <img src="media/shot-cover.webp" fetchpriority="high" alt="">
       <div class="glare"></div>
       <div id="sparks"></div>
     </div>
@@ -55,7 +56,7 @@
         <span class="sep"></span>
         <button data-open="devices"><span data-icon="monitor"></span>Desktop &amp; mobile</button>
         <span class="sep"></span>
-        <button data-open="devices"><span data-icon="headset"></span>WebXR</button>
+        <button data-open="devices"><span data-icon="headset"></span>Made for VR hands</button>
       </div>
     </div>
     <aside id="incoming" class="win" aria-label="Incoming support ticket">

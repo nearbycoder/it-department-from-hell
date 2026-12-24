@@ -26,11 +26,21 @@ const commands=['help','tickets','staff','coffee','status','blame dns','play']
 const lines=['MiseryOS 98  [build 6.6.6]','Welcome, employee #1. Your predecessor left no notes.','Enter help to see available commands.']
 const info={
   tickets:['Support Tickets','mail'],modes:['Game Modes','folder'],staff:['Staff Directory','file'],
-  reports:['Incident Reports','file'],status:['System Status','server'],shell:['MiseryOS 98 • Terminal','terminal'],
+  reports:['Incident Reports','file'],evidence:['Evidence','folder'],status:['System Status','server'],shell:['MiseryOS 98 • Terminal','terminal'],
   build:['PC Builder','chip'],room:['Server Room','server'],trailer:['Training Videos','pc'],
   about:['About HellDesk','pc'],devices:['System Requirements','pc'],reviews:['Employee Feedback','file'],
   sound:['Sound Mixer','pc'],daily:['Daily Disaster','server']
 }
+// Frames of the game, taken in an emulated headset. See scripts/trailers.mjs.
+const photos=[
+  ['office','Your office','A desk, a duck and a view of other people going home. The sign has never reached one.'],
+  ['call','The phone','Pick it up and hold it to your ear. The caller can see you from there.'],
+  ['build','The bench','Parts, screws and leads are things you hold. They click when they are right.'],
+  ['fire','A small fire','The extinguisher is on your left. Point it. Pull the trigger. It is free, unlike the red button.'],
+  ['swarm','Reply all','Company email, delivered by air. Use both hands.'],
+  ['dark','Lights out','Somebody has to reset the UPS. There is one somebody.'],
+  ['boot','It boots','Nobody will thank you.']
+]
 const button=(label,action,fig='',primary=false)=>'<button class="win-key'+(primary?' primary':'')+'" data-open="'+esc(action)+'">'+icon(fig,16)+esc(label)+'</button>'
 const play=(label,mode='career',extra='')=>'<a class="win-key primary" href="play.html?mode='+mode+extra+'">'+icon('play',15)+esc(label)+'</a>'
 const head=(tag,body)=>'<div class="section"><small>'+esc(tag)+'</small><h2>'+esc(body)+'</h2></div>'
@@ -49,7 +59,7 @@ function showIncoming(){
     '<div class="notice-actions">'+button('View Ticket','tickets '+ix,'',true)+button('Ignore','ignore')+'</div>'
 }
 function drawStart(){
-  const items=[['tickets','Support Tickets'],['modes','Game Modes'],['build','PC Builder'],['room','Server Room'],['shell','Terminal'],['staff','Staff Directory'],['reports','Incident Reports'],['status','System Status'],['reviews','Testimonials'],['daily','Daily Disaster'],['devices','Devices & controls'],['sound','Sound Mixer'],['about','About this game']]
+  const items=[['tickets','Support Tickets'],['modes','Game Modes'],['build','PC Builder'],['room','Server Room'],['shell','Terminal'],['staff','Staff Directory'],['evidence','Evidence'],['reports','Incident Reports'],['status','System Status'],['reviews','Testimonials'],['daily','Daily Disaster'],['devices','Devices & controls'],['sound','Sound Mixer'],['about','About this game']]
   $('#start').innerHTML='<div class="account">'+avatar(14,42)+'<div>IT Department<small>One user online</small></div></div>'+
     items.map(([id,title])=>'<button data-open="'+id+'">'+pixel(info[id][1])+title+'</button>').join('')+
     '<hr><a href="'+repo+'" target="_blank" rel="noopener">'+icon('github',21)+'Source on GitHub</a><a href="play.html">'+icon('power',21)+'Clock in</a>'
@@ -283,6 +293,11 @@ function content(id,param){
       }
       return head('Postmortems / entirely fictional','Incident Reports')+'<div class="report-list">'+disasters.map((e,j)=>'<button data-open="reports '+j+'"><small>INC-'+(666+j)+'</small><strong>'+esc(e.name)+'</strong>'+icon(reports.has(j)?'check':'alert',16)+'</button>').join('')+'</div>'
     }
+    case 'evidence':{
+      const [file,title,body]=photos[i]??photos[0],n=photos[i]?i:0
+      return head('Exhibit '+(n+1)+' of '+photos.length,title)+'<img class="photo" src="media/shot-'+file+'.webp" width="1600" height="900" alt="'+esc(title)+'"><p>'+esc(body)+'</p>'+
+        '<div class="tabs">'+button('Previous','evidence '+(n+photos.length-1)%photos.length,'back')+button('Next','evidence '+(n+1)%photos.length,'arrow')+play('Go there')+'</div>'
+    }
     case 'status':return head('System status / Critical','Everything is fine.')+'<p>The dashboard team has been instructed to use more green.</p><div id="live-status"></div><small id="last-check"></small><div class="actions">'+button('Incidents','reports','alert')+button('Open terminal','shell','terminal')+'</div>'
     case 'shell':return '<div class="console"><pre id="log" aria-live="polite"></pre><form id="cli"><label for="typed">employee&gt;</label><input type="text" length="55" maxlength="70" spellcheck="false" autocomplete="off" autocapitalize="none" id="typed" aria-label="Fictional command"><button aria-label="Submit command">'+icon('arrow')+'</button></form></div><div class="tabs">'+button('Open tickets','tickets','mail')+play('Clock in')+'</div>'
     case 'build':case 'room':{
@@ -296,14 +311,14 @@ function content(id,param){
         '<div class="tabs">'+button(file==='launch'?'Watch After Hours':'Watch the launch trailer',file==='launch'?'trailer bench':'trailer','play')+play('Play now')+'</div>'
     }
     case 'about':return head('Hellcorp / New employee orientation','IT Department From Hell')+
-      '<p>You’re the only IT employee left at Hellcorp. Trace tangled cables, rebuild computers, settle production outages and reason with a printer on a first-name basis with the devil.</p>'+
+      '<p>You’re the only IT employee left at Hellcorp. In a headset you do the job by hand: lift the phone, seat the memory, stamp the paperwork, put out the fire. Trace tangled cables, rebuild computers, settle production outages and reason with a printer on a first-name basis with the devil.</p>'+
       '<p>Start in a basement. Earn promotions, hire technicians and buy the building. Enjoy a 100% increase in responsibility.</p>'+
       '<blockquote>'+esc(languages[voice++%languages.length])+'</blockquote>'+
       '<p>A free, open-source game built in Blood and Blood XR. All companies, incidents and systems are fictional. Your saves live in this browser.</p>'+
       '<div class="actions">'+play('Play now')+button('Game modes','modes','game')+button('Reviews','reviews','chat')+'</div>'+
       '<a href="'+repo+'" target="_blank" rel="noopener" class="win-key">'+icon('github')+' Code, art &amp; contribution guide '+icon('arrowUp',15)+'</a>'
     case 'devices':return head('IT has approved these devices','Play in your browser')+
-      box('Quest 3, Quest 3S and Android XR','Open this page in a WebXR browser. Start the game, then choose Enter VR. Use a trigger, grip or supported pinch gesture. Seated by default.')+
+      box('Quest 3, Quest 3S and Android XR','Open this page in the headset’s browser, start the game and choose Enter VR. Controllers and bare hands both work. Sit or stand, walk with the left stick, and set the desk and your reach to fit. Bill shows you the rest.')+
       box('Desktop and laptop','Click to use. Drag to fit. Right-drag to look around. Press C for button controls or R to recenter.')+
       box('Phone and tablet','Tap the tool, tap the part or drag it into place. Rotate for a wider view.')+
       '<small>Requires WebAssembly. The 3D office needs WebGL 2. The fallback runs on the same simulation. No account or installation.</small>'+play('Clock in')

@@ -164,7 +164,8 @@ fn Mayhem.emit(mut m: Mayhem, mut w: bxr.World, pool: u64, cell: u32, s: Speck) 
         if used > worst { worst = used; pick = i }
     }
     let e = m.specks[pick].e
-    let turn = m.any() * 3.1
+    // Fire knows which way is up.
+    let turn = m.any() * (if pool == BLAZE && s.size > 0.08 { 0.28 } else { 3.1 })
     m.specks[pick] = Speck { e, live: true, turn, ..s }
     w.set_param(e, cell.to_f32())
 }
@@ -362,7 +363,8 @@ fn Game.havoc(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         let u = p.age / p.life
         let show = p.alpha * std.f32.min(1.0, u * 7.0) * std.f32.min(1.0, (1.0 - u) * 2.2)
         w.set_shown(p.e, true)
-        w.set_pos(p.e, p.at)
+        // Flames are drawn a little nearer than they are, or whatever is on fire would cut them in half.
+        w.set_pos(p.e, if i >= BLAZE && i < LITTER && p.size > 0.08 { p.at.add(unit(eye.sub(p.at)).scale(p.size * 0.5 + 0.05)) } else { p.at })
         w.set_scale(p.e, v(p.size, p.size, 1.0))
         let look = bxr.input.look_along(p.at.sub(eye)).mul(rz(p.turn))
         if i >= LITTER {

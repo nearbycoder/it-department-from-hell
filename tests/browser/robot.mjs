@@ -40,6 +40,7 @@ function arms({head,hands,stride,grip,aim}){
   const shove=(i,d)=>{const r=rig(),c=headset.controllers[side[i]],m=spin(-r.a,d);c.position.set(c.position.x+m[0],c.position.y+m[1],c.position.z+m[2])}
   /** Moves until `where()` is at `to()`, no faster than a hand. */
   const bring=async(i,where,to,{near=.004,speed=.055,until=()=>false,limit=90}={})=>{
+    let pace=0
     for(let k=0;k<limit;k++){
       if(until())return true
       let d
@@ -47,7 +48,9 @@ function arms({head,hands,stride,grip,aim}){
       try{d=sub(to(),where())}catch{return false}
       const n=len(d)
       if(n<near)return true
-      shove(i,d.map(x=>x*Math.min(1,speed/n)))
+      // On film a hand sets off gently and slows down before it arrives.
+      pace=window.robot.gentle?Math.min(speed,pace+speed*.09,.0035+n*.17):speed
+      shove(i,d.map(x=>x*Math.min(1,pace/n)))
       await frame()
     }
     return false

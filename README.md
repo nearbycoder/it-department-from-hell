@@ -8,6 +8,8 @@ computers, exorcise the printer, stamp the paperwork, and try to clock out befor
 **[Play it in a browser or a headset](https://nearbycoder.github.io/it-department-from-hell/play.html)** ·
 [Visit the help desk](https://nearbycoder.github.io/it-department-from-hell/)
 
+![Wendy Tabs watches your computer burn during a power cut](web/media/shot-cover.webp)
+
 It is made for VR hands. Tickets, stamps, cables, screws, memory sticks and the phone are things you pick
 up. It also plays with a mouse, a keyboard or a touch screen.
 
@@ -56,12 +58,15 @@ The light in each office is traced ahead of time. After moving a wall, a lamp or
 `game/environment.blood`, run `npm run compile` and then `node scripts/light/bake.mjs`. It takes half a
 minute and needs Chrome. `scripts/surfaces/weave.py` draws the carpet, the ceiling tiles and the partition cloth.
 
+`npm run films` shoots the trailers again: robot arms play the game in an emulated Quest 3 while the camera
+runs. `npm run films -- --stills` takes the pictures on the site. Both need Chrome, FFmpeg and `cwebp`.
+
 ## License
 
 [MIT](LICENSE). Fonts keep their own licenses, next to the files in `web/fonts`. Models and printed
 surfaces are drawn by the code here. The coworkers are built from
 [MakeHuman](http://www.makehumancommunity.org) shapes, skins, hair and clothes, all CC0; see
-[`scripts/people`](scripts/people/README.md). The recorded sounds, the trailer's score and the two paintings in
+[`scripts/people`](scripts/people/README.md). The recorded sounds, the trailer's score and the portraits in
 `assets/art` were generated for this game.
 
 Created in [T3 Code](https://t3.codes).

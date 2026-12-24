@@ -246,7 +246,6 @@ export class Workplace{
   mood(d){
     const m=this.gl.office?.mood
     if(!m)return
-    if(this.lit)return
     if(this.lightRoom!==d.room&&this.lights)this.brighten(d.room)
     const out=(d.disasters&512)&&!d.chill
     m.panels=out?.06:1
@@ -254,6 +253,8 @@ export class Workplace{
     m.ember=out?.9:d.room===0?.35:d.room===2?.5:0
     const y=.56+d.deskHeight*.02
     m.key[1]=Math.max(2.62,y+1.7);m.aim[1]=y
+    // A fire outshines every screen.
+    if(this.lit)return
     m.glow=[0,y+.26,-.40]
     m.glowColor=out||d.station===4||d.station===2?[0,0,0]:d.station===1?(d.pcOn?(d.boot?[.13,.03,.02]:[.03,.10,.08]):[0,0,0]):d.station===3?[.02,.05,.07]:
       d.station===5?[.03,.13,.09]:d.verified?[.04,.13,.08]:[.05,.11,.13]

@@ -50,6 +50,13 @@ test('the corporate desktop launches every mode, works its inbox and investigate
   await button(reports,'reports 2')
   await button(reports,'contain 2')
   assert.match(await reports.innerText(),/Incident contained/)
+  await button(page.locator('nav'),'evidence')
+  const photo=page.locator('.pane.evidence .photo')
+  for(let i=0;i<7;i++){
+    await page.waitForFunction(()=>{const p=document.querySelector('.photo');return p.complete&&p.naturalWidth===1600})
+    await page.locator('.pane.evidence .tabs button').nth(1).click()
+  }
+  assert.match(await photo.getAttribute('src'),/shot-office/)
   await button(page.locator('.pins'),'shell')
   await page.fill('#typed','blame dns')
   await page.press('#typed','Enter')
@@ -115,7 +122,7 @@ test('both original trailers play, seek, load captions and stop when minimized',
   assert.equal(await page.locator('video').count(),0)
   await page.locator('.watch').click()
   const pane=page.locator('.pane.trailer')
-  for(const [file,duration,cues] of [['launch',26,10],['bench',452/24,8]]){
+  for(const [file,duration,cues] of [['launch',1000/30,9],['bench',874/30,8]]){
     if(file==='bench')await button(pane,'trailer bench')
     const video=pane.locator('video')
     const play=await video.evaluate(async v=>{

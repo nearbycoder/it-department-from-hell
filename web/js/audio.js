@@ -20,10 +20,11 @@ export class Foley {
     this.active = true
     this.fanLevel = levels.fans
   }
-  async start(){
+  /** The trailers bring a context of their own, one that writes to a file. */
+  async start(given){
     if(!globalThis.AudioContext)return
     if(this.ctx){if(this.ctx.state==='suspended')await this.ctx.resume().catch(()=>{});return}
-    const ctx=this.ctx=new AudioContext({latencyHint:'interactive'})
+    const ctx=this.ctx=given??new AudioContext({latencyHint:'interactive'})
     this.gain=ctx.createGain()
     this.gain.gain.value=this.level
     // Nothing in here may hurt: whatever piles up is held below full scale.
@@ -51,7 +52,7 @@ export class Foley {
     this.level=muted?0:d.volume/100
     this.mode=d.mode
     if(this.gain)this.gain.gain.setTargetAtTime(this.level,this.ctx.currentTime,.04)
-    const level=this.fanLevel=d.station===3?.63:d.mode===11?.58:d.station===1&&!d.pcOn?.09:.2
+    const level=this.fanLevel=d.station===3?.63:d.mode===11?.34:d.station===1&&!d.pcOn?.09:.2
     if(this.fan)this.fan.gain.setTargetAtTime(level,this.ctx.currentTime,.35)
   }
   /** A small carpeted office with a hard ceiling, for everything that happens in it to sound in. */
@@ -121,7 +122,7 @@ export class Foley {
     }else gain.connect(this.gain)
     if(this.room&&!loop){const send=this.ctx.createGain();send.gain.value=.22;gain.connect(send).connect(this.room)}
     node.connect(gain)
-    node.start()
+    node.start(ctx.currentTime)
     return gain
   }
   event(d,pan=0){
@@ -165,7 +166,7 @@ export class Foley {
     const n=this.ctx.createBufferSource()
     n.buffer=buffer;n.playbackRate.value=rate
     n.connect(this.spot(at,level))
-    n.start(0,0,length||undefined)
+    n.start(this.ctx.currentTime,0,length||undefined)
   }
   hiss(at,level,from,to,time,q=1.4,shape='bandpass',when=0){
     const ctx=this.ctx,t=ctx.currentTime+when

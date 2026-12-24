@@ -156,9 +156,12 @@ body.portal{--nav:74px;--taskbar-size:47px;--gutter:clamp(28px,5.4vw,120px);heig
 .console input{flex:1;color:white;background:transparent;outline:0;border:0;width:0;font:16px var(--mono)}
 .build,.room{--width:min(1150px,90vw)}
 .trailer{--width:min(1050px,90vw)}
+.evidence{--width:min(880px,88vw)}
+.evidence .photo{max-height:calc(100svh - var(--taskbar-size) - var(--nav) - 300px);object-fit:contain}
 .pane:is(.room,.build,.trailer) .pane-body{padding:11px;margin-top:3px;gap:10px}
 .demo-note{padding:1px 4px}
 .demo-note small{color:#176446}
+.photo{display:block;width:100%;height:auto;outline:1px solid #0008}
 .pane iframe,.pane video{display:block;width:100%;background:#101013;aspect-ratio:16/9;max-height:calc(100svh - var(--taskbar-size) - var(--nav) - 200px);border:none;outline:1px solid #333}
 .pane iframe{aspect-ratio:16/10}
 .trailer video{max-height:calc(100svh - var(--taskbar-size) - var(--nav) - 170px)}
@@ -295,7 +298,7 @@ body.portal{--nav:74px;--taskbar-size:47px;--gutter:clamp(28px,5.4vw,120px);heig
   .pane{top:47svh;left:50vw;max-height:calc(100svh - 56px)}
   .pane.maximized{top:5px!important;height:calc(100svh - var(--taskbar-size) - 12px)}
   .pane iframe,.pane video{max-height:none}
-  .pane.trailer{--width:min(87vw,540px)}
+  .pane:is(.trailer,.evidence){--width:min(87vw,540px)}
   .pane.trailer video{max-height:calc(100svh - 170px)}
   .pane.build,.pane.room{--width:99vw}
   .pane iframe{height:calc(100svh - 98px)}

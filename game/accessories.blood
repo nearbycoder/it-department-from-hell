@@ -90,7 +90,7 @@ fn Scene.accessories(mut room: Scene, mut w: bxr.World) {
             room.bind(w, duck, Binding.Position, if j==0 { 3 } else { 4 })
         } else if j == 1 {
             let bush = k.group(mut w, d, v(0.675, 0.008, -0.858))
-            room.plant(mut w, bush, ZERO, 1.46)
+            room.plant(mut w, bush, ZERO, 0.92)
             room.mark(161, bush, v(0.295, 0.414, 0.283), true, v(0.0, 0.207, 0.0))
             room.bind(w, bush, Binding.Position, 5)
         } else if j == 2 {

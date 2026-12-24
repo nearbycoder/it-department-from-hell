@@ -380,7 +380,8 @@ function trouble(){
   for(const i of [4,5,6])grain(i,130+i*29,(x,y,n,o)=>{
     const v=(1-y)/2,sway=(n-.5)*1.25*v+Math.sin(v*5+i*2)*.13*v,w=.60*Math.pow(Math.max(0,1-v),.72)*Math.min(1,v*5+.10)
     const k=Math.max(0,1-Math.abs(x-sway)/Math.max(.001,w))*Math.min(1,(1-v)*2.2)*(.62+n*.75),h=Math.min(1,k*1.25)
-    o[0]=255;o[1]=255*Math.min(1,.17+h*.92);o[2]=255*Math.max(0,h*1.5-.72);o[3]=255*Math.min(1,k*1.9)
+    o[0]=255;o[1]=255*Math.min(1,.17+h*.92);o[2]=255*Math.max(0,h*1.5-.72);// Nothing may still be burning where the picture ends.
+    o[3]=255*Math.min(1,k*1.9)*Math.min(1,v*3.4)*Math.min(1,(1-v)*7)*Math.min(1,(1-Math.abs(x))*6)
   })
   cell(7,()=>{const g=c.createRadialGradient(128,128,2,128,128,120);g.addColorStop(0,'#fff');g.addColorStop(.22,'rgba(255,255,255,.95)');g.addColorStop(.42,'rgba(255,255,255,.28)');g.addColorStop(1,'rgba(255,255,255,0)');rect(c,0,0,S,S,g)})
   const box=(x,y,w,h,r,color)=>{c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}

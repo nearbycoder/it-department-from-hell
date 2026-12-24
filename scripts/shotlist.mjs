@@ -1,48 +1,63 @@
-// Frame counts are at 24 Hz. Camera keys are [eye XYZ, target XYZ, vertical FOV] in metres.
-const board=[-.179,1.261,.257,-.163,1.13,-.562,.708]
-const fan=[.16,1.21,.228,-.01,1.116,-.534,.696]
-export const cuts={
-  launch:[
-    ['day',60,[-.716,1.314,.742,-.388,1.189,-.563,.766],[-.419,1.291,.436,-.317,1.151,-.562,.708]],
-    ['mouse',66,[-.315,1.206,.338,.047,.962,-.419,.803],[-.115,1.232,.496,.118,1.031,-.433,.738]],
-    ['easy',28],
-    ['fit',58,[-.341,1.33,.361,-.149,1.116,-.532,.88],[-.143,1.189,.222,-.16,1.116,-.532,.826]],
-    ['trace',54,[.244,1.256,.369,.035,1.075,-.476,.764],[-.071,1.243,.249,.055,1.048,-.46,.79]],
-    ['blades',58,[-.312,1.336,.369,-.107,1.093,-.432,.814],[-.065,1.15,.261,-.102,1.085,-.434,.82]],
-    ['friday',64,[.411,1.337,.402,.247,1.143,-.515,.635],[.173,1.207,.274,.214,1.161,-.488,.612]],
-    ['copies',75,[-.155,1.342,.66,.278,1.112,-.39,.79],[.033,1.28,.451,.257,1.066,-.363,.814]],
-    ['spirit',69,[.061,1.326,.674,-.048,1.085,-.338,.817],[-.118,1.208,.143,-.077,1.158,-.338,.635]],
-    ['title',92]
-  ],
-  bench:[
-    ['late',57,[-.339,1.11,.006,-.032,.794,-.267,.745],[.065,1.078,-.009,.003,.811,-.256,.693]],
-    ['board',55,[-.399,1.339,.292,-.208,1.242,-.538,.817],board],
-    ['silicon',60,board,[-.055,1.202,.13,-.154,1.164,-.535,.707]],
-    ['video',50,[-.044,1.16,.15,-.151,1.092,-.524,.657],[-.302,1.122,.106,-.207,1.069,-.51,.729]],
-    ['supply',46,[-.181,1.143,.232,-.171,1.007,-.521,.671],[-.1,1.121,.204,-.124,.992,-.527,.653]],
-    ['cooler',54,[.272,1.244,.505,.184,1.113,-.533,.87],[-.089,1.266,.363,-.117,1.104,-.55,.732]],
-    ['leads',56,[-.219,1.068,.003,.006,.891,-.439,.695],[.133,1.034,.079,.036,.919,-.435,.647]],
-    ['boot',74,fan,[-.272,1.243,.414,-.115,1.087,-.558,.714]]
-  ]
+// Thirty frames a second. `eye` is where the camera goes: [eye XYZ, target XYZ] in metres, from and to.
+// `play` is what the hands do. It runs in the page, see reel.mjs.
+export const films=({sim,d,r,pause,put,story,who,trouble,patch,bench,swat,douse,thump,home})=>{
+  const desk=[0,1.27,.10,0,1.04,-.62],near=[.02,1.24,.02,.02,1.02,-.62]
+  const start=(type,person,seed=623)=>()=>sim.start(0,seed,story(type,person))
+  const fit=(...ids)=>async()=>{await pause(60);for(const i of ids)await put(i>3&&i!==5?0:1,50+i,60+i)}
+  const part=(name,words,parts,before,eye,frames)=>({name,words,frames,set:()=>{bench(...before);if(parts[0]===6)sim.send('paste')},eye,play:fit(...parts)})
+  const over=[[.02,1.30,-.06,-.02,1.05,-.60],[-.03,1.25,-.12,-.06,1.06,-.58]]
+  return {
+    launch:[
+      {name:'floor',frames:112,from:14,words:['1,402 EMPLOYEES.','ONE I.T. DEPARTMENT.'],gap:40,set:start('mouse',who('Karen')),lead:260,
+        eye:[[1.25,1.60,1.05,-.30,1.16,-1.1],[.30,1.44,.42,-.62,1.24,-1.30]]},
+      {name:'call',frames:128,words:'ANSWER THE PHONE.',set:start('mouse',who('Karen')),lead:200,eye:[[.18,1.30,.0,.42,.92,-.52],[.10,1.32,.02,-.50,1.24,-1.25]],
+        play:async()=>{
+          await pause(150)
+          const i=r.target(315)[0]<0?0:1
+          await r.grab(i,315)
+          const h=Array.from(sim.x.input.slice(8,11))
+          await r.carry(i,[h[0]+(i?.13:-.13),h[1]-.05,h[2]-.05],{done:()=>d.onCall===1,pause:60})
+        }},
+      {name:'plug',frames:84,words:'PLUG IT IN.',set:()=>sim.start(0,623,story('mouse',who('Gary'))),eye:[[.10,1.30,-.02,.06,.88,-.44],[.06,1.20,-.10,.04,.90,-.48]],
+        play:async()=>{await pause(120);await put(1,182,2)}},
+      {name:'build',frames:112,words:'REBUILD IT.',set:()=>bench(0,1),eye:over,play:fit(2,3)},
+      {name:'thump',frames:80,words:'PERCUSSIVE MAINTENANCE.',set:start('ram',who('Hank')),eye:[[-.10,1.40,.22,.02,1.10,-.62],[-.08,1.36,.16,.02,1.10,-.62]],
+        play:async()=>{await pause(420);await thump(2)}},
+      {name:'fire',frames:158,words:'PUT IT OUT.',calm:false,set:()=>{sim.start(0,623,story('mouse',who('Wendy')));trouble('heatwave',5)},lead:150,tilt:.12,
+        eye:[[.16,1.42,.34,-.10,1.06,-.70],[.06,1.36,.20,-.04,1.12,-.70]],
+        play:async()=>{await pause(80);await r.grab(0,361);await douse(5200)}},
+      {name:'swarm',frames:132,words:'SOMEBODY HIT “REPLY ALL.”',calm:false,set:()=>{sim.start(0,623,story('mouse',who('Pam')));trouble('reply',30)},lead:150,
+        eye:[[0,1.32,.18,0,1.20,-.70],[0,1.30,.12,0,1.20,-.70]],play:async()=>swat(4600)},
+      {name:'dark',frames:66,calm:false,set:()=>{sim.start(0,623,story('mouse',who('Chip')));trouble('out',12)},lead:150,
+        eye:[[.35,1.42,.50,-.10,1.18,-.90],[.15,1.36,.34,-.15,1.20,-.95]]},
+      {name:'title',frames:128,card:true,dark:.60,to:14,calm:false,set:()=>{sim.start(0,623,story('mouse',who('Chip')));trouble('heatwave',25)},lead:150,
+        eye:[[.0,1.34,.36,.0,1.24,-.70],[0,1.30,.22,0,1.24,-.70]]}
+    ],
+    // The wallpaper of the help desk. The title goes on its left.
+    cover:[
+      {name:'cover',frames:40,calm:false,set:()=>{sim.start(0,623,story('mouse',who('Wendy')));trouble('heatwave',30,'out')},lead:150,hands:[[-.9,.4,.6],[.9,.4,.6]],
+        eye:[[-.26,1.34,.24,-.36,1.19,-.70],[-.26,1.34,.22,-.36,1.19,-.70]]}
+    ],
+    bench:[
+      {name:'late',frames:96,from:16,words:['AFTER HOURS.','NO TICKETS. JUST PARTS.'],gap:34,set:()=>bench(),eye:[[.55,1.45,.42,-.05,1.02,-.60],[.12,1.32,.06,-.02,1.03,-.58]]},
+      part('board','MAINBOARD',[0],[],over,84),
+      part('silicon','PROCESSOR, MEMORY',[1,2],[0],over,128),
+      part('video','GRAPHICS',[3],[0,1,2],over,80),
+      part('supply','POWER, STORAGE',[4,5],[0,1,2,3],over,132),
+      part('cooler','COOLING',[6],[0,1,2,3,4,5],over,96),
+      {name:'leads',frames:138,words:'LEADS',set:()=>{bench(0,1,2,3,4,5,6);sim.send('wire',0);sim.send('wire',1)},eye:over,play:async()=>{await pause(60);for(let i=2;i<4;i++)await put(r.target(170+i)[0]<0?0:1,170+i,70+i)}},
+      {name:'boot',frames:120,to:16,words:'IT BOOTS.',set:()=>{bench(0,1,2,3,4,5,6);for(let i=0;i<4;i++)sim.send('wire',i)},eye:[over[1],[.02,1.33,.10,-.02,1.08,-.60]],
+        play:async()=>{await pause(200);await r.poke(1,41,()=>d.pcOn===1)}}
+    ]
+  }
 }
-
-// In-game Foley and the supplied original score, by frame. The quieter cut has no music.
-export const cues={
-  launch:[
-    [0,'overtime',1.14],[0,'fans',.15],[7,'power',.76],[56,'alert',.48],
-    [85,'snap',.75],[104,'plug',1.06],[127,'stamp',1],[174,'snap',1],[196,'plug',1],
-    [208,'drive',.86],[229,'plug',.81],[244,'switch',.8],[255,'snap',.82],
-    [274,'snap',.85],[284,'snap',.83],[294,'snap',.85],[304,'snap',.84],[307,'power',.79],
-    [321,'alert',.69],[338,'keys',.7],[342,'key3',.64],[346,'key2',.74],[350,'keys',.68],
-    [354,'key3',.65],[358,'key2',.68],[375,'printer',.74],[389,'alert',.55],
-    [406,'paper',.83],[421,'paper',.71],[449,'paper',.91],[471,'sparks',.94],
-    [497,'alert',.47],[531,'power',.66],[574,'stamp',1.02]
-  ],
-  bench:[
-    [0,'fans',.28],[10,'key3',.76],[18,'keys',.77],[26,'key2',.8],[34,'key3',.76],[42,'keys',.72],
-    [67,'drive',.58],[99,'snap',.76],[137,'switch',.65],[161,'plug',.78],[206,'snap',.82],
-    [240,'plug',.76],[260,'drive',.71],[271,'snap',.81],[285,'switch',.5],[312,'snap',.77],
-    [330,'plug',.74],[343,'plug',.78],[356,'plug',.75],[369,'plug',.74],[375,'fans',.37],
-    [386,'power',.66],[418,'drive',.51]
-  ]
+// The score starts when the phone is picked up, and ends on the title.
+export const music={launch:{file:'assets/audio/overtime.mp3',at:7.3,level:.8}}
+export const loudness={launch:2.1,bench:2.8}
+/** Pictures for the site, without words: shot, how far into it, and a name. */
+export const stills={
+  launch:[['floor',.80,'office'],['call',.62,'call'],['build',.52,'build'],['fire',.36,'fire'],['swarm',.13,'swarm'],['dark',.6,'dark']],
+  bench:[['boot',.9,'boot']],
+  cover:[['cover',.7,'cover']]
 }
+export const posters={launch:['fire',.36],bench:['silicon',.55]}
