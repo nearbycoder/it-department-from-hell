@@ -43,6 +43,10 @@ To change the simulation, install the [Blood](https://blood-lang.org) toolchain 
 The controller on the front edge of the desk sets the desk height, your height and how far your arms
 reach. Left-handed layouts, snap turning and stress-free shifts are in the settings.
 
+To switch hands during a call, grip the handset with your other hand before letting go. Hold it to
+either ear and return it to the cradle to hang up. With hints on, the gold brackets close and turn
+green when you can release a plug or part. Putting a network lead back in its own socket keeps the clip.
+
 ## Where things are
 
 | | |

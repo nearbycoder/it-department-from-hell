@@ -147,7 +147,8 @@ fn Game.stamp_down(mut g: Game, mut w: bxr.World, i: u64, id: u32, at: bxr.input
     let d = page.rot.conjugate().mul_vec3(face.sub(page.center))
     let over = d.x.abs() < page.half.x + 0.012 && d.z.abs() < page.half.z + 0.012
     let press = at.rot.mul_vec3(math.Vec3.Y).dot(page.rot.mul_vec3(math.Vec3.Y)) > 0.55
-    if !over || d.y.abs() > 0.042 { r.spent = 0 }
+    // Only lifting the stamp off the page arms a second impression.
+    if !over || d.y > 0.042 { r.spent = 0 }
     if r.spent != 0 || !over || !press || d.y > 0.016 || d.y < -0.05 { return }
     r.spent = id
     w.haptic(i.to_u32(), 1.0, 70.0)

@@ -39,7 +39,9 @@ fn Scene.patchboard(mut room: Scene, mut w: bxr.World) {
                 k.label(mut w, end, 45 + i, v(0.0, -0.054, 0.014), 0.047, 0.034)
                 let led = k.bulb(mut w, end, v(0.039, 0.018, 0.017), v(0.011, 0.01, 0.005), RED)
                 room.bind(w, led, Binding.LinkLed, i)
-                room.mark(90+i, end, v(0.131, 0.118, 0.136))
+                // Centre the grab on the installed plug. Keep the front of the
+                // socket behind it so a mouse can still pick the plug up.
+                room.mark(90+i, end, v(0.131, 0.118, 0.034), false, v(0.0, 0.0, 0.051))
             }
         }
         let comb = k.group(mut w, p, v(x, 0.108, 0.094))
@@ -80,7 +82,7 @@ fn cable_link(mut w: bxr.World, item: Live, s: Desk, end: math.Vec3, dragging: b
     let c = if neat { end.add(v(-delta*0.02, 0.21, 0.028)) } else { end.add(v((if end.x>0.24 { -0.069 } else { -0.28 })*wiggle, 0.39, 0.17 + lift)) }
     let a = bezier(start,b,c,end,n.to_f32() / LINKS.to_f32())
     let z = bezier(start,b,c,end,(n+1).to_f32() / LINKS.to_f32())
-    stretch(mut w, item.root, a, z, if s.source == i+1 { 0.021 } else { 0.014 })
+    stretch(mut w, item.root, a, z, if dragging || s.source == i+1 { 0.021 } else { 0.014 })
     let color = if s.broken == i + 1 && s.traced == 1 && n > 11 && n < 15 { BLACK } else { spectrum(i) }
     w.set_color(item.root, tint(color))
 }

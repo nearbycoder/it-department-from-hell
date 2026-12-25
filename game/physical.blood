@@ -228,9 +228,36 @@ fn Game.take(mut g: Game, mut w: bxr.World, i: u64, index: u64, far: bool) {
     g.reach[i] = Reach { last: palm.pinch, twist: palm.rot, wait: 0.2, buttons: g.reach[i].buttons, menu: g.reach[i].menu, near: true }
     g.desk.held = id
     g.idle = 0.0
-    if between(id, 140, 144) && g.desk.source != id - 139 { g.desk.act(ACT_SOURCE, id - 140) }
     g.desk.hear(if id == HANDSET { CUE_PICKUP } else { CUE_LIFT })
     w.haptic(i.to_u32(), 0.35, 24.0)
+}
+
+/// An overlapping grip takes the item before either hand processes a release.
+/// Keep the original home and tool contact. Taking it off the desk again would
+/// lose both, and dropping the handset in between would end the call.
+fn Game.pass_to(mut g: Game, mut w: bxr.World, i: u64, a: bxr.interact.Actor) -> bool {
+    let other = 1 - i
+    let lift = g.lifts[other]
+    let palm = g.hands.palms[i]
+    if lift.id == 0 || g.lifts[i].id != 0 || !a.active || !palm.live || g.loco.busy[i] { return false }
+    if !a.select.down && !a.grab.down { return false }
+    // Closing a real pinch moves the fingertips. Give it the same allowance
+    // as a pickup from the desk, while a controller must touch the object.
+    if g.scene.spot(w, lift.index).gap(palm.pinch) > (if palm.bare { 0.062 } else { 0.022 }) { return false }
+    let now = posing(w, g.scene.handles[lift.index].root)
+    let hand = bxr.input.Pose { pos: palm.pinch, rot: palm.rot }
+    lift.hold = grip_of(lift.id, i) ?? hand.relative(now)
+    lift.initial = now
+    lift.direct = true
+    lift.age = 0.0
+    g.lifts[i] = lift
+    g.lifts[other] = Lift {}
+    g.reach[i] = Reach { spent: g.reach[other].spent, last: now.point(tip_of(lift.id)), twist: palm.rot,
+        wait: 0.2, buttons: g.reach[i].buttons, menu: g.reach[i].menu, near: true }
+    g.reach[other].wait = 0.25
+    g.idle = 0.0
+    w.haptic(i.to_u32(), 0.35, 24.0)
+    true
 }
 
 fn Game.home(mut g: Game, mut w: bxr.World, index: u64, id: u32, at: math.Vec3, turn: math.Quat, scale: math.Vec3) {
@@ -272,6 +299,8 @@ fn Game.deliver(mut g: Game, mut w: bxr.World, i: u64, to: u32) {
     let at = w.world_pos(g.scene.handles[lift.index].root)
     g.home(mut w, lift.index, lift.id, lift.home, lift.turn, lift.scale)
     g.reach[i].wait = 0.3
+    // Putting a lead back where it was leaves its route, clip and repair count alone.
+    if between(lift.id, 140, 144) && to == 89 + g.desk.plugs[(lift.id - 140).to_u64()] { return }
     w.haptic(i.to_u32(), 0.55, 18.0)
     g.mess.echo[i] = Echo { wait: 0.075, hand: i.to_u32(), strength: 1.0 }
     let id = lift.id
@@ -286,6 +315,13 @@ fn Game.deliver(mut g: Game, mut w: bxr.World, i: u64, to: u32) {
     g.desk.hear(CUE_CLICK)
     g.desk.drop_target(id, Target { id: to }, at, true)
     if g.desk.revision == before { return }
+    if (between(id, 170, 173) && (g.desk.wires & bit(id - 170)) == 0)
+        || (between(id, 50, 56) && g.desk.installed[(id - 50).to_u64()] == 0)
+        || (between(id, 150, 153) && g.desk.rackOn != 0) {
+        g.desk.hear(CUE_BUZZ)
+        g.mess.echo[i] = Echo {}
+        return
+    }
     let j = g.scene.find(w, g.desk, to) ?? return
     let spot = g.scene.spot(w, j)
     g.mess.dust(mut w, spot.center.add(v(0.0, 0.0, 0.02)), 4, 0.035)
@@ -448,7 +484,7 @@ fn Game.bring(mut g: Game, mut w: bxr.World, i: u64, a: bxr.interact.Actor, f: b
             return
         }
         let pull = std.f32.min(0.82, (1.0 - near) * 1.5)
-        at.pos = at.pos.add(socket.center.sub(center).scale(pull * pull))
+        if g.desk.snap != 0 { at.pos = at.pos.add(socket.center.sub(center).scale(pull * pull)) }
         let notch = ((1.0 - near) * 8.0).to_u32()
         if g.reach[i].poke != to { g.reach[i].poke = to; g.reach[i].notch = 0; w.haptic(i.to_u32(), 0.22, 16.0) }
         else if notch > g.reach[i].notch {
@@ -564,6 +600,9 @@ fn Game.refuse(mut g: Game, mut w: bxr.World, i: u64) {
 fn Game.vr_hands(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, moved: bool) {
     let actors = bxr.interact.actors(g.tracker, f)
     g.desk.hovering = 0
+    if !moved && !f.menu_open {
+        for i in 0..2u64 { if g.pass_to(mut w, i, actors[i]) { break } }
+    }
     for i in 0..2u64 {
         let a = actors[i]
         let palm = g.hands.palms[i]

@@ -69,22 +69,23 @@ for(const device of ['3','3s','android'])test('WebXR session • '+device,async 
     // The desk is still on its way up to meet whoever put the headset on.
     await page.waitForTimeout(1600)
     // From the office to the emulated room.
-    await page.evaluate(at=>{
+    await page.evaluate(({first,stride})=>{
       // Pinned by the wrist, then corrected until the space between finger and thumb is on the thing.
-      window.moveHand=async id=>{
-        let pin=robot.target(id).map((n,i)=>n-robot.rig().at[i])
+      window.moveHand=async (id,side='right')=>{
+        const at=first+(side==='right'?stride:0),target=()=>Array.isArray(id)?id:robot.target(id)
+        let pin=target().map((n,i)=>n-robot.rig().at[i])
         for(let k=0;k<14;k++){
-          headset.hands.right.setPin({anchor:'grasp',target:pin,wristRotation:[0,0,0,1]})
+          headset.hands[side].setPin({anchor:'grasp',target:pin,wristRotation:[0,0,0,1]})
           await robot.frame();await robot.frame()
-          const x=shift.sim.x.input,rig=robot.rig().at,goal=robot.target(id)
-          // Once something is held, it is the thing that has to get there.
-          const mine=shift.d.held?robot.target(shift.d.held):goal.map((n,i)=>rig[i]+(x[at+4*8+i]+x[at+9*8+i])/2)
+          const x=shift.sim.x.input,rig=robot.rig().at,goal=target()
+          // When reaching for the other hand's item, bring the fingertips to it.
+          const mine=shift.d.held&&shift.d.held!==id?robot.target(shift.d.held):goal.map((n,i)=>rig[i]+(x[at+4*8+i]+x[at+9*8+i])/2)
           if(id===2&&!shift.d.held)return
           pin=pin.map((n,i)=>n+goal[i]-mine[i])
         }
       }
       return moveHand(182)
-    },abi.IN_HANDS+abi.HAND_STRIDE+abi.HAND_JOINTS)
+    },{first:abi.IN_HANDS+abi.HAND_JOINTS,stride:abi.HAND_STRIDE})
     await page.waitForFunction(()=>shift.d.hovering===182,null,{timeout:3500})
     await page.evaluate(()=>headset.hands.right.updatePinchValue(1))
     await page.waitForFunction(()=>shift.d.held===182,null,{timeout:3500})
@@ -93,6 +94,21 @@ for(const device of ['3','3s','android'])test('WebXR session • '+device,async 
     await page.evaluate(()=>headset.hands.right.updatePinchValue(0))
     await page.waitForFunction(()=>!shift.d.held,null,{timeout:3500})
     assert.deepEqual(await page.evaluate(()=>[shift.d.device,shift.d.message]),[2047,1])
+    const call=await page.evaluate(async head=>{
+      const pinch=async(side,value)=>{headset.hands[side].updatePinchValue(value);await robot.frame();await robot.frame();await robot.frame()}
+      await moveHand(315,'left')
+      await pinch('left',1)
+      const [x,y,z]=shift.sim.x.input.slice(head,head+3)
+      await moveHand([x-.125,y-.044,z-.051],'left')
+      await moveHand(315)
+      await pinch('right',1)
+      await pinch('left',0)
+      const passed=[shift.d.held,shift.d.onCall,shift.d.chat]
+      await moveHand(316)
+      await pinch('right',0)
+      return [passed,shift.d.held,shift.d.onCall]
+    },abi.IN_HEAD)
+    assert.deepEqual(call,[[315,1,1],0,0])
   }
   await page.evaluate(()=>shift.rt.xr.end())
   await page.waitForFunction(()=>!shift.xr&&shift.sim.x.input[2]!==undefined)

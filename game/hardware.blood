@@ -3,6 +3,8 @@ namespace hell
 
 fn Desk.free_build(s: Desk) -> bool { s.mode == MODE_SANDBOX || s.mode == MODE_ASMR }
 fn Desk.workshop(s: Desk) -> bool { s.free_build() || s.mode == MODE_PC }
+/// ATX, CPU, GPU and SATA leads, in socket order.
+const POWER_PART: [u32; 4] = [0, 1, 3, 5]
 fn Desk.unlocked(s: Desk) -> u32 {
     if s.workshop() { return 4 }
     std.num.min(4, 1 + (s.rank + 1) / 2 + s.has_perk(1) * 2)
@@ -214,8 +216,7 @@ fn Desk.hardware(mut s: Desk, action: u32, a: u32, b: u32) {
         s.say(18, 2)
     } else if action == ACT_WIRE && a < 4 {
         if b != 0 && b != a + 1 { s.say(113, 1); return }
-        let device: [u32; 4] = [0, 1, 3, 5]
-        if s.installed[4] == 0 || s.installed[device[a.to_u64()].to_u64()] == 0 { s.say(127, 1); return }
+        if s.installed[4] == 0 || s.installed[POWER_PART[a.to_u64()].to_u64()] == 0 { s.say(127, 1); return }
         s.wires ^= bit(a)
         s.say(if (s.wires & bit(a)) != 0 { 20 } else { 21 }, 3)
     }

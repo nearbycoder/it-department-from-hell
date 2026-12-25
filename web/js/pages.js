@@ -1,13 +1,13 @@
 // Everything printed, stamped or written on in a headset: tickets, floppies, Bill's cards,
 // the change deck and the wristwatch. Drawn at reading size for arm's length.
 import {surface,mark} from './canvas.js'
-import {incident,addresses,playbook,guidance,money,bit,serviceReady,free,countdown} from './cases.js'
+import {incident,addresses,playbook,guidance,money,bit,serviceReady,free,countdown,pinNames} from './cases.js'
 import {lab,labHint} from './lab.js'
 import {staff} from '../content/people.mjs'
 import {problems,stations} from '../content/problems.mjs'
 import {stories} from '../content/stories.mjs'
 import {messages} from '../content/contract.mjs'
-import {modes,ranks} from '../content/catalog.mjs'
+import {modes,ranks,kinds,looms} from '../content/catalog.mjs'
 import {responses} from '../content/responses.mjs'
 import {disasters} from '../content/people.mjs'
 import {preferences,followup,styles} from '../content/calls.mjs'
@@ -221,11 +221,27 @@ function words(d,{feedback='',bare=false}={}){
     if(d.verified)return {who:p.name,role:p.role,caller:d.caller,body:'“'+(d.understood?preferences[d.caller][2]:d.explained?preferences[d.caller][3]:(d.calls[d.caller]>=2?followup[d.style]:preferences[d.caller][1]))+'”',
       task:d.understood?'Hang up and send the ticket.':'Phone buttons: '+styles.map((s,i)=>(i+1)+' '+s).join('   ')}
     const said=d.message===69?p.kind:d.message===70?p.snark:p.talk
-    return {who:p.name,role:p.role,caller:d.caller,body:'“'+said+'”',task:lesson?'Listen, then hang up.':d.complication===2?'They’re upset. Press the heart on the phone.':'Buttons:  ♥ calm them down   ! be rude   ? ask again'}
+    return {who:p.name,role:p.role,caller:d.caller,body:'“'+said+'”',task:lesson?'Set the handset on the cradle and let go.':d.complication===2?'They’re upset. Press the heart on the phone.':'♥ Calm them down    ! Be rude    ? Ask again',aside:lesson?'':d.held===315?'Grab it with your other hand to switch ears. Release to hang up.':''}
   }
   if(lesson){
     const wrong=feedback===messages[156]||d.message===75&&feedback
     return {who:lesson[0],role:d.lesson<hired?d.lesson+' of '+(hired-1):'',body:lesson[1],task:lesson[2]===''?'':(bare&&lesson[4]&&!lesson[3]?lesson[4]:lesson[2]),aside:bare?(lesson[3]?lesson[4]:''):lesson[3],progress:d.lesson/(hired-1),wrong}
+  }
+  if(!d.stage&&!d.disasters){
+    if(d.held===315)return {who:'Bill',role:'',body:'The red bit goes to either ear.',task:'Hold it there to take the call.'}
+    if(d.advice===310&&(d.held===312||d.held===314)&&!d.verified&&!d.mark)
+      return {who:'Bill',role:'',body:d.held===312?'Press FIXED flat on the ticket.':'Press MANAGER flat on the ticket.',task:'Lift the stamp after each signature.'}
+    if(d.advice===2&&d.held===182)return {who:'Bill',role:'',body:'Push the little receiver into the empty USB port.',task:'Let go when the brackets close.'}
+    if(d.station===1&&(d.held>=50&&d.held<=56||d.held>=170&&d.held<=173)){
+      const n=d.advice
+      if(n>=50&&n<=56)return {who:'Bill',role:'',body:'That needs a '+kinds[n-50]+' first.',task:'Set this down and fit the marked part.'}
+      if(n===37)return {who:'Bill',role:'',body:'Save the cooler for a moment.',task:'Apply paste to the CPU first.'}
+      if(n>=60&&n<=66||n>=70&&n<=73)return {who:'Bill',role:'',body:'Seat the '+(n<70?kinds[n-60]:looms[n-70]+' lead')+' in the marked socket.',task:'Let go when the brackets close.'}
+    }
+    if(d.advice>=90&&d.advice<=94&&d.held>=140&&d.held<=144)
+      return {who:'Bill',role:'',body:'Lead '+(d.held-139)+' goes to socket '+pinNames[d.advice-90]+'.',task:'Let go when the brackets close.'}
+    if(d.advice===311&&d.held===310)return {who:'Bill',role:'',body:'Drop the ticket into the brass tube.',task:''}
+    if(d.verified&&d.advice===310)return {who:'Bill',role:'',body:'Repair verified. Pick up the ticket.',task:'Send it up the brass tube.'}
   }
   if(feedback)return {who:'Bill',role:'',body:feedback,task:''}
   if(d.disasters&&!d.chill){

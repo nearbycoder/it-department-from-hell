@@ -163,10 +163,11 @@ fn Desk.drop_target(mut s: Desk, source: u32, target: Target, pos: math.Vec3, dr
             return
         }
         if source>=140 && source<=144 {
+            if to==89+s.plugs[(source-140).to_u64()] { return }
+            if !between(to,90,94) && to!=107 { s.say(113,1); return }
             if s.source!=source-139 { s.act(ACT_SOURCE,source-140) }
-            if to>=90 && to<=94 { s.act(ACT_PORT,to-90) }
-            else if to==107 { s.act(ACT_REPLACE) }
-            else { s.act(ACT_SOURCE,source-140) }
+            if to==107 { s.act(ACT_REPLACE) }
+            else { s.act(ACT_PORT,to-90) }
             return
         }
         if source==35 && (to==42 || to==43) { s.act(ACT_TOOL,1); s.act(ACT_SCREW,to-42); return }

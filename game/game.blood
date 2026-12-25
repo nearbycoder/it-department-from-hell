@@ -236,6 +236,12 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     g.havoc(mut w,f)
     if f.view_count>0 {
         g.inputs(mut w,f)
-        g.scene.point_to(mut w,g.desk,f)
+        let aligned = false
+        if f.mode == bxr.abi.MODE_VR && g.desk.advice != 0 {
+            for i in 0..2u64 {
+                if g.lifts[i].id != 0 && g.reach[i].poke == g.desk.advice { aligned = true }
+            }
+        }
+        g.scene.point_to(mut w,g.desk,f,aligned)
     }
 }

@@ -75,7 +75,7 @@ fn Scene.present(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
             } else if kind == Binding.Cable {
                 let end = cable_tip(s,n/LINKS).add(v(0.0,0.0,0.047))
                 cable_link(mut w,item,s,end,false)
-            } else if kind == Binding.Plug {
+            } else if kind == Binding.Plug && s.held != 140+n {
                 w.set_pos(e,cable_tip(s,n))
             } else if kind == Binding.LinkLed {
                 let success = s.plugs[n.to_u64()] == s.route[n.to_u64()] && s.broken != n+1

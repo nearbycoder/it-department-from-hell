@@ -40,7 +40,7 @@ struct Scene {
     table: bxr.Entity
     work: bxr.Entity
     pad: bxr.Entity
-    indicator: bxr.Entity
+    indicator: Guide
     zones: [bxr.Entity; 3] = [NONE; 3]
     stations: [bxr.Entity; 6] = [NONE; 6]
     keycaps: [bxr.Entity; 94] = [NONE; 94]

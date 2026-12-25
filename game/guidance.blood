@@ -80,25 +80,37 @@ fn Desk.guide_target(s: Desk) -> u32 {
     0
 }
 
-fn Kit.guide(k: Kit, mut w: bxr.World) -> bxr.Entity {
+struct Guide {
+    frame: bxr.Entity
+    corners: [bxr.Entity; 8] = [NONE; 8]
+    aligned: bool = false
+}
+
+fn Kit.guide(k: Kit, mut w: bxr.World) -> Guide {
     let e = k.group(mut w, NONE, ZERO)
+    let guide = Guide { frame: e }
     for i in 0..4u64 {
         let right = if i%2==0 { 1.0 } else { -1.0 }
         let up = if i<2 { 1.0 } else { -1.0 }
         for j in 0..2u64 {
             let dx: f32 = if j==0 { 0.085 } else { 0.0 }
             let dy = 0.085 - dx
-            k.light(mut w,e,v(right*(0.5-dx),up*(0.5-dy),0.0),v(0.017+dx*2.0,0.017+dy*2.0,0.010),0xf0b64c)
+            guide.corners[i*2+j] = k.bulb(mut w,e,v(right*(0.5-dx),up*(0.5-dy),0.0),v(0.017+dx*2.0,0.017+dy*2.0,0.010),0xf0b64c)
         }
     }
     w.set_shown(e,false)
-    e
+    guide
 }
 
-fn Scene.point_to(r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
+fn Scene.point_to(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame, aligned: bool) {
     let vr = f.mode==bxr.abi.MODE_VR
     let id = if !vr { s.guide_target() } else if (s.showHint==1 || s.schooled()) && !r.props.roam { s.advice } else { 0 }
-    let e = r.indicator
+    let e = r.indicator.frame
+    // The same release window drives the glove's clicks and the closing brackets.
+    if aligned != r.indicator.aligned {
+        r.indicator.aligned = aligned
+        for corner in r.indicator.corners { w.set_color(corner, tint(if aligned { GREEN } else { 0xf0b64c })) }
+    }
     if id != 0 {
         for h in r.handles {
             if h.id != id || !visible(w,h.root) || !enabled(s,h.id) { continue }
@@ -111,7 +123,7 @@ fn Scene.point_to(r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
             let tray = id>=50 && id<=56
             let width = if tray { 0.171 } else if id>=35 && id<=38 { 0.067 } else { base }
             let height = if tray { 0.067 } else if id>=70 && id<74 { 0.041 } else { base }
-            let pulse = if s.comfort==0 { 1.0+0.046*std.f32.sin(r.phase*4.5) } else { 1.0 }
+            let pulse = if aligned { 0.78 } else if s.comfort==0 { 1.0+0.046*std.f32.sin(r.phase*4.5) } else { 1.0 }
             w.set_pos(e,center.add(toward.normalize_or_zero().scale(front)))
             w.set_rot(e,f.head.rot)
             w.set_scale(e,v(width,height,base).scale(pulse))

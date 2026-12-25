@@ -116,6 +116,25 @@ fn Desk.permits(s: Desk, id: u32) -> bool {
 fn Desk.coach(s: Desk) -> (u32, u32) {
     if s.schooled() { return s.homework() }
     if s.stage != 0 { return (SLIP, TUBE) }
+    // Finish guiding the part in hand even if another department is ringing.
+    if s.station == 1 && s.glass == 0 && s.pcOn == 0 {
+        if between(s.held, 50, 56) && s.installed[(s.held - 50).to_u64()] == 0 {
+            if s.held != 50 && s.installed[0] == 0 { return (50, 60) }
+            if s.held == 56 && s.installed[1] == 0 { return (51, 61) }
+            if s.held == 56 && s.paste == 0 { return (37, 61) }
+            return (s.held, s.held + 10)
+        }
+        if between(s.held, 170, 173) {
+            let part = POWER_PART[(s.held - 170).to_u64()]
+            if s.installed[part.to_u64()] == 0 { return (50 + part, 60 + part) }
+            return (s.held, s.held - 100)
+        }
+    }
+    if between(s.held, 180, 182) { return s.pairing(s.held) }
+    if between(s.held, 140, 144) && s.traced != 0 {
+        if s.broken == s.held - 139 { return (s.held, 107) }
+        return s.pairing(s.held)
+    }
     if s.free_build() { return s.pairing(s.guide_target()) }
     if s.disasters != 0 && s.chill == 0 { return (PANIC, 0) }
     if s.ringing() { return (HANDSET, 0) }
@@ -132,7 +151,10 @@ fn Desk.coach(s: Desk) -> (u32, u32) {
         }
         return (FLOPPY + s.correct(), DRIVE)
     }
-    if s.scanned == 0 { return (36, if room == 0 { 9 } else if room == 1 { 44 } else if room == 2 { 92 } else if room == 3 { 111 } else { 130 }) }
+    if s.scanned == 0 {
+        if room == 1 { return (36, if s.glass == 1 { 44 } else { 60 }) }
+        return (36, if room == 0 { 9 } else if room == 2 { 92 } else if room == 3 { 111 } else { 130 })
+    }
     let t = s
     t.showHint = 1
     s.pairing(t.guide_target())
@@ -195,7 +217,10 @@ fn Desk.pairing(s: Desk, id: u32) -> (u32, u32) {
     if between(id, 140, 144) { return (id, 89 + s.route[(id - 140).to_u64()]) }
     if between(id, 80, 84) && s.broken == id - 79 { return (id + 60, 107) }
     if id == 107 { return (139 + s.broken, 107) }
-    if between(id, 90, 94) && s.source != 0 { return (139 + s.source, id) }
+    if between(id, 90, 94) {
+        if between(s.held, 140, 144) { return (s.held, id) }
+        if s.source != 0 { return (139 + s.source, id) }
+    }
     if between(id, 150, 153) { for i in 0..4u64 { if s.plan[i] == id - 149 && (s.bays[i] != s.plan[i] || s.badBay == i.to_u32() + 1) { return (id, 110 + i.to_u32()) } } }
     if between(id, 110, 113) { return (149 + s.plan[(id - 110).to_u64()], id) }
     if id == 36 { return (36, 130) }

@@ -190,12 +190,13 @@ export class Workplace{
     const fuss=d.pests*16+d.flames*2+(d.held===361?1:0)
     if(d.flames&&gl.office?.mood)this.firelight(gl.office.mood,d)
     else if(this.lit){this.lit=false;this.mood(d)}
-    if(this.paintRevision!==d.revision||this.paintSecond!==d.elapsed||this.xr&&(game.feedback!==this.said||d.advice!==this.advised||d.onCall!==this.calling||bare!==this.bare||fuss!==this.fuss)){
+    if(this.paintRevision!==d.revision||this.paintSecond!==d.elapsed||this.xr&&(game.feedback!==this.said||d.advice!==this.advised||d.onCall!==this.calling||d.held!==this.held||bare!==this.bare||fuss!==this.fuss)){
       this.paintRevision=d.revision
       this.paintSecond=d.elapsed
       this.said=game.feedback
       this.advised=d.advice
       this.calling=d.onCall
+      this.held=d.held
       this.fuss=fuss
       this.bare=bare
       this.paint(d,false,game.typed,!!this.xr)

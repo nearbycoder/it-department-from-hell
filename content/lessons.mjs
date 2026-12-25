@@ -8,7 +8,7 @@ export const lessons=[
  ['Hanging up','You’ve heard everything useful. That was the first four seconds.','Put the handset back on the phone.'],
  ['The ticket','Every problem here arrives on paper. Nobody has asked why.','Pick up the ticket on your left.'],
  ['Diagnose','Never trust the caller. Trust the yellow thing.','Grab the yellow probe and touch the computer with it.'],
- ['Fix it','The mouse lost its little radio. It’s right there. On the desk. Next to the computer.','Push the black USB receiver into the empty port.'],
+ ['Fix it','The mouse lost its little radio. It’s right there. On the desk. Next to the computer.','Push the black USB receiver into the empty port.','Let go when the gold brackets close and turn green.','Let go when the gold brackets close and turn green.'],
  ['Sign it off','If it isn’t stamped, it didn’t happen.','Grab the green FIXED stamp and press it on the ticket.'],
  ['Outgoing mail','Now make it somebody else’s problem.','Drop the ticket in the brass tube.'],
  ['Get paid','That’s your receipt, and your first review. Accounting wants both back. Accounting wants everything back.','Send the receipt up the tube too.'],

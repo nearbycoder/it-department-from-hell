@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {cmd,ready,setup,settle,state,drag} from './fixture.mjs'
+import {wear} from './robot.mjs'
 async function point(page,id) {
   await page.waitForFunction(n=>shift.sim.targets().has(n),id,{timeout:2500})
   const v=await page.evaluate(n=>{
@@ -128,4 +129,123 @@ test('individual keycaps type on the CRT and dispatch a fictional command',async
   await use(page,values[3])
   assert.equal(await page.evaluate(()=>shift.panel),'topology')
   assert.equal(await page.evaluate(()=>shift.typed),'')
+})
+
+async function desk(t,query,height,mirror=0){
+  const {page,url}=await setup(t,{context:{viewport:{width:980,height:650}}})
+  await wear(page)
+  await page.addInitScript(()=>localStorage.setItem('hell:trained','1'))
+  await ready(page,url,query)
+  await page.evaluate(async ([height,mirror])=>{
+    shift.sim.send('setting',0,1)
+    shift.sim.send('setting',14,1)
+    shift.sim.send('setting',2,height)
+    shift.sim.send('layout',mirror)
+    await shift.rt.enter()
+  },[height,mirror])
+  await page.waitForFunction(()=>shift.xr&&shift.rt.frames>2)
+  await page.waitForTimeout(1600)
+  assert.equal((await state(page,'deskHeight')).deskHeight,height)
+  return page
+}
+test('pass a live call between hands, seat the receiver and stamp the ticket at a low desk',async t=>{
+  const page=await desk(t,'',8)
+  const result=await page.evaluate(async()=>{
+    const {speech}=await import('./js/pages.js')
+    const d=shift.d,r=robot
+    const home=r.target(315)
+    await r.grab(1,315)
+    await r.frame()
+    const lifted=speech(d).body
+    const [x,y,z]=shift.sim.x.input.slice(8,11)
+    await r.carry(1,[x+.12,y-.04,z-.03],{done:()=>d.onCall===1})
+    const passes=[]
+    for(const hand of [0,1]){
+      await r.grab(hand,315)
+      await r.frame()
+      headset.controllers[hand?'left':'right'].updateButtonValue('trigger',0)
+      await r.frame()
+      await r.carry(hand,[x+(hand?.12:-.12),y-.04,z-.03],{pause:60})
+      passes.push([d.held,d.onCall,d.chat])
+    }
+    await r.carry(1,316,{pause:60})
+    await r.drop(1)
+    const hung=[d.held,d.onCall,Math.hypot(...r.target(315).map((v,i)=>v-home[i]))<.01]
+    await r.grab(1,182)
+    await r.frame()
+    const usb=[d.advice,speech(d).task]
+    await r.carry(1,2,{done:()=>d.held!==182})
+    await r.drop(1)
+    await r.grab(0,312)
+    await r.frame()
+    const stamp=speech(d,{feedback:shift.feedback}).body
+    await r.carry(0,310,{offset:[0,.02,0],done:()=>d.verified===1})
+    await r.drop(0)
+    return {lifted,passes,hung,usb,stamp,verified:d.verified,next:speech(d).task}
+  })
+  assert.match(result.lifted,/ear/)
+  assert.deepEqual(result.passes,[[315,1,1],[315,1,1]])
+  assert.deepEqual(result.hung,[0,0,true])
+  assert.equal(result.usb[0],2)
+  assert.match(result.usb[1],/brackets/)
+  assert.match(result.stamp,/FIXED.*ticket/)
+  assert.equal(result.verified,1)
+  assert.match(result.next,/tube/)
+})
+test('a mirrored high desk keeps a clip through a fumbled grab and accepts the plug at the visible socket',async t=>{
+  const page=await desk(t,'mode=cables',30,1)
+  const result=await page.evaluate(async()=>{
+    const d=shift.d,r=robot
+    shift.sim.send('scan')
+    shift.sim.send('clip',0)
+    await r.frame()
+    const log=[],record=()=>log.push([d.held,d.source,d.clips,d.stats[1],...d.plugs])
+    record()
+    await r.grab(0,140)
+    await r.drop(0)
+    record()
+    await r.grab(0,140)
+    const [x,y,z]=r.target(140)
+    await r.carry(0,[x,y+.09,z+.18],{pause:40})
+    await r.drop(0)
+    await r.wait(()=>false,1700)
+    record()
+    const want=d.route[0],other=d.plugs.indexOf(want),socket=r.target(140+other)
+    await r.grab(0,140)
+    await r.frame()
+    const guide=d.advice
+    await r.carry(0,socket,{done:()=>!d.held})
+    const seated=!d.held
+    await r.drop(0)
+    record()
+    return {log,want,guide,seated}
+  })
+  const [before,returned,missed,patched]=result.log
+  assert.deepEqual(returned,before)
+  assert.deepEqual(missed,before)
+  assert.equal(result.guide,89+result.want)
+  assert(result.seated,'Pushing the plug to the visible end should click it in')
+  assert.deepEqual(patched.slice(0,5),[0,0,0,1,result.want])
+})
+test('the near bench guides a part in hand and rejects the CPU lead until the CPU is in',async t=>{
+  const page=await desk(t,'mode=pc',24)
+  const log=await page.evaluate(async()=>{
+    const d=shift.d,log=[]
+    shift.sim.send('setting',5,2)
+    await robot.frame()
+    for(const [part,socket] of [[50,60],[54,64],[171,71],[51,61],[171,71]]){
+      if(!await robot.grab(0,part))throw Error('Could not pick up '+part)
+      await robot.frame()
+      const advice=d.advice
+      // Silence the ringer before checking the sound of each insertion.
+      if(part===50)shift.sim.send('scan')
+      await robot.carry(0,socket,{done:()=>!d.held})
+      await robot.drop(0)
+      log.push([part,advice,d.wires,d.message,d.cue])
+    }
+    return log
+  })
+  assert.deepEqual(log,[
+    [50,60,0,9,16],[54,64,0,9,16],[171,51,0,127,5],[51,61,0,9,16],[171,71,2,20,16]
+  ])
 })
