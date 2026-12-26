@@ -131,7 +131,7 @@ fn Desk.issue(mut s: Desk, story: u32) {
 fn Desk.reset(mut s: Desk, mode: u32, seed: u32, pick: u32) {
     let first = Desk {
         mode: mode % MODE_COUNT, seed: seed, rng: std.num.max(seed, 1), chill: if s.workshop() || s.mode == MODE_TRAINING { 0 } else { s.chill }, volume: s.volume,
-        deskHeight: s.deskHeight, movement: s.movement, turn: s.turn, reach: s.reach, lefty: s.lefty,
+        deskHeight: s.deskHeight, movement: s.movement, turn: s.turn, reach: s.reach, lefty: s.lefty, layout: s.layout,
         stature: s.stature, arms: s.arms, posture: s.posture,
         quality: s.quality, comfort: s.comfort, snap: s.snap, revision: s.revision
     }

@@ -24,7 +24,7 @@ export const lessons=[
  ['Close up','Dust is a second ticket. Let’s not.','Put the glass back on the case.'],
  ['Screws, again','Finger tight is not tight. I don’t have fingers and I know that.','Tighten both screws with the red screwdriver.'],
  ['Moment of truth','If it catches fire, we were never here.','Press the power button.'],
- ['We were never here','Huh. It’s fine. It’s covered by the thing I made you sign. You did sign something?','Grab the extinguisher on your left and spray the flames.','Hold it with the grip, spray with the trigger. The big red button also works, for $25.','It sprays while you hold it. The big red button also works, for $25.'],
+ ['We were never here','Huh. It’s fine. It’s covered by the thing I made you sign. You did sign something?','Grab the extinguisher on your left and spray the flames.','Grip to hold, trigger to spray. The red button is free during training.','It sprays while you hold it. The red button is free during training.'],
  ['Case closed','Slightly toasted. Still counts. Fake a signature and we can both go home.','Stamp the ticket FIXED and send it up the tube.'],
  ['The tablet','Settings, shop and other people’s job offers. You won’t need it often.','Press A or X to get it out.','','Hold your open palm up to your face to get it out.'],
  ['Clock in','You’ve seen the whole job. The rest is the same thing, but angrier.','Push the time card into the clock.','A or X puts the tablet away again.','Show your palm again to put the tablet away.'],

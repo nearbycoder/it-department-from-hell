@@ -138,7 +138,10 @@ fn Desk.coach(s: Desk) -> (u32, u32) {
     }
     if s.free_build() { return s.pairing(s.guide_target()) }
     if s.mark == 1 { return (SLIP, TUBE) }
-    if s.disasters != 0 && s.chill == 0 { return (PANIC, 0) }
+    if s.alarmed() {
+        if s.held == EXTINGUISHER && s.flames != 0 { return (EXTINGUISHER, 0) }
+        return (s.emergency_target(), 0)
+    }
     if s.ringing() { return (HANDSET, 0) }
     if s.complication == 2 && s.onCall != 0 { return (CALL_KEY, 0) }
     if s.complication == 3 || (s.mode == MODE_ENTERPRISE && s.approval < 2) { return (STAMP_BOSS, SLIP) }

@@ -32,8 +32,33 @@ fn Desk.next_part(s: Desk) -> u32 {
     for i in 0..4u32 { if (s.wires & bit(i)) == 0 { return 170+i } }
     0
 }
+/// The urgent incident and the machine on the mat can be different. The pendant
+/// calls for a machine, then the brackets move to the actual control.
+fn Desk.emergency_target(s: Desk) -> u32 {
+    let i = s.lastDisaster
+    if i == 9 {
+        if s.station != 0 && s.station != 5 { return PENDANT }
+        return if (s.device & 64) == 0 { 7 } else { 8 }
+    }
+    if i == 11 { return if s.station == 2 { 105 } else { PENDANT + 2 } }
+    if i == 1 || i == 13 {
+        if s.station != 4 { return PENDANT + 4 }
+        if i == 1 { return 134 }
+        return if s.hatch == 0 { 130 } else { 132 }
+    }
+    if i == 0 && s.station == 3 && s.fan == 0 { return 115 }
+    if first_of(s.disasters & FLAMMABLE) == i { return EXTINGUISHER }
+    PANIC
+}
+
 fn Desk.guide_target(s: Desk) -> u32 {
     if s.stage != 0 || s.verified != 0 || s.showHint == 0 { return 0 }
+    if s.alarmed() && s.held == 0 {
+        let target = s.emergency_target()
+        // The flat desk has a taskbar instead of the headset pendant. Do not
+        // bracket an unrelated ticket part while asking for a different machine.
+        return if target < SLIP { target } else { 0 }
+    }
     if !s.free_build() && s.station != job_station(s.job) { return 0 }
     if s.station == 0 {
         if (s.device & 2) == 0 { return if s.held == 182 { 2 } else { 182 } }

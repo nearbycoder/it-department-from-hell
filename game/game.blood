@@ -41,6 +41,8 @@ pub struct Game {
     eyes: f32 = 1.2
     stature: u32 = 20
     span: f32 = 0.0
+    /// Where the pointing ray starts on each controller, measured while both poses are available.
+    ray_from_grip: [bxr.input.Pose; 2] = [bxr.input.Pose.IDENTITY; 2]
     /// Whose walls the player is kept out of.
     walled: u32 = 9
 }

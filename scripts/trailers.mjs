@@ -1,4 +1,5 @@
 // Films the trailers in the game. usage: trailers.mjs [launch|bench] [--proof [shot…]] [--sound] [--stills]
+// For just the four shift pictures: trailers.mjs gallery --stills
 import {chromium} from 'playwright-core'
 import {serve} from './server.mjs'
 import {clapper,direct} from './reel.mjs'
@@ -12,7 +13,7 @@ process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 const mute=process.argv.includes('--sound'),proof=process.argv.includes('--proof')||mute,still=process.argv.includes('--stills'),names=process.argv.slice(2).filter(x=>!x.startsWith('-'))
 const root='.local/dailies',fps=30
 mkdirSync(root,{recursive:true})
-const reels=still?['launch','bench','cover']:['launch','bench'],wanted=reels.filter(f=>!names.some(n=>reels.includes(n))||names.includes(f))
+const reels=still?Object.keys(stills):['launch','bench'],wanted=reels.filter(f=>!names.some(n=>reels.includes(n))||names.includes(f))
 const server=await serve()
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',headless:true,args:['--enable-unsafe-swiftshader',...(process.platform==='darwin'?['--use-angle=metal']:[])]})
 try{await Promise.all(wanted.map(shoot))}finally{await browser.close();await server.close()}

@@ -412,8 +412,8 @@ export class GLRenderer {
     const count = Math.min(views.length, 2);
     // A timer query makes a multiview draw fail, so that path has no GPU time.
     if (!target.multiview) this.timer.begin();
-    // The shadows are drawn at half the headset's rate; between, the last picture still fits the room.
-    if (!this.office.matrix || (this.#beat = !this.#beat)) this.#cast(x);
+    // Keep the flat desk's shadow map on software renderers. GPUs refresh at half the headset rate.
+    if (!this.office.matrix || (!this.sparing && (this.#beat = !this.#beat))) this.#cast(x);
     target.bind(pose);
     this.#upload(x, count, target.swapped);
     this.#start();

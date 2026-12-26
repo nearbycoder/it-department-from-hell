@@ -19,6 +19,8 @@ struct Reach {
     /// How many ridges a part has been pushed past on its way in.
     notch: u32 = 0
     buttons: u32 = 0
+    /// A connected controller lost its pose. Never replay a squeeze on the way back.
+    unseen: bool = false
     grumble: f32 = 0.0
     /// Something to touch is close by.
     near: bool = false
@@ -349,6 +351,12 @@ fn Game.send_slip(mut g: Game, at: math.Vec3) {
     g.desk.mark = 0
 }
 
+/// A tracking timeout cannot plug in a lead, pull out a part or send a ticket.
+fn Game.cancel_grip(mut g: Game, mut w: bxr.World, i: u64) {
+    if g.lifts[i].id == HANDSET { g.desk.onCall = 0; g.desk.hear(CUE_HANGUP) }
+    g.release(mut w, i, Target {}, false)
+}
+
 fn Game.let_go(mut g: Game, mut w: bxr.World, i: u64, thrown: math.Vec3, spin: math.Vec3) {
     let lift = g.lifts[i]
     if lift.id == 0 { return }
@@ -559,7 +567,7 @@ fn Game.smash(mut g: Game, mut w: bxr.World) {
     g.desk.hear(CUE_THUD)
     let s = g.desk
     if s.disasters == 0 { g.desk.say(66, 1); return }
-    g.desk.act(ACT_CONTAIN, s.lastDisaster, if s.cash >= 25 && s.chill == 0 { 1 } else { 2 })
+    g.desk.act(ACT_CONTAIN, s.lastDisaster, if s.cash >= s.invoice(25) && s.chill == 0 { 1 } else { 2 })
 }
 /// A fist on the side of the machine.
 fn Game.slam(mut g: Game, mut w: bxr.World, i: u64, fist: math.Vec3) -> bool {
@@ -596,13 +604,31 @@ fn Game.refuse(mut g: Game, mut w: bxr.World, i: u64) {
 fn Game.vr_hands(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, moved: bool) {
     let actors = bxr.interact.actors(g.tracker, f)
     g.desk.hovering = 0
+    // Check before handoffs too. A short gap can continue an existing hold. A new
+    // grip needs an open hand first, even if the trigger stayed down past timeout.
+    for i in 0..2u64 {
+        let a = actors[i]
+        if !a.active && f.hands[i].kind == bxr.abi.HAND_CONTROLLER {
+            g.reach[i].unseen = true
+            g.reach[i].buttons = f.hands[i].buttons
+        } else if a.active && g.reach[i].unseen {
+            let held = a.select.held || a.grab.held
+            if a.kind == bxr.abi.HAND_CONTROLLER && held && g.lifts[i].id == 0 {
+                actors[i].active = false
+            } else {
+                g.reach[i].unseen = false
+                if !held && g.lifts[i].id != 0 { g.cancel_grip(mut w, i) }
+            }
+        }
+    }
     if !moved && !f.menu_open {
         for i in 0..2u64 { if g.pass_to(mut w, i, actors[i]) { break } }
     }
     for i in 0..2u64 {
         let a = actors[i]
         let palm = g.hands.palms[i]
-        g.reach[i].wait = std.f32.max(0.0, g.reach[i].wait - f.dt)
+        // The pause tablet still accepts a fresh press while simulation time is frozen.
+        g.reach[i].wait = if f.menu_open { 0.0 } else { std.f32.max(0.0, g.reach[i].wait - f.dt) }
         g.reach[i].buzz = std.f32.max(0.0, g.reach[i].buzz - f.dt)
         g.reach[i].grumble = std.f32.max(0.0, g.reach[i].grumble - f.dt)
         g.hands.point[i] = false
@@ -611,7 +637,10 @@ fn Game.vr_hands(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, moved: bool)
             g.hands.beams[i].hide(mut w)
             if g.lifts[i].id != 0 {
                 g.lifts[i].gap += f.dt
-                if g.lifts[i].gap > 0.5 { g.let_go(mut w, i, ZERO, ZERO) }
+                if g.lifts[i].gap > 0.5 {
+                    if g.reach[i].unseen { g.cancel_grip(mut w, i) }
+                    else { g.let_go(mut w, i, ZERO, ZERO) }
+                }
             }
             continue
         }
@@ -624,7 +653,8 @@ fn Game.vr_hands(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, moved: bool)
         if (!palm.bare && (tapped & bxr.abi.BTN_PRIMARY) != 0) || (menu && !g.reach[i].menu) { g.turn_tablet(mut w, i) }
         g.reach[i].menu = menu
         let held = a.select.held || a.grab.held
-        if g.lifts[i].id != 0 {
+        let paused = f.menu_open
+        if !paused && g.lifts[i].id != 0 {
             g.hands.beams[i].hide(mut w)
             g.swat(mut w, i, s.velocity)
             if !held { g.let_go(mut w, i, s.velocity, s.spin) }
@@ -636,13 +666,14 @@ fn Game.vr_hands(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, moved: bool)
             }
             continue
         }
-        g.swat(mut w, i, s.velocity)
-        if a.grab.held && g.reach[i].wait == 0.0 && s.velocity.length() > 1.5 && g.slam(mut w, i, palm.pinch) { continue }
+        if !paused {
+            g.swat(mut w, i, s.velocity)
+            if a.grab.held && g.reach[i].wait == 0.0 && s.velocity.length() > 1.5 && g.slam(mut w, i, palm.pinch) { continue }
+        }
         let other = g.lifts[1 - i].id
         let down = a.select.down || a.grab.down
         // The world stops while paused. The tablet does not.
-        let paused = f.menu_open
-        if down && g.desk.bonus >= 100 && g.desk.stage == 0 && w.world_pos(g.mess.box).distance(palm.pinch) < 0.13 { g.open_gift(mut w); continue }
+        if !paused && down && g.desk.bonus >= 100 && g.desk.stage == 0 && w.world_pos(g.mess.box).distance(palm.pinch) < 0.13 { g.open_gift(mut w); continue }
         let (button, off) = g.scene.nearest(w, g.desk, palm.tip, false, 0.12, other, 0)
         let (thing, gap) = g.scene.nearest(w, g.desk, palm.pinch, true, 0.24, other, 0)
         g.reach[i].near = (button < 100000 && off < 0.09) || (thing < 100000 && gap < 0.09)

@@ -19,7 +19,7 @@ export class Workplace{
     this.canvas=canvas
     this.sim=game.sim
     this.metrics={fps:0,tri:0,draws:0,flat:false,xr:false}
-    this.frames=0
+    this.frames=this.sampleStart=0
     this.since=0
     this.time=0
     this.last=0
@@ -116,7 +116,7 @@ export class Workplace{
       this.quality=createQuality(xr,gl)
       this.metrics.xr=true
       this.paintRevision=-1
-      this.last=this.since=this.frames=0
+      this.last=this.since=this.frames=this.sampleStart=0
       this.blink(.9)
       this.game.headset(true)
       this.setQuality()
@@ -150,7 +150,7 @@ export class Workplace{
     this.xr=this.quality=this.input=null
     this.metrics.xr=false
     this.gl.fade=1;this.stood=null;this.wake()
-    this.frames=this.since=0
+    this.frames=this.since=this.sampleStart=0
     this.game.headset(false)
     this.ctrl?.write(this.sim.x.input,this.canvas.width,this.canvas.height,0)
     this.center()
@@ -162,10 +162,11 @@ export class Workplace{
     this.last=now
     if(!this.since)this.since=now
     if(now-this.since>=1000){
-      this.metrics.fps=Math.round(this.frames*1000/(now-this.since))
+      // Keep session progress monotonic even when a software frame takes a second.
+      this.metrics.fps=Math.round((this.frames-this.sampleStart)*1000/(now-this.since))
       this.metrics.draws=gl?.stats.draws??0
       this.metrics.tri=x.out[abi.OUT_TRIANGLES]
-      this.frames=0
+      this.sampleStart=this.frames
       this.since=now
     }
     this.frames++
@@ -190,13 +191,14 @@ export class Workplace{
     const fuss=d.pests*16+d.flames*2+(d.held===361?1:0)
     if(d.flames&&gl.office?.mood)this.firelight(gl.office.mood,d)
     else if(this.lit){this.lit=false;this.mood(d)}
-    if(this.paintRevision!==d.revision||this.paintSecond!==d.elapsed||this.xr&&(game.feedback!==this.said||d.advice!==this.advised||d.onCall!==this.calling||d.held!==this.held||bare!==this.bare||fuss!==this.fuss)){
+    if(this.paintRevision!==d.revision||this.paintSecond!==d.elapsed||this.xr&&(game.feedback!==this.said||d.advice!==this.advised||d.onCall!==this.calling||d.held!==this.held||d.tablet!==this.padOpen||bare!==this.bare||fuss!==this.fuss)){
       this.paintRevision=d.revision
       this.paintSecond=d.elapsed
       this.said=game.feedback
       this.advised=d.advice
       this.calling=d.onCall
       this.held=d.held
+      this.padOpen=d.tablet
       this.fuss=fuss
       this.bare=bare
       this.paint(d,false,game.typed,!!this.xr)
@@ -204,7 +206,8 @@ export class Workplace{
       this.mood(d)
       if(this.xr)game.spoken(this.pages(d,{feedback:game.feedback,bare}))
     }
-    if(this.xr&&this.tablet.dirty)this.tablet.repaint(game.screen(),d,game)
+    // Keep the dirty flag while the tablet is stowed. Opening it draws the latest state.
+    if(this.xr&&(d.tablet||game.paused)&&this.tablet.dirty)this.tablet.repaint(game.screen(),d,game)
     x.sync(gl)
     gl.begin(x)
   }
@@ -236,10 +239,10 @@ export class Workplace{
       if(this.lightRoom===room)this.gl.office.setField(data)
     }catch{delete this.lights[room]}
   }
-  /** Flames are the brightest thing in the room, and never the same brightness twice. */
+  /** Reduced effects keep the warm glow without the flicker. */
   firelight(m,d){
     this.lit=true
-    const t=this.time,n=d.flames*(.62+.17*Math.sin(t*11.3)+.12*Math.sin(t*23.7+1)+.09*Math.sin(t*37.1))
+    const t=this.time,n=d.flames*(d.comfort?.48:.62+.17*Math.sin(t*11.3)+.12*Math.sin(t*23.7+1)+.09*Math.sin(t*37.1))
     m.glow=[0,.56+d.deskHeight*.02+.62,-.46]
     m.glowColor=[.34*n,.135*n,.030*n]
   }

@@ -246,6 +246,16 @@ priv fn step(
     let ended = m.had_pointer && !pointing
     let joints = shape.is_some()
     let bare = h.kind == bxr.abi.HAND_TRACKED_HAND
+    // WebXR can keep the gamepad connected and its axes deflected while both poses
+    // are lost. Neither the frozen ray nor its buttons belong to a transient pointer.
+    if h.kind == bxr.abi.HAND_CONTROLLER && f.mode != bxr.abi.MODE_FLAT
+        && (h.tracked & (bxr.abi.TRACKED_GRIP | bxr.abi.TRACKED_AIM)) == 0 {
+        h.kind = bxr.abi.HAND_NONE
+        h.stick = math.Vec2.ZERO
+        h.buttons = 0
+        h.trigger = 0.0
+        h.squeeze = 0.0
+    }
     // A hand whose joints vanish is lost even if the host still lists it. One that never had any
     // is a host that only reports pinches.
     let seen = pointing || ended || h.kind == bxr.abi.HAND_CONTROLLER

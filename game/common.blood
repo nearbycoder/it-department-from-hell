@@ -27,9 +27,13 @@ fn Desk.frustrate(mut s: Desk, cost: u32) {
 }
 fn Desk.relax(mut s: Desk, amount: u32) { s.patience = std.num.min(100, s.patience + amount) }
 
+fn Desk.invoice(s: Desk, amount: u32) -> u32 {
+    if s.workshop() { return 0 }
+    amount + if s.meeting == 2 { 10 } else { 0 }
+}
+
 fn Desk.spend(mut s: Desk, amount: u32) -> bool {
-    if s.workshop() { return true }
-    let total = amount + if s.meeting == 2 { 10 } else { 0 }
+    let total = s.invoice(amount)
     if total > s.cash { s.say(27, 1); return false }
     s.cash -= total
     true

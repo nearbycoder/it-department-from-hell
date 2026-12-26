@@ -6,6 +6,9 @@ import {Simulation,offsets} from '../dist/js/engine.js'
 import {disasters} from '../content/people.mjs'
 import {responses,orderFor} from '../content/responses.mjs'
 import {solve} from './solver.mjs'
+import {app} from '../dist/js/apps.js'
+import {speech} from '../dist/js/pages.js'
+import {effectSource,openIncidents,recovery,printerFault} from '../dist/js/cases.js'
 
 const module=new WebAssembly.Module(readFileSync('dist/department.wasm'))
 const game=()=>new Simulation(Experience.of(module))
@@ -18,6 +21,55 @@ function dailySeeds(s){
   assert.equal(seeds.size,disasters.length)
   return seeds
 }
+test('the same alarm starts fresh across shift changes and save loads',()=>{
+  const s=game(),d=s.start(2,338)
+  s.frame()
+  assert.deepEqual([d.disasters,d.pests],[8,7])
+  const save=s.snapshot()
+  save[offsets.chain]=3
+  assert(s.restore(save))
+  s.frame()
+  assert.deepEqual([d.disasters,d.pests],[8,13])
+  s.start(2,338)
+  s.frame()
+  assert.deepEqual([d.disasters,d.pests],[8,7])
+  s.dispose()
+})
+test('an overlapping alert names the right repair and price, even mid-call or without graphics',()=>{
+  const s=game(),d=s.start(0,7,10)
+  const slot=s.snapshot()
+  for(const [key,value] of Object.entries({disasters:515,lastDisaster:9,patience:80,cash:30,meeting:2,device:d.device&~192}))slot[offsets[key]]=value
+  assert(s.restore(slot))
+  assert.deepEqual(openIncidents(d),[9,0,1])
+  const board=app('incidents',d).rows
+  assert.equal(board[1].body,'Power cut')
+  assert.equal(board[3].items[1].label,'On-call $35')
+  assert.match(speech(d).aside,/−3 patience/)
+  assert.match(speech({...d,onCall:1,held:315}).aside,/Power cut.*top UPS/)
+  assert.match(speech({...d,held:361,flames:1}).aside,/for Power cut/)
+  assert.match(recovery({...d,lastDisaster:0},{visible:false}),/rack/)
+  const queue={...d,disasters:6,lastDisaster:2,pests:7}
+  assert.equal(effectSource(queue,false),1)
+  assert.match(recovery(queue),/recovery order/)
+  assert.match(recovery({...queue,disasters:4}),/Tap 7/)
+  assert.match(recovery({...queue,disasters:4},{visible:false}),/recovery order/)
+  assert.match(recovery({...d,disasters:1024,lastDisaster:10,breakTime:30}),/recovery order/)
+  s.send('contain',1,3)
+  assert.deepEqual([d.disasters,d.patience,d.cash,d.message],[513,82,30,152])
+  s.send('contain',0,3)
+  assert.deepEqual([d.disasters,d.patience,d.cash,d.message],[512,84,30,152])
+  s.dispose()
+})
+test('the copier reports the next obstruction through the test print',()=>{
+  const s=game(),d=s.start(0,7,135)
+  for(const [action,fault] of [['hatch','Paper jam'],['clear','Check guide'],['guide','Cover open'],['hatch',''],['print','']]){
+    s.send(action)
+    assert.equal(printerFault(d),fault)
+    assert.equal(app('printer',d).rows[0].body,(fault||(d.printTest?'Test page OK':'Ready for test print')).toUpperCase())
+  }
+  assert.equal(d.printTest,1)
+  s.dispose()
+})
 test('all daily incident procedures enforce ordering and offer a paid alternative',()=>{
   const s=game()
   for(const [id,seed] of dailySeeds(s)){

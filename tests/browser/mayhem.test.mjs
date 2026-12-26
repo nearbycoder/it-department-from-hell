@@ -32,7 +32,7 @@ async function clockIn(t){
   await page.waitForTimeout(900)
   return page
 }
-const strike=(page,n)=>page.evaluate(n=>resume({disasters:1<<n,lastDisaster:n,chill:0,incidentAge:Array(15).fill(0)}),n)
+const strike=(page,n)=>page.evaluate(n=>resume({disasters:1<<n,lastDisaster:n,chill:0,patience:80,incidentAge:Array(15).fill(0)}),n)
 describe('Trouble, by hand',{concurrency:3},()=>{
 test('A fire is put out with the extinguisher, for free',async t=>{
   const page=await clockIn(t)
@@ -48,9 +48,9 @@ test('A fire is put out with the extinguisher, for free',async t=>{
       p.position.set(p.position.x+(at[0]-now[0])*.3,p.position.y+(at[1]-now[1])*.3,p.position.z+(at[2]-now[2])*.3)
       await robot.frame()
     }
-    return [shift.d.disasters,shift.d.flames,shift.d.stats[4]]
+    return [shift.d.disasters,shift.d.flames,shift.d.stats[4],shift.d.message]
   })
-  assert.deepEqual(out,[0,0,1])
+  assert.deepEqual(out,[0,0,1,152])
   assert(await page.evaluate(()=>shift.d.cash)>=cash,'It was billed')
 })
 for(const name of ['blizzard','reply'])test('A swarm is swatted out of the air â€¢ '+name,async t=>{
@@ -59,17 +59,22 @@ for(const name of ['blizzard','reply'])test('A swarm is swatted out of the air â
   await page.waitForFunction(()=>shift.d.pests>0)
   const out=await page.evaluate(async()=>{
     const end=performance.now()+24000,h=Array.from(shift.sim.x.input.slice(8,11)),c=[headset.controllers.left,headset.controllers.right]
-    let most=shift.d.pests
+    const most=shift.d.pests
+    shift.run('!pause')
     for(let k=0;shift.d.disasters&&performance.now()<end;k++){
+      if(k===15){
+        if(shift.d.pests!==most)throw Error('Paused hands swatted the swarm')
+        shift.run('!resume')
+      }
       for(const i of [0,1]){
         const s=i?1:-1,a=k/7+i*1.3,at=[h[0]+s*(.27+.24*Math.sin(a)),h[1]-.10+.17*Math.sin(k/19+i),h[2]-.44-.12*Math.cos(k/23)],now=robot.palm(i).tip
         c[i].position.set(c[i].position.x+(at[0]-now[0])*.5,c[i].position.y+(at[1]-now[1])*.5,c[i].position.z+(at[2]-now[2])*.5)
       }
       await robot.frame()
     }
-    return [shift.d.disasters,shift.d.pests,shift.d.stats[4],most>5]
+    return [shift.d.disasters,shift.d.pests,shift.d.stats[4],most>5,shift.d.message]
   })
-  assert.deepEqual(out,[0,0,1,true])
+  assert.deepEqual(out,[0,0,1,true,152])
 })
 test('A satisfied customer sends a present, and it opens',async t=>{
   const page=await clockIn(t)

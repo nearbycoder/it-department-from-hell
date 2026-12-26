@@ -4,7 +4,7 @@ import {modes,ranks} from '../content/catalog.mjs'
 import {stations,problems} from '../content/problems.mjs'
 import {tools} from '../content/contract.mjs'
 import {stationIcons,button,primary} from './apps.js'
-import {bit,free,workshop,layers,incident,reference,priority,money,objectName,serviceReady,guidance,blocker,countdown,reading} from './cases.js'
+import {bit,free,workshop,layers,incident,reference,priority,money,objectName,serviceReady,guidance,blocker,countdown,reading,recovery} from './cases.js'
 
 const get=id=>document.getElementById(id)
 const html=(el,body)=>{if(el._html!==body){el._html=body;el.innerHTML=body}}
@@ -129,12 +129,12 @@ export class Desktop{
     const danger=!!d.disasters
     const show=d.showHint||(!freePlay&&done)||freePlay&&d.mode!==11
     const follow=current&&done&&blocker(d)
-    const str=follow?follow[0]:danger?disasters[d.lastDisaster].name:show?guidance(d):
+    const str=danger?disasters[d.lastDisaster].name+' · '+recovery(d,{visible:!!g.rt.gl}):follow?follow[0]:show?guidance(d):
       d.held?'Release to fit  •  Scroll to rotate':d.selection?'Choose a matching slot':d.tool!==0?tools[d.tool]+' equipped':problems[d.job].name
     const run=danger?'@incidents':follow?'@'+follow[1]:d.station===5?'@terminal':'@equipment'
     const aside=d.mode===11?'':key(run,str,danger?'alert':done?'check':show?'target':'tools','instruction'+(danger?' danger':''),str,16)
     html(this.context,aside+
-      (freePlay&&d.station!==1||d.mode===11?'':item(primary(d)))+
+      (freePlay&&d.station!==1||d.mode===11?'':item(danger?button('Respond','@response '+d.lastDisaster,'main','alert'):primary(d)))+
       (d.mode!==11&&!freePlay&&!done&&!d.verified?key('hint','','bulb','tiny'+(d.showHint?' active':''),d.showHint?'Hide repair hints':'Show repair hints',17):''))
     this.context.hidden=!!d.stage||g.paused
     html(get('toast'),esc(g.feedback))

@@ -115,7 +115,10 @@ pub fn bxr_act(h: u64, code: u32, a: u32, b: u32, c: u32) {
     let page = s.game.desk.page()
     s.game.desk.act(code, a, b, c)
     if code == ACT_START || s.game.desk.page() != page { s.game.put_back(mut s.world) }
-    if code == ACT_START { s.game.seconds_left = 0.0 }
+    if code == ACT_START {
+        s.game.seconds_left = 0.0
+        s.game.mess.clear_alerts(mut s.world)
+    }
     close(move lease, move s)
 }
 
@@ -130,6 +133,7 @@ pub fn bxr_resume_shift(h: u64, data: [u32]) -> u32 {
     if desk.mode == MODE_FRIDAY && desk.seconds >= 480 { desk.check_clock() }
     let (lease, s) = open(h)
     s.game.put_back(mut s.world)
+    s.game.mess.clear_alerts(mut s.world)
     s.game.desk = desk
     s.game.scene.revision = 0
     s.game.seconds_left = 0.0
@@ -148,6 +152,7 @@ pub fn bxr_follow(h: u64, data: [u32]) -> u32 {
     if next.mode != MODE_COOP || !next.valid() { return 0 }
     let (lease, s) = open(h)
     let old = s.game.desk
+    if !old.peer { s.game.mess.clear_alerts(mut s.world) }
     if !old.peer || old.station != next.station || old.page() != next.page() || old.scenario != next.scenario {
         s.game.put_back(mut s.world)
     } else {

@@ -111,7 +111,23 @@ fn Game.stretched(mut g: Game, f: bxr.input.Frame) -> bxr.input.Frame {
     let from = chest(f)
     for i in 0..2u64 {
         let h = out.hands[i]
+        if h.kind != bxr.abi.HAND_CONTROLLER { g.ray_from_grip[i] = bxr.input.Pose.IDENTITY }
         if h.kind == 0 || h.tracked == 0 { continue }
+        if h.kind == bxr.abi.HAND_CONTROLLER {
+            // Reach amplifies even a small difference between the two origins.
+            // Derive the missing pose from the live one, never from a stale position.
+            let both = bxr.abi.TRACKED_GRIP | bxr.abi.TRACKED_AIM
+            let seen = h.tracked & both
+            if seen == 0 { continue }
+            if seen == both { g.ray_from_grip[i] = h.grip.relative(h.aim) }
+            else {
+                let ray = g.ray_from_grip[i]
+                if seen == bxr.abi.TRACKED_GRIP { h.aim = h.grip.compose(ray) }
+                else { h.grip = h.aim.compose(ray.relative(bxr.input.Pose.IDENTITY)) }
+                h.tracked |= both
+                out.hands[i] = h
+            }
+        }
         let arm = h.grip.pos.sub(from)
         let far = arm.length()
         if far > g.span && far < 1.1 { g.span = far }
@@ -150,6 +166,7 @@ fn Game.calibration(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         if g.headset {
             w.rig = bxr.input.Rig {}
             g.headset = false
+            g.ray_from_grip = [bxr.input.Pose.IDENTITY; 2]
             g.put_back(mut w)
             g.desk.tablet = 0
             // The fit belongs to the body in the headset, not to the picture on the page.

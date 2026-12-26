@@ -131,9 +131,9 @@ test('individual keycaps type on the CRT and dispatch a fictional command',async
   assert.equal(await page.evaluate(()=>shift.typed),'')
 })
 
-async function desk(t,query,height,mirror=0){
+async function desk(t,query,height,mirror=0,eye=1.2){
   const {page,url}=await setup(t,{context:{viewport:{width:980,height:650}}})
-  await wear(page)
+  await wear(page,eye)
   await page.addInitScript(()=>localStorage.setItem('hell:trained','1'))
   await ready(page,url,query)
   await page.evaluate(async ([height,mirror])=>{
@@ -148,6 +148,107 @@ async function desk(t,query,height,mirror=0){
   assert.equal((await state(page,'deskHeight')).deskHeight,height)
   return page
 }
+test('the desk offers the next emergency after the UPS comes back during a laptop repair',async t=>{
+  const {page,url}=await setup(t)
+  await ready(page,url,'case=10')
+  await page.evaluate(async()=>{
+    const {offsets}=await import('./js/engine.js'),s=shift.sim,slot=s.snapshot()
+    for(const [key,value] of Object.entries({disasters:514,lastDisaster:9,chain:3,showHint:1,device:shift.d.device&~192})){
+      slot[offsets[key]]=value
+    }
+    if(!s.restore(slot))throw Error('Save rejected')
+    shift.changed()
+  })
+  await settle(page)
+  await use(page,7)
+  await use(page,8)
+  assert.match(await page.locator('#context').innerText(),/Toner blizzard.*printer/)
+  await cmd(page,'@response 1','#context')
+  await cmd(page,'!field 4')
+  await use(page,134)
+  assert.deepEqual(await state(page,'disasters pages station'),{disasters:0,pages:0,station:4})
+})
+test('a seated left-handed technician can restore power during a spill, then cancel a toner storm',async t=>{
+  const page=await desk(t,'case=10',8,1,1.07)
+  const result=await page.evaluate(async()=>{
+    const {speech}=await import('./js/pages.js'),{offsets}=await import('./js/engine.js')
+    const d=shift.d,s=shift.sim,r=robot
+    s.send('setting',6,1)
+    const slot=s.snapshot(),steps=[]
+    for(const [key,v] of Object.entries({chill:0,disasters:514,lastDisaster:9,device:d.device&~192,pages:14000,jam:1,chain:3,showHint:1})){
+      slot[offsets[key]]=v
+    }
+    if(!s.restore(slot))throw Error('Save rejected')
+    const record=async()=>{
+      await r.frame()
+      steps.push([d.disasters,d.advice,speech(d).task])
+    }
+    await record()
+    const cash=d.cash
+    await r.poke(0,7,()=>!!(d.device&64))
+    await record()
+    await r.poke(0,8,()=>!(d.disasters&512))
+    await record()
+    await r.poke(1,325,()=>d.station===4)
+    await r.wait(()=>{try{return !!r.target(134)}catch{return false}})
+    await record()
+    await r.poke(0,134,()=>d.pages===0)
+    const clear=[d.disasters,d.pages,d.cash-cash,d.device&192,d.stats[4]]
+    s.start(2,338)
+    return {steps,clear,setup:[d.layout,d.lefty,d.deskHeight]}
+  })
+  assert.deepEqual(result.steps.map(([n,id])=>[n,id]),[[514,7],[514,8],[2,325],[2,134]])
+  for(const [i,re] of [/top UPS/,/lower button/,/PRINTER/,/red X/].entries())assert.match(result.steps[i][2],re)
+  assert.deepEqual(result.clear,[0,0,0,192,2])
+  assert.deepEqual(result.setup,[1,1,8])
+})
+test('a burning printer stays legible, with the stowed tablet idle and STOP priced for the meeting',async t=>{
+  const page=await desk(t,'case=135',12)
+  const result=await page.evaluate(async()=>{
+    const {speech}=await import('./js/pages.js'),{offsets}=await import('./js/engine.js')
+    const d=shift.d,s=shift.sim,r=robot,gl=shift.rt.gl
+    const restore=cash=>{
+      const slot=s.snapshot()
+      for(const [key,v] of Object.entries({station:4,chill:0,comfort:1,disasters:515,lastDisaster:9,
+        chain:1,disasterTime:12,meeting:2,cash,patience:80,seconds:0,pages:14000,jam:1,heat:65}))slot[offsets[key]]=v
+      slot[d.incidentAge.byteOffset/4+9]=12
+      if(!s.restore(slot))throw Error('Save rejected')
+    }
+    restore(30)
+    await r.wait(()=>d.flames>0&&d.pests>0)
+    await r.frame()
+    const uploads=[],set=gl.setTexture
+    gl.setTexture=function(id,...args){uploads.push(id);return set.call(this,id,...args)}
+    const glow=()=>gl.office.mood.glowColor[0],light=glow(),heat=d.heat,start=d.elapsed,frames=shift.rt.frames
+    // Count the same two clock ticks regardless of the graphics driver.
+    for(let i=0;i<180&&d.elapsed<start+2;i++)await r.frame()
+    const advanced=d.elapsed>=start+2&&d.heat!==heat&&shift.rt.frames>frames
+    const steady=light>0&&glow()===light,hidden=uploads.slice()
+    shift.run('!pause')
+    await r.frame()
+    const paused=[d.flames,uploads.includes(4)]
+    gl.setTexture=set
+    shift.run('!resume')
+    await r.frame()
+    const costs=[]
+    for(const cash of [30,35]){
+      restore(cash)
+      await r.frame()
+      const {task,aside}=speech(d)
+      await r.poke(0,320,()=>!(d.disasters&512))
+      costs.push([task,aside,d.disasters,d.cash,d.patience])
+    }
+    return {advanced,steady,hidden,paused,costs}
+  })
+  assert(result.advanced&&result.steady)
+  assert(result.hidden.includes(14),'The watch did not update')
+  assert.deepEqual(result.hidden.filter(id=>[3,4,10].includes(id)),[])
+  assert.deepEqual(result.paused,[1,true])
+  for(const [task] of result.costs)assert.match(task,/DESK/)
+  assert.match(result.costs[0][1],/−3 patience/)
+  assert.match(result.costs[1][1],/\$35/)
+  assert.deepEqual(result.costs.map(row=>row.slice(2)),[[3,30,77],[3,0,80]])
+})
 test('pass a live call between hands, seat the receiver and stamp the ticket at a low desk',async t=>{
   const page=await desk(t,'',8)
   const result=await page.evaluate(async()=>{

@@ -9,7 +9,7 @@ import {stories} from '../content/stories.mjs'
 import {staff,disasters,meetings} from '../content/people.mjs'
 import {tools,devices} from '../content/contract.mjs'
 import {incident,pinNames,colour,blades,keyNames,chant,bit,free,workshop,post,layers,folders,playbook,
-  money,countdown,reference,priority,hardwareReading,guidance,blocker,serviceReady,numbers,reading,receiptAction} from './cases.js'
+  money,countdown,reference,priority,hardwareReading,guidance,blocker,serviceReady,numbers,reading,receiptAction,invoice,openIncidents,printerFault} from './cases.js'
 
 export const button=(label,run,tone='',icon='',detail='')=>({label,run,tone,icon,detail})
 const b=button
@@ -57,7 +57,7 @@ export function toolMenu(d){
 export function app(name,d,context={}){
   const [id,param]=name.split(' '),a=Number(param)||0
   const p=problems[d.job],caller=staff[d.caller],job=stories[d.scenario],mode=modes[d.mode]
-  const cost=price=>workshop(d)?'Free':money(price+(d.meeting===2?10:0))
+  const cost=price=>workshop(d)?'Free':money(invoice(d,price))
   const freePlay=free(d),grade=ranks[d.rank][1],hint=guidance(d)
   const backlog='Queue '+(d.backlog?('('+d.backlog+')'):'')
   const dispatch=blocker(d)
@@ -137,8 +137,11 @@ export function app(name,d,context={}){
       !d.done&&T('Nothing yet. Try fixing something.'),
       Array.from(d.history).filter(Boolean).map(i=>T(stories[i-1].title)),again)
     case 'incidents':return W('Incident command','alert',
-      d.disasters?[T('Work at the source, follow a recovery order for 3 patience, or send an on-call tech.','warn'),
-        disasters.map((v,i)=>bit(d.disasters,i)&&[H(v.name),T(v.body),B(action(v.action,'@response '+i,'tools'),b('On-call '+cost(25),'contain '+i+' 1','','people'))]).flat(),
+      d.disasters?[T('Work at the source, follow a recovery order for '+(d.buzz?1:3)+' patience, or send an on-call tech.','warn'),
+        ...openIncidents(d).flatMap(i=>{
+          const v=disasters[i]
+          return [H(v.name),T(v.body),B(action(v.action,'@response '+i,'tools'),b('On-call '+cost(25),'contain '+i+' 1','','people'))]
+        }),
         T(d.chain>=3||d.disasterTime>=32?'Propagation stopped. Contain the remaining incidents.':'Next risk  /  '+disasters[disasters[d.lastDisaster].next].name+' • '+(32-d.disasterTime)+'s','mono')]:
       T('All clear. The fire has been moved to a different cost center.','good'),again)
     case 'response':{
@@ -224,7 +227,7 @@ export function app(name,d,context={}){
       B(b('−','cap '+Math.max(1,d.cap-1)),b('Cap '+d.cap,'','value'),b('+','cap '+Math.min(12,d.cap+1))),
       B(n('Service map','topology','network'),n('Terminal','terminal','terminal')),again)
     case 'printer':return W('Laser Wraith 420','printer',
-      T(d.printTest?'TEST PAGE OK':d.ghost?'THE PAPER KNOWS':d.pages?numbers.format(d.pages)+' PAGES':d.jam?'PAPER JAM':!d.ink?'NO TONER':!d.guide?'CHECK GUIDE':'SPOOL EMPTY','mono'),
+      T((printerFault(d)||(d.printTest?'Test page OK':'Ready for test print')).toUpperCase(),'mono'),
       B(b('Cancel queue','cancel','','close'),b(d.hatch?'Shut hatch':'Open hatch','hatch','','printer')),
       B(b('Clear jam','clear',d.jam?'warn':''),b('New toner','toner',!d.ink?'warn':''),b('Flip guide','guide',!d.guide?'warn':'')),
       d.ghost&&[T(d.scanned?'Sequence   '+chant(d).join('   ')+'    /    '+d.ritual+' correct':'Scan the ghost for the sequence.','callout'),

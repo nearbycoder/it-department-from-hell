@@ -2,6 +2,7 @@
 import {keyGlyphs} from './keyboard.js'
 import {mark,surface} from './canvas.js'
 import {consoleScreen} from './pages.js'
+import {printerFault,blocker} from './cases.js'
 import {systems} from '../content/catalog.mjs'
 import {problems} from '../content/problems.mjs'
 const ink='#1a1d22',red='#a8322a',bone='#e4dfd3',faded='#8b877d'
@@ -402,18 +403,15 @@ export function textures(renderer) {
     for(let y=0;y<h;y+=3)rect(c,0,y,w,1,'rgba(0,0,0,.20)')
     const g=c.createRadialGradient(w/2,h/2,h*.42,w/2,h/2,w*.66);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.62)');rect(c,0,0,w,h,g)
   }
-  let last=''
-  return (d,force=false,typed='',hands=false)=>{
-    const key=[d.scenario,d.os,d.serial,typed,d.device,d.step,d.ghost,d.network,d.heat,d.pcOn,d.message,d.printTest,d.pages,d.station,d.verified,d.points,hands,d.validated,d.config,d.lesson,d.load.join(),d.limit.join(),d.jam,d.ink].join()
-    if(!force&&key===last)return
-    last=key
-    const p=problems[d.job],c=crt,W=1024,H=728,lost='#e2705c',fine='#7fd6a2'
+  const lost='#e2705c',fine='#7fd6a2'
+  const monitor=(d,typed,hands)=>{
+    const p=problems[d.job],c=crt,W=1024,H=728
     if(d.station===0&&(!(d.device&1)||!(d.device&32)||!(d.device&256))){
       const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#23272b');g.addColorStop(.5,'#101215');g.addColorStop(1,'#1a1b1d');rect(c,0,0,W,H,g)
       if((d.device&1)&&!(d.device&32)){rect(c,W/2-190,H/2-48,380,96,'#15262f');say(c,'No signal',W/2,H/2-8,34,{align:'center',color:'#cfd8d8'});say(c,'Check the video cable',W/2,H/2+26,20,{align:'center',color:'#93a3a6',weight:500})}
     }else if(hands&&d.station===5&&!d.stage)consoleScreen(c,d)
     else{
-      const ok=d.verified||d.printTest||d.station===0&&d.device===2047&&d.keyHits===2,accent=ok?fine:lost
+      const ok=d.verified||d.station===0&&d.device===2047&&d.keyHits===2,accent=ok?fine:lost
       const bg=c.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#23424b');bg.addColorStop(1,'#152b33');rect(c,0,0,W,H,bg)
       for(const [k,t] of ['My Problems','Recycle Bin','Shared (do not open)','Tickets'].entries()){const y=54+k*122;rect(c,56,y,46,40,'#d6d2c4');rect(c,60,y+4,38,26,['#33586e','#8b8c86','#9c7d3b','#7d3a33'][k]);rect(c,66,y+42,26,5,'#a8a497');say(c,t,79,y+66,15,{align:'center',color:'#e9ebe4',weight:500})}
       rect(c,0,H-44,W,44,'#b9b5a8');rect(c,0,H-44,W,2,'#e4e0d4');rect(c,8,H-37,104,30,'#cdc9bc');mark(c,18,H-33,21,'#8e2f28');say(c,'Start',48,H-22,18,{weight:700});rect(c,W-150,H-37,142,30,'#a9a598');say(c,systems[d.os][0]+'  4:59 PM',W-79,H-21,14,{align:'center',weight:500,max:132})
@@ -431,17 +429,32 @@ export function textures(renderer) {
     }
     glass(c,W,H)
     renderer.setTexture(3,crt.canvas)
+  }
+  const panel=d=>{
     const m=mini
     rect(m,0,0,1024,378,'#0b1215')
     if(d.station===4){
-      const bad=d.ghost||d.jam||!d.ink||d.pages
-      say(m,d.ghost?'I hunger':d.pages?d.pages+' jobs queued':d.jam?'Paper jam':d.ink?'Ready':'Replace toner',50,150,112,{color:bad?lost:fine,weight:600,max:924})
-      say(m,d.ghost?'Offer five sheets, unlined':'LaserWraith 420',54,276,54,{color:'#8fa3a5',weight:500})
+      const fault=printerFault(d)
+      say(m,fault||(d.printTest?'Test page OK':'Ready'),50,150,112,{color:fault?lost:fine,weight:600,max:924})
+      say(m,d.ghost&&!d.pages?'Offer five sheets, unlined':!fault&&!d.printTest?'Press green to print a test':'LaserWraith 420',54,276,54,{color:'#8fa3a5',weight:500,max:924})
     }else{
       say(m,'Rack 04',44,60,42,{color:'#8fa3a5',weight:500});say(m,d.network===255?'Healthy':'Degraded',980,60,46,{color:d.network===255?fine:lost,align:'right'})
       say(m,d.heat+'°',44,226,190,{color:d.heat>64?lost:'#dfe6e2',weight:500})
       for(let i=0;i<3;i++){const y=128+i*70;say(m,'Worker '+(i+1),470,y+22,34,{color:'#8fa3a5',weight:500});rect(m,640,y,340,40,'#162125');rect(m,640,y,Math.min(340,34*d.load[i]),40,d.load[i]>d.limit[i]?lost:fine);rect(m,640+34*d.limit[i],y-5,3,50,'#dfe6e2')}
     }
     renderer.setTexture(10,m.canvas)
+  }
+  // A rising rack temperature should not repaint a printer or a hidden monitor.
+  // Decoration 7 is the wall display sharing the little equipment panel.
+  let lastCRT='',lastPanel=''
+  return (d,force=false,typed='',hands=false)=>{
+    if(force||d.station===0||d.station===5){
+      const key=[d.station,d.stage,d.scenario,d.os,d.serial,d.variant,typed,d.device,d.keyHits,d.step,d.verified,hands,d.validated,d.config,d.probe,d.station===5&&blocker(d)?.[1]].join()
+      if(force||key!==lastCRT){lastCRT=key;monitor(d,typed,hands)}
+    }
+    if(force||d.station===3||d.station===4||(d.decor&128)){
+      const key=(d.station===4?[4,d.pages,d.ghost,d.jam,d.guide,d.ink,d.hatch,d.printTest]:[3,d.network,d.heat,d.load.join(),d.limit.join()]).join()
+      if(force||key!==lastPanel){lastPanel=key;panel(d)}
+    }
   }
 }

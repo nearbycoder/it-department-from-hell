@@ -148,6 +148,22 @@ fn Mayhem.chance(mut m: Mayhem) -> f32 {
     m.dice = (m.dice ^ (m.dice << 5)) & 4294967295
     (m.dice % 10007).to_f32() / 10007.0
 }
+/// Only the incident and its age belong to a save. If two shifts open with the
+/// same alarm, the second must not inherit a half-sprayed fire or a smaller swarm.
+fn Mayhem.clear_alerts(mut m: Mayhem, mut w: bxr.World) {
+    m.swarm = 99
+    m.blaze = 99
+    m.left = 0
+    m.zap = 0.0
+    m.fires = [Fire {}; 3]
+    for i in 0..PESTS {
+        if m.pests[i].live { w.set_shown(m.pests[i].e, false); m.pests[i].live = false }
+    }
+    for i in 0..SPECKS {
+        if m.specks[i].live { w.set_shown(m.specks[i].e, false); m.specks[i].live = false }
+    }
+}
+
 /// From minus one to one.
 fn Mayhem.any(mut m: Mayhem) -> f32 { m.chance() * 2.0 - 1.0 }
 fn Mayhem.scatter(mut m: Mayhem, by: f32) -> math.Vec3 { let (x, y, z) = (m.any(), m.any(), m.any()); v(x, y, z).scale(by) }
@@ -230,6 +246,7 @@ fn Game.havoc(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     let eye = f.head.pos
     let m = move g.mess
     let on = s.alarmed()
+    let quiet = s.comfort != 0
     let burning = if on { first_of(s.disasters & FLAMMABLE) } else { 99u32 }
     let flying = if on { first_of(s.disasters & AIRBORNE) } else { 99u32 }
     let over: u32 = 99
@@ -252,13 +269,13 @@ fn Game.havoc(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
                 fire.heat = std.f32.min(1.0, fire.heat + dt * 0.45)
                 let at = hot_spot(s, i)
                 let near = at.distance(eye) < 3.0
-                if near && m.chance() < dt * 24.0 {
+                if near && m.chance() < dt * (if quiet { 13.0 } else { 24.0 }) {
                     let cell = X_FLAME + (m.chance() * 2.99).to_u32()
                     let (x, z, tall) = (m.any(), m.any(), m.chance())
                     m.emit(mut w, BLAZE, cell, Speck { at: at.add(v(x * 0.17 * fire.heat, 0.05, z * 0.06)), speed: v(x * -0.05, 0.26 + 0.24 * tall, 0.02), spin: x * 0.5, life: 0.55, size: (0.21 + 0.15 * tall) * (0.4 + 0.6 * fire.heat), grow: -0.06, drag: 0.2, alpha: 0.95, rgb: 0xffc489 })
                 }
-                if m.chance() < dt * 3.4 * fire.heat { m.smoke(mut w, at.add(v(0.0, 0.24, -0.04)), fire.heat) }
-                if m.chance() < dt * 1.2 { m.sparks(mut w, at, 2, 0xffb060, 0.5) }
+                if m.chance() < dt * (if quiet { 1.1 } else { 3.4 }) * fire.heat { m.smoke(mut w, at.add(v(0.0, 0.24, -0.04)), fire.heat) }
+                if !quiet && m.chance() < dt * 1.2 { m.sparks(mut w, at, 2, 0xffb060, 0.5) }
             }
             m.fires[i] = fire
         }
@@ -266,7 +283,7 @@ fn Game.havoc(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         for i in 0..FIRES { if m.fires[i].out { caught = true } }
         if alight == 0 && caught { over = burning }
         g.desk.flames = alight
-    } else { g.desk.flames = 0 }
+    } else if burning == 99 { g.desk.flames = 0 }
 
     // Swarms. They come out of the machine and want to be looked at.
     if m.swarm != flying {
@@ -322,7 +339,7 @@ fn Game.havoc(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         }
         p.at = p.at.add(p.speed.scale(dt))
         let size = 0.125 * std.f32.min(1.0, 0.2 + p.age * 3.0)
-        let flap = 0.75 * std.f32.sin(p.age * 6.1 + p.seed)
+        let flap = if quiet { 0.20 * std.f32.sin(p.age * 3.0 + p.seed) } else { 0.75 * std.f32.sin(p.age * 6.1 + p.seed) }
         w.set_shown(p.e, true)
         w.set_pos(p.e, p.at)
         w.set_scale(p.e, v(size, size, 1.0))
@@ -337,7 +354,7 @@ fn Game.havoc(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         if m.zap <= 0.0 {
             m.zap = 1.1 + 2.4 * m.chance()
             let x = m.any() * 0.2
-            m.sparks(mut w, hot_spot(s, 0).add(v(x, -0.22, 0.12)), 9, 0xbfe0ff, 1.3)
+            if !quiet { m.sparks(mut w, hot_spot(s, 0).add(v(x, -0.22, 0.12)), 9, 0xbfe0ff, 1.3) }
             g.desk.hear(CUE_ZAP)
         }
     }
@@ -397,7 +414,7 @@ fn Game.havoc(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     if m.jolt < 0.5 {
         m.jolt += dt
         let station = (if s.station == 5 { 0u32 } else { s.station }).to_u64()
-        let kick = if m.jolt >= 0.5 { 0.0 } else { std.f32.sin(m.jolt * 62.0) * (0.5 - m.jolt) * 0.034 }
+        let kick = if quiet || m.jolt >= 0.5 { 0.0 } else { std.f32.sin(m.jolt * 62.0) * (0.5 - m.jolt) * 0.034 }
         w.set_pos(g.scene.stations[station], g.scene.berths[station].add(v(kick, kick.abs() * 0.5, 0.0)))
     }
 
@@ -417,10 +434,10 @@ fn Game.havoc(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
 /// Dealt with by hand, which costs nothing and is remembered.
 fn Game.settled(mut g: Game, mut w: bxr.World, i: u32) {
     if (g.desk.disasters & bit(i)) == 0 { return }
-    g.desk.act(ACT_CONTAIN, i, 2)
+    g.desk.act(ACT_CONTAIN, i, 3)
     g.desk.hear(CUE_TADA)
     let at = hot_spot(g.desk, 0).add(v(0.0, 0.05, 0.22))
-    g.mess.confetti(mut w, at, 18)
+    g.mess.confetti(mut w, at, if g.desk.comfort != 0 { 6 } else { 18 })
 }
 
 /// A hand, or whatever is in it, went through a swarm.
@@ -494,8 +511,9 @@ fn Game.spray(mut g: Game, mut w: bxr.World, i: u64, at: bxr.input.Pose, dt: f32
     if best > 0.62 { dir = unit(dir.scale(0.2).add(help.scale(0.8))) }
     let r = g.reach[i]
     r.path += dt
-    while r.path > 0.019 {
-        r.path -= 0.019
+    let interval: f32 = if g.desk.comfort != 0 { 0.038 } else { 0.019 }
+    while r.path > interval {
+        r.path -= interval
         let off = g.mess.scatter(0.16)
         g.mess.emit(mut w, HAZE, X_FOAM, Speck { at: nozzle, speed: dir.scale(3.0).add(off), life: 0.55, size: 0.055, grow: 0.50, fall: 0.3, drag: 1.6, alpha: 0.85, rgb: 0xf2f4f6 })
     }

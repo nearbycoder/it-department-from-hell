@@ -1,14 +1,13 @@
 // Everything printed, stamped or written on in a headset: tickets, floppies, Bill's cards,
 // the change deck and the wristwatch. Drawn at reading size for arm's length.
 import {surface,mark} from './canvas.js'
-import {incident,addresses,playbook,guidance,money,bit,serviceReady,free,countdown,pinNames,reading,receiptAction,blocker} from './cases.js'
+import {incident,addresses,playbook,guidance,money,bit,serviceReady,free,countdown,pinNames,reading,receiptAction,blocker,invoice,openIncidents,recovery,effectSource} from './cases.js'
 import {lab,labHint} from './lab.js'
 import {staff} from '../content/people.mjs'
 import {problems,stations} from '../content/problems.mjs'
 import {stories} from '../content/stories.mjs'
 import {messages} from '../content/contract.mjs'
 import {modes,ranks,kinds,looms} from '../content/catalog.mjs'
-import {responses} from '../content/responses.mjs'
 import {disasters} from '../content/people.mjs'
 import {preferences,followup,styles} from '../content/calls.mjs'
 import {reactions,tips,stars} from '../content/reactions.mjs'
@@ -214,8 +213,22 @@ const sided=(d,text)=>d.layout===1&&text?text.replace(/\b(your) left\b/gi,'$1 ri
 // What Bill has to say. One card, one idea, readable across a desk.
 export function speech(d,options){
   const m=words(d,options)
+  if(!d.stage&&d.disasters&&!d.chill&&!m.alert&&m.task){
+    m.aside=disasters[d.lastDisaster].name+' · '+recovery(d,{xr:true,bare:options?.bare})
+    m.wrong=true
+  }
   for(const part of ['body','task','aside'])m[part]=sided(d,m[part])
   return m
+}
+function alarm(d,bare){
+  const urgent=disasters[d.lastDisaster],count=openIncidents(d).length
+  const cost=invoice(d,25)
+  const button='Red STOP · '+(d.cash>=cost?money(cost):'−'+(d.buzz?1:3)+' patience')
+  const spraying=d.held===361&&d.flames
+  const task=spraying?(bare?'Point the nozzle at the flames.':'Hold the trigger. Aim at the flames.'):recovery(d,{xr:true,bare})
+  const active=spraying?disasters[effectSource(d,true)]||urgent:urgent
+  return {who:active.name,role:count+' open',body:active.body,
+    task,aside:button+(active!==urgent?' for '+urgent.name:count>1?' for this incident only.':' · On-site fixes are free.'),wrong:true,alert:true}
 }
 function words(d,{feedback='',bare=false}={}){
   const lesson=d.mode===14&&d.lesson?lessons[d.lesson]:null
@@ -244,8 +257,8 @@ function words(d,{feedback='',bare=false}={}){
     const wrong=feedback===messages[156]||d.message===75&&feedback
     return {who:lesson[0],role:d.lesson<hired?d.lesson+' of '+(hired-1):'',body:lesson[1],task:lesson[2]===''?'':(bare&&lesson[4]&&!lesson[3]?lesson[4]:lesson[2]),aside:bare?(lesson[3]?lesson[4]:''):lesson[3],progress:d.lesson/(hired-1),wrong}
   }
-  if(!d.stage&&!d.disasters){
-    if(d.message===75&&feedback&&d.scanned)return {who:'Bill',role:'Live check',body:reading(d),task:headsetHint(d),wrong:true}
+  if(!d.stage){
+    if(!d.disasters&&d.message===75&&feedback&&d.scanned)return {who:'Bill',role:'Live check',body:reading(d),task:headsetHint(d),wrong:true}
     if(d.mark&&!d.verified)return {who:'Bill',role:'Workaround',body:'$12, six XP and two more tickets. Finance loves this one.',task:'Tube to file. Stamp FIXED to cancel.',aside:'Costs 15 uptime and caller trust.'}
     if(d.advice===314||d.held===314&&d.advice===310){
       const note=d.complication===3
@@ -266,13 +279,8 @@ function words(d,{feedback='',bare=false}={}){
     if(d.advice===311&&d.held===310)return {who:'Bill',role:'',body:'Drop the ticket into the brass tube.',task:''}
     if(d.verified&&d.advice===310)return {who:'Bill',role:'',body:'Repair verified. Pick up the ticket.',task:'Send it up the brass tube.'}
   }
+  if(d.disasters&&!d.chill)return alarm(d,bare)
   if(feedback)return {who:'Bill',role:'',body:feedback,task:''}
-  if(d.disasters&&!d.chill){
-    const v=disasters[d.lastDisaster],r=responses[v.id]
-    const hands=d.flames?(d.held===361?(bare?'Point the nozzle at the flames.':'Pull the trigger. Aim at the flames.'):'Grab the red extinguisher on your left.'):d.pests?'Swat '+d.pests+' more. By hand.':r[4]??''
-    const button='the red button'+(d.cash>=25?' ($25).':' (costs patience).')
-    return {who:v.name,role:'Incident',body:v.body,task:hands||'Hit '+button,aside:hands?'Or hit '+button:'',wrong:true}
-  }
   const n=d.advice
   const key=n>=336&&n<=338?336:n>=340&&n<=342?340:n>=330&&n<=335?330:n
   if(n>=321&&n<=325)return {who:'Bill',role:'',body:'This is a job for the '+['desk','PC bench','cable board','rack','printer'][n-321]+'.',task:'Press '+names[8+n-321]+' on the hoist control.'}
@@ -312,8 +320,12 @@ function watch(c,d){
   const row=(y,name,value,share,color)=>{say(c,name,22,y,34,{font:type,color:'#8ba0a6'});say(c,value,w-22,y,46,{font:type,align:'right',color,weight:700});rect(c,22,y+13,w-44,10,'#1e2a2f');rect(c,22,y+13,(w-44)*share,10,color)}
   row(58,'NERVE',d.patience+'%',d.patience/100,d.patience<35?'#ff6a55':'#79e2a7')
   row(146,'UPTIME',d.uptime+'%',d.uptime/100,d.uptime<45?'#ff6a55':'#7cc7e8')
-  say(c,d.mode===2?countdown(Math.max(0,480-d.seconds)):money(d.cash),22,246,56,{font:type,color:'#f3ddb0',weight:700})
-  if(d.disasters)say(c,'ALERT',w-22,242,42,{font:type,align:'right',color:'#ff6a55',weight:700})
+  say(c,d.mode===2?countdown(Math.max(0,480-d.seconds)):money(d.cash),22,246,56,{font:type,color:'#f3ddb0',weight:700,max:d.disasters?176:w-44})
+  if(d.disasters){
+    const risk=d.chain<3&&d.disasterTime<32
+    const text=openIncidents(d).length+(risk?'! '+(32-d.disasterTime)+'s':' OPEN')
+    say(c,text,w-22,242,42,{font:type,align:'right',color:'#ff6a55',weight:700,max:168})
+  }
 }
 
 export function pages(renderer){
@@ -330,7 +342,7 @@ export function pages(renderer){
     once('slip',[d.mode,d.serial,d.stage,d.scenario,d.variant,check,!!d.disasters,d.verified,d.mark,d.approval,d.complication,d.earned,d.done,d.bonus>=100,d.queue[0]].join(),()=>slip(paper,d,check),12,paper)
     const m=speech(d,state)
     once('card',JSON.stringify(m),()=>balloon(card,m),13,card)
-    once('watch',[d.patience,d.uptime,d.cash,d.disasters,d.mode===2&&d.seconds].join(),()=>watch(wrist,d),14,wrist)
+    once('watch',[d.patience,d.uptime,d.cash,d.disasters,d.chain<3&&d.disasterTime,d.mode===2&&d.seconds].join(),()=>watch(wrist,d),14,wrist)
     once('dial',[d.deskHeight,d.stature,d.arms].join(),()=>readout(dial,d),21,dial)
     const line=playbook(d)
     if(line)line.actions.forEach((text,i)=>once('disk'+i,text,()=>floppy(disks[i],text,i,['#263f7c','#7c2636','#2a5a46'][i]),15+i,disks[i]))
@@ -347,7 +359,12 @@ export function consoleScreen(c,d){
   const on='#8ff0bd',amber='#f5c26a'
   say(c,'RECOVERY CONSOLE',34*s,48*s,24*s,{font:type,color:on,weight:700});say(c,line?'STEP '+(d.step+1)+' / 3':'DONE',w-34*s,48*s,24*s,{font:type,align:'right',color:amber,weight:700})
   rule(c,34*s,62*s,w-68*s,'#2c5a4c',2*s)
-  if(!line){say(c,'SERVICE RESTORED',w/2,h*.48,58*s,{font:head,weight:400,align:'center',color:on});say(c,'Stamp the ticket.',w/2,h*.6,30*s,{align:'center',color:amber});return}
+  if(!line){
+    const next=blocker(d)?.[0]||(d.verified?'File the ticket in the tube.':'Stamp the ticket.')
+    say(c,'SERVICE RESTORED',w/2,h*.48,58*s,{font:head,weight:400,align:'center',color:on})
+    say(c,next,w/2,h*.6,30*s,{align:'center',color:amber,max:w-68*s})
+    return
+  }
   fit(c,line.finding,34*s,78*s,w-68*s,250*s,[40,36,32,28,25].map(n=>n*s),{weight:600,color:'#e8f7ee',lead:1.26})
   const spec=lab(d),plan=d.step===1&&!d.validated&&spec.kind!=='none',node=d.step===1&&d.config!==d.probe
   const y=h-172*s

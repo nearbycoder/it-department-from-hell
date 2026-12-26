@@ -6,7 +6,36 @@ export const films=({sim,d,r,pause,put,story,who,trouble,patch,bench,swat,douse,
   const fit=(...ids)=>async()=>{await pause(60);for(const i of ids)await put(i>3&&i!==5?0:1,50+i,60+i)}
   const part=(name,words,parts,before,eye,frames)=>({name,words,frames,set:()=>{bench(...before);if(parts[0]===6)sim.send('paste')},eye,play:fit(...parts)})
   const over=[[.02,1.30,-.06,-.02,1.05,-.60],[-.03,1.25,-.12,-.06,1.06,-.58]]
+  const lowered=[[-.64,.50,.36],[.64,.50,.36]]
   return {
+    gallery:[
+      {name:'shift',frames:50,set:start('mouse',who('Wendy')),lead:245,hands:lowered,
+        eye:[[.055,1.56,.81,-.065,1.065,-.98]]},
+      {name:'handset',frames:120,set:start('mouse',who('Pam')),lead:190,hands:[lowered[0],[.36,1.03,-.15]],
+        eye:[[.06,1.38,.20,.42,.88,-.54],[.01,1.33,.25,.078,1.065,-.66]],
+        play:async()=>{
+          if(!await r.grab(1,315))throw Error('Missed the handset')
+          const [x,y,z]=sim.x.input.slice(8,11)
+          if(!await r.carry(1,[x+.13,y-.05,z-.05],{done:()=>d.onCall===1,pause:60}))throw Error('No answer')
+          await r.carry(1,[.295,1.305,-.16],{pause:100,speed:.015})
+        }},
+      {name:'patch',frames:105,set:()=>{sim.start(0,623,story('cable',who('June')));sim.send('trace')},hands:[home[0],lowered[1]],
+        eye:[[-.06,1.28,.17,-.09,.94,-.60],[.08,1.20,.13,-.10,.914,-.52]],
+        play:async()=>{
+          if(!await r.grab(0,140))throw Error('Missed the red lead')
+          const [x,y,z]=r.target(89+d.route[0])
+          await r.carry(0,[x-.105,y+.05,z+.20],{pause:40,speed:.012})
+        }},
+      {name:'overtime',frames:96,lead:150,calm:false,tilt:.12,eye:[[-.145,1.445,-.025,-.353,1.18,-.84]],
+        set:()=>{
+          // Let the Friday release spread to the hot aisle while Gary waits for a duplex repair.
+          sim.send('setting',0,0)
+          sim.start(2,338,story('duplex',who('Gary')))
+          for(let k=0;k<35;k++)sim.frame(1)
+          sim.send('contain',3,1)
+        },
+        play:async()=>{await pause(80);if(!await r.grab(0,361))throw Error('Missed the extinguisher');await douse(5200)}}
+    ],
     launch:[
       {name:'floor',frames:112,from:14,words:['1,402 EMPLOYEES.','ONE I.T. DEPARTMENT.'],gap:40,set:start('mouse',who('Karen')),lead:260,
         eye:[[1.25,1.60,1.05,-.30,1.16,-1.1],[.30,1.44,.42,-.62,1.24,-1.30]]},
@@ -56,6 +85,7 @@ export const music={launch:{file:'assets/audio/overtime.mp3',at:7.3,level:.8}}
 export const loudness={launch:2.1,bench:2.8}
 /** Pictures for the site, without words: shot, how far into it, and a name. */
 export const stills={
+  gallery:[['shift',.42,'shift'],['handset',.82,'handset'],['patch',.69,'patch'],['overtime',.57,'overtime']],
   launch:[['floor',.80,'office'],['call',.62,'call'],['build',.52,'build'],['fire',.36,'fire'],['swarm',.13,'swarm'],['dark',.6,'dark']],
   bench:[['boot',.9,'boot']],
   cover:[['cover',.7,'cover']]

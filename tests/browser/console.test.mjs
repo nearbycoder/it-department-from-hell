@@ -10,6 +10,20 @@ const plan=page=>page.evaluate(()=>{
   return {...d,...Object.fromEntries(Object.entries(d).filter(([,v])=>v instanceof Uint32Array).map(([k,v])=>[k,Array.from(v)]))}
 })
 const choose=(p,d,step)=>cmd(p,'command '+(((d.variant>>>(step*3))+d.job+step)%3))
+test('a phone without WebGL can reach every step of Incident Command and return to the ticket',async t=>{
+  const {page,url}=await setup(t,{args:['--disable-webgl'],context:{viewport:{width:390,height:844},isMobile:true,hasTouch:true}})
+  await ready(page,url,'mode=friday&case=5')
+  await page.evaluate(()=>{shift.sim.start(2,338,5);shift.changed()})
+  assert(await page.evaluate(()=>shift.rt.metrics.flat))
+  const tap=(run,scope='#window')=>page.locator(scope+' [data-run="'+run+'"]').first().tap({timeout:5500})
+  await tap('@incidents','#hud-top')
+  await tap('@response 3')
+  const {cash}=await state(page,'cash')
+  for(let step=0;step<3;step++)await tap('contain 3 0 '+step)
+  await page.waitForFunction(()=>shift.panel==='ticket')
+  assert.deepEqual(await state(page,'disasters cash errors'),{disasters:0,cash,errors:0})
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+})
 test('all 22 software repairs via the visible console and change editor',async t=>{
   const {page,url}=await setup(t)
   page.setDefaultTimeout(5500)

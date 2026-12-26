@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Experience} from '../dist/host/core.js'
+import * as abi from '../dist/host/abi.js'
 import {Simulation, offsets, words, upgrade, Saves, today} from '../dist/js/engine.js'
 import {stories} from '../content/stories.mjs'
 import {lessons,hired} from '../content/lessons.mjs'
@@ -30,6 +31,38 @@ test('live checks track every authored fault through repair and resume without s
   s.dispose()
 })
 test('standalone Blood module, no imports',()=>assert.deepEqual(WebAssembly.Module.imports(module),[]))
+test('the shipped office stops walking when both controller poses vanish',()=>{
+  // The build on Pages must pass this even on runners without a headset or WebGL.
+  const sim=game(),input=new Float32Array(abi.IN_WORDS),left=abi.IN_HANDS,hz=90
+  sim.start(0,7,5)
+  input[abi.IN_MODE]=abi.MODE_VR
+  input[abi.IN_DEVICE]=abi.DEVICE_QUEST
+  input[abi.IN_REFRESH_HZ]=hz
+  input[abi.IN_VIEW_COUNT]=2
+  input.set([0,1.2,0,0,0,0,1],abi.IN_HEAD)
+  for(let i=0;i<4;i++)input.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],abi.IN_VIEWS+i*16)
+  input[left+abi.HAND_KIND]=abi.HAND_CONTROLLER
+  for(const pose of [abi.HAND_GRIP,abi.HAND_AIM])input.set([-.23,1,-.17,0,0,0,1],left+pose)
+  let frame=0
+  const move=(frames,mask,y)=>{
+    input[left+abi.HAND_TRACKED]=mask
+    input[left+abi.HAND_STICK_Y]=y
+    for(let i=0;i<frames;i++){
+      sim.x.input.set(input)
+      sim.frame(1/hz,++frame/hz)
+    }
+    return sim.x.input[abi.IN_HEAD+2]
+  }
+  try{
+    const both=abi.TRACKED_GRIP|abi.TRACKED_AIM
+    const aisle=move(142,both,1),walking=move(18,both,-1)
+    assert(aisle>2&&walking<aisle&&walking>1.75)
+    const stopped=move(38,0,-1)
+    assert.equal(move(50,0,-1),stopped)
+    const grip=move(18,abi.TRACKED_GRIP,-1)
+    assert(grip<stopped-.1&&move(18,abi.TRACKED_AIM,-1)<grip-.1)
+  }finally{sim.dispose()}
+})
 test('all authored tickets can be solved, and all have a shortcut',()=>{
   const sim=game()
   assert(stories.length>=250)

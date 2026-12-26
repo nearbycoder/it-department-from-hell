@@ -196,6 +196,8 @@ fn Desk.respond(mut s: Desk, i: u32, route: u32, step: u32) {
     if route==1 { s.contain(i,1); return }
     // The big red button without a budget behind it.
     if route==2 { s.contain(i,0); return }
+    // Extinguishing the last flame or batting away the last page is an on-site repair.
+    if route==3 && ((FLAMMABLE | AIRBORNE) & bit(i))!=0 { s.contain(i,2); return }
     let j=i.to_u64()
     if step!=s.response[j] {
         s.frustrate(2)

@@ -3,7 +3,7 @@
 import { parts, kinds, looms, systems, companies, eras, modes } from '../content/catalog.mjs'
 import { problems, stations } from '../content/problems.mjs'
 import { stories } from '../content/stories.mjs'
-import { staff } from '../content/people.mjs'
+import { staff, disasters } from '../content/people.mjs'
 import {keyValue} from './keyboard.js'
 import { devices, tools } from '../content/contract.mjs'
 
@@ -20,6 +20,7 @@ export const post = ['Ready','Missing part','Socket mismatch','Part failure','Op
 export const folders = ['People','Finance','Security']
 export const numbers = new Intl.NumberFormat('en-US')
 export const money = n=>'$'+numbers.format(n)
+export const invoice=(d,base)=>workshop(d)?0:base+(d.meeting===2?10:0)
 export const countdown = n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
 export const reference = d=>'#'+(4100+d.serial)
 export function receiptAction(d){
@@ -109,6 +110,47 @@ export function blocker(d) {
   if(d.complication===2)return ['Calm down the caller','chat']
   if(d.complication===3)return ['Have the manager sign off','approvals']
   if(d.mode===7&&d.approval<2)return ['Collect both signatures','approvals']
+}
+export function openIncidents(d){
+  const ids=[]
+  for(let i=0;i<disasters.length;i++)if(bit(d.disasters,i)){
+    if(i===d.lastDisaster)ids.unshift(i)
+    else ids.push(i)
+  }
+  return ids
+}
+// Like Game.havoc, show one swarm and one fire at a time. Neither is necessarily
+// the next incident to spread, which is the one the STOP button will resolve.
+export function effectSource(d,fire){
+  return disasters.findIndex(({id,effect},i)=>bit(d.disasters,i)&&id!=='out'&&id!=='intern'&&(effect==='heat')===fire)
+}
+/** Follow the risk at the top of the incident board, even if other effects are visible. */
+export function recovery(d,{xr=false,bare=false,visible=true}={}){
+  const id=disasters[d.lastDisaster].id
+  if(id==='out'){
+    if(d.station!==0&&d.station!==5)return xr?'Press DESK on the hoist for the UPS.':'Go to Desk for the UPS.'
+    return bit(d.device,6)?'Reset the UPS with the lower button.':'Clear the overload with the top UPS button.'
+  }
+  if(id==='intern')return d.station===2?'Turn the switch back on.':xr?'Press CABLES on the hoist.':'Go to the cable board.'
+  if(id==='blizzard'||id==='revenant'){
+    if(d.station!==4)return xr?'Press PRINTER on the hoist.':'Go to the printer.'
+    if(id==='blizzard')return 'Press the red X to cancel the queue.'
+    return d.hatch?'Fit fresh toner.':'Open the front cover for fresh toner.'
+  }
+  if(id==='heatwave'&&!visible)return 'Go to the rack and turn on cooling.'
+  if(id==='heatwave'&&d.station===3&&!d.fan)return 'Turn on rack cooling.'
+  if(visible&&effectSource(d,true)===d.lastDisaster){
+    if(!xr)return 'Click the flames to put them out.'
+    if(d.held!==361)return 'Grab the extinguisher on your left.'
+    return bare?'Point the nozzle at the flames.':'Hold the trigger. Aim at the flames.'
+  }
+  if(id==='invoice')return 'Set the cloud cap to three or fewer.'
+  if(id==='espresso'&&!d.breakTime)return 'Take a break to cool the coffee bot.'
+  if(visible&&d.pests&&effectSource(d,false)===d.lastDisaster)return (xr?'Swat ':'Tap ')+d.pests+' more flying objects.'
+  return xr?'Tablet → Active incidents → recovery order.':'Open the incident board for the recovery order.'
+}
+export function printerFault(d){
+  return d.pages?numbers.format(d.pages)+' pages queued':d.ghost?'I hunger':d.jam?'Paper jam':!d.guide?'Check guide':!d.ink?'Replace toner':d.hatch?'Cover open':''
 }
 // A reading describes what we can measure now. The caller's original clue stays
 // in the case file, even after the technician changes a part or starts a test.

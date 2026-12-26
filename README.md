@@ -51,6 +51,10 @@ Probe the machine or ask the caller for details. The live check on the paper and
 updates as you work. An emergency or a new sign-off request cancels verification. Clear it and stamp
 again. In a shared shift, either technician can send a receipt. The lead keeps the save.
 
+When alarms overlap, the wristwatch counts the open incidents and shows how long you have until the
+next one spreads. The red STOP button handles the first incident on the board at the price shown.
+For a free fix, follow the equipment prompts, swat the flying paperwork or aim the extinguisher.
+
 ## Where things are
 
 | | |
@@ -68,6 +72,15 @@ minute and needs Chrome. `scripts/surfaces/weave.py` draws the carpet, the ceili
 
 `npm run films` shoots the trailers again: robot arms play the game in an emulated Quest 3 while the camera
 runs. `npm run films -- --stills` takes the pictures on the site. Both need Chrome, FFmpeg and `cwebp`.
+
+Run `npm run films -- gallery --stills` after building to recapture these four gameplay stills.
+
+| Scene | Gameplay |
+| --- | --- |
+| [Overtime](web/media/shot-overtime.webp) | Gary clutches his head as the printer catches fire during Friday Deployment. |
+| [Opening shift](web/media/shot-shift.webp) | Wendy waits behind the desk under the zero-day incident sign. |
+| [On the phone](web/media/shot-handset.webp) | A gloved hand holds the red receiver as Pam proposes a daily meeting about the ticket. |
+| [Patch panel](web/media/shot-patch.webp) | A left hand moves the red lead across the five color-coded sockets while June watches. |
 
 ## License
 

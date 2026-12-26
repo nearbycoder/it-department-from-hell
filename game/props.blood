@@ -56,14 +56,14 @@ fn Scene.perform(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
     let ringing = s.ringing()
     let shake = if ringing && s.comfort == 0 { std.f32.sin(r.phase * 74.0) * 0.045 * flag((r.phase * 1.3).to_u32() % 2 == 0).to_f32() } else { 0.0 }
     if s.held != HANDSET { w.set_rot(p.handset, rz(shake)) }
-    w.set_color(p.lamp, tint(if ringing { if (r.phase * 5.0).to_u32() % 2 == 0 { RED } else { 0x401008 } } else if s.onCall != 0 { GREEN } else { 0x33281a }))
+    w.set_color(p.lamp, tint(if ringing { if s.comfort != 0 || (r.phase * 5.0).to_u32() % 2 == 0 { RED } else { 0x401008 } } else if s.onCall != 0 { GREEN } else { 0x33281a }))
 
     // Alarm. It turns, it does not strobe.
-    let alarm = s.disasters != 0 && (s.chill == 0 || s.mode == MODE_TRAINING)
+    let alarm = s.alarmed()
     w.set_color(p.beacon, tint(if alarm { RED } else { 0x4a1512 }))
     w.set_shown(p.beam, alarm)
     if alarm {
-        let glow = 0.6 + 0.4 * std.f32.sin(r.phase * 3.4)
+        let glow = if s.comfort != 0 { 0.52 } else { 0.6 + 0.4 * std.f32.sin(r.phase * 3.4) }
         w.set_scale(p.beam, v(0.50 * glow + 0.12, 0.30 * glow + 0.08, 1.0))
     }
 
@@ -106,7 +106,7 @@ fn Scene.perform(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
     let clear: f32 = if s.layout == 1 && s.station == 1 { 0.24 } else { 0.0 }
     let board = v(0.585 * flip, height + clear + (if s.tablet == 1 { 0.80 } else { 0.50 }), -0.50)
     // On a stroll he only speaks up when there is something to say.
-    let says = s.stage == 1 || s.schooled() || s.lesson == L_DONE || s.onCall != 0 || (s.showHint == 1 && !p.roam) || (s.message != 0 && r.event < 3.4)
+    let says = alarm || s.stage == 1 || s.schooled() || s.lesson == L_DONE || s.onCall != 0 || (s.showHint == 1 && !p.roam) || (s.message != 0 && r.event < 3.4)
     let perch = v(0.36 * flip, height + (if s.tablet == 1 { 0.98 } else { 0.70 }), -0.56)
     let goal = perch
     if s.bonus >= 100 && s.stage == 0 && !p.roam { goal = v(0.17 * flip, height + 0.52, -0.30) }
