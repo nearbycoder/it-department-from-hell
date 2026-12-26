@@ -9,7 +9,7 @@ import {stories} from '../content/stories.mjs'
 import {staff,disasters,meetings} from '../content/people.mjs'
 import {tools,devices} from '../content/contract.mjs'
 import {incident,pinNames,colour,blades,keyNames,chant,bit,free,workshop,post,layers,folders,playbook,
-  money,countdown,reference,priority,hardwareReading,guidance,blocker,serviceReady,numbers} from './cases.js'
+  money,countdown,reference,priority,hardwareReading,guidance,blocker,serviceReady,numbers,reading,receiptAction} from './cases.js'
 
 export const button=(label,run,tone='',icon='',detail='')=>({label,run,tone,icon,detail})
 const b=button
@@ -68,6 +68,7 @@ export function app(name,d,context={}){
   const contact=incident(d)
   const buyable=workshop(d)?4:Math.min(4,1+Math.floor((d.rank+1)/2)+(bit(d.perks,1)?2:0))
   if(id==='ticket'&&d.stage)return app('report',d,context)
+  if((id==='reply'||id==='explain')&&!d.verified)return app('ticket',d,context)
   if(id==='ticket'&&freePlay)return W(mode.name,'tools',T(mode.body),T(hint,'callout'),stationsBar,
     B(n('Equipment','equipment','tools'),n('Inventory','parts','chip'),n('Decor','decor','plant')),B(n('Settings','settings','settings'),n('Games','modes','game')))
   switch(id) {
@@ -84,10 +85,11 @@ export function app(name,d,context={}){
       P(d.caller,contact.title,caller.role+'  /  '+priority(d)),T('“'+contact.body+'”'),traffic,
       dispatch&&dispatch[1]!=='incidents'&&B(urgent(dispatch[0],'@'+dispatch[1])),
       B(active,!d.verified&&n('Talk','chat','chat'),n('Details','details','file')),
-      d.scanned&&T(p.clue,'callout'),d.showHint&&T(hint,'good'),
+      d.scanned&&T(contact.asset+' · '+reading(d),'callout'),d.showHint&&T(hint,'good'),
       B(n('Controls','equipment','tools'),b(d.showHint?'Hide hint':'Hint','hint','','bulb'),d.mode!==3&&n('Shortcut','shortcut','bolt')),
       B(n('Queue','queue','mail'),n('Stations','stations','monitor'),n('Apps','home','apps')))
     case 'details':return W('Service record','file',H(p.name),T(contact.issue,'mono'),T(contact.account),T(contact.context,'callout'),
+      d.scanned&&[H('Initial diagnosis'),T(p.clue),H('Live check'),T(reading(d),serviceReady(d)?'good':'callout')],
       G('Case file',[['Open for',countdown(d.age)],['Priority',priority(d)],['Owner',caller.name],['Desk',stations[p.station]],['Errors',d.errors],['Trust',d.trust+'/10']]),
       d.escalated&&T('“'+caller.escalation+'”','warn'),
       B(n('Call','chat','chat'),n('Run checks','telemetry','scan'),n('Ticket','ticket','ticket')))
@@ -151,12 +153,12 @@ export function app(name,d,context={}){
     }
     case 'equipment':return app(localActions[d.station],d,context)
     case 'telemetry':return W('Diagnostics','scan',
-      T(d.scanned?p.clue:'The diagnostic probe is the yellow tool on the right.','callout'),
+      T(d.scanned?contact.asset+' · '+reading(d):'The diagnostic probe is the yellow tool on the right.','callout'),
       B(action('Run scan','scan','scan'),n(stations[d.station],'equipment',stationIcons[d.station])),
       H('Machine readings'),T(hardwareReading(d),'mono'),
       G('Office',[['Desk',d.device===2047&&d.keyHits>1?'OK':'Attention'],['Network',d.network===255?'OK':'Degraded'],['Rack',d.heat+'°C'],['Mirror',d.failed?'Failed':'Online'],['Queue',numbers.format(d.pages)],['Cloud',money(d.cost)+' / 30s']]),
       B(n('Network','topology','network'),n('Cloud','cloud','cloud'),n('Ticket','ticket','ticket')))
-    case 'desk':return W('Desk controls','monitor',T(d.scanned?p.clue:'Operate the same switches and plugs as the physical desk.','callout'),
+    case 'desk':return W('Desk controls','monitor',T(d.scanned?reading(d,0):'Operate the same switches and plugs as the physical desk.','callout'),
       [0,1,2,3,4,5,6,7,8,9,10].map(i=>b(devices[i]+(bit(d.device,i)?' ✓':''),'device '+i,bit(d.device,i)?'':'warn')).reduce((r,v,i,list)=>i%2?r:r.concat(B(v,list[i+1])),[]),
       H('Number pad'),[0,3,6].map(i=>B(...keyNames.slice(i,i+3).map((key,j)=>b(key,'key '+(i+j),d.scanned&&d.keyTarget===i+j&&d.keyHits<2?'alert':'')))),again)
     case 'bench':return W('Test bench','chip',T(hardwareReading(d),'mono'),
@@ -334,8 +336,8 @@ export function app(name,d,context={}){
         H(job.title),T(d.shortcut?p.consequence:'“'+(d.understood?preferences[d.caller][2]:d.trust>=2?caller.kind:caller.talk)+'”',d.shortcut?'warn':'good'),
         G('Receipt',[['Income','+'+money(d.earned)],['XP','+'+d.lastXp],['Streak',d.streak],['Trust',d.trust+'/10']]),
         d.badge&&[H('Promoted · '+grade),T('+$120 in departmental funding. Your personal salary remains unchanged.','good')],
-        T((mode.goal?d.done+' / '+mode.goal:d.done)+' closed  /  '+(d.mode===13?'Pass the keyboard to technician '+(d.done%2+1)+'.':d.backlog+' waiting.'),'mono'),
-        B(action(d.done===mode.goal?'Final report':d.mode===0&&d.done%5===0?'End shift':'Next ticket','next','arrow'),n('Department','department','case')))
+        T((mode.goal?d.done+' / '+mode.goal:d.done)+' closed  /  '+(receiptAction(d)==='Final report'?'Shift target met.':d.mode===13?'Pass the keyboard to technician '+(d.done%2+1)+'.':d.backlog+' waiting.'),'mono'),
+        B(action(receiptAction(d),'next','arrow'),n('Department','department','case')))
       if(d.stage===2)return W('Day '+d.day+' complete','calendar',H(grade),T('You closed five tickets today. Payroll confirms that the reward for good work is more work.'),
         T('Rest overnight to restore patience, recover some uptime and collect $30 in funds. Management will announce a new policy.','callout'),
         B(action('Start day '+(d.day+1),'next','arrow'),n('Office','decor','plant'),n('Games','modes','game')))

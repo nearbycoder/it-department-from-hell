@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {setup,ready,cmd,state} from './fixture.mjs'
+import {wear} from './robot.mjs'
 
 const pair=(page,id)=>page.locator('[data-pair="'+id+'"]').last().click()
 async function pairScreen(page){
@@ -37,6 +38,59 @@ test('two local desks share operations, including an in-world press',async t=>{
   await lead.evaluate(()=>shift.partner.close())
   await guest.waitForFunction(()=>!shift.partner.connected)
   assert.deepEqual(await state(guest,'scenario serial done'),{scenario:0,serial:1,done:0})
+})
+test('the second headset can post a receipt and disconnect without leaving a ghost call or rolling back the shared save',async t=>{
+  const {url,page:lead}=await setup(t)
+  await ready(lead,url,'mode=coop')
+  await lead.evaluate(()=>{
+    shift.sim.start(13,7,5)
+    shift.command('setting',[0,1])
+    shift.save()
+    window.open=()=>null
+  })
+  await pairScreen(lead)
+  await pair(lead,'tab')
+  const key=await lead.locator('#link-code').inputValue()
+  await pair(lead,'hide')
+  const guest=await lead.context().newPage()
+  await wear(guest,1.24)
+  await ready(guest,url,'mode=coop#desk='+key)
+  await guest.waitForFunction(()=>shift.partner?.connected)
+  await guest.evaluate(()=>shift.rt.enter())
+  await guest.waitForFunction(()=>shift.xr&&shift.rt.frames>15)
+  await guest.waitForTimeout(1500)
+  await guest.evaluate(async()=>{
+    const [x,y,z]=shift.sim.x.input.slice(8,11)
+    await robot.grab(1,315)
+    await robot.carry(1,[x+.12,y-.04,z-.03],{done:()=>shift.d.onCall===1})
+  })
+  await lead.waitForFunction(()=>shift.d.chat===1)
+  await lead.evaluate(()=>shift.partner.broadcast())
+  await guest.waitForFunction(()=>shift.d.chat===1)
+  assert.deepEqual(await state(guest,'onCall held'),{onCall:1,held:315})
+  assert.equal((await state(lead,'onCall')).onCall,0)
+  await lead.evaluate(()=>shift.command('defer',[0]))
+  await guest.waitForFunction(()=>shift.d.serial===2)
+  assert.deepEqual(await state(guest,'onCall held chat'),{onCall:0,held:0,chat:0})
+  await guest.evaluate(()=>robot.drop(1))
+  await lead.evaluate(()=>{
+    for(const [name,...args] of [['defer',0],['device',1],['verify'],['close']])shift.command(name,args)
+  })
+  await guest.waitForFunction(()=>shift.d.stage===1&&shift.d.serial===3)
+  await guest.waitForTimeout(1500)
+  await guest.evaluate(async()=>{
+    await robot.grab(0,310)
+    await robot.carry(0,311,{done:()=>shift.d.serial===4})
+    await robot.drop(0)
+  })
+  await lead.waitForFunction(()=>shift.d.serial===4)
+  assert.deepEqual(await state(guest,'serial stage done'),{serial:4,stage:0,done:1})
+  await guest.evaluate(()=>shift.partner.close())
+  await lead.waitForFunction(()=>!shift.partner.connected)
+  await guest.close()
+  await lead.reload()
+  await lead.waitForFunction(()=>window.shift)
+  assert.deepEqual(await state(lead,'serial stage done chill'),{serial:4,stage:0,done:1,chill:1})
 })
 test('manual WebRTC invites work across isolated browser profiles',async t=>{
   const {url,page:lead,visit}=await setup(t)

@@ -6,6 +6,7 @@ fn Desk.incident(mut s: Desk, index: u32) {
     let i = index % DISASTER_COUNT
     if (s.disasters & bit(i)) != 0 { return }
     if i == 9 && s.has_perk(5) != 0 { s.avoided += 1; return }
+    s.verified = 0
     s.disasters = s.disasters | bit(i)
     s.lastDisaster = i
     s.response[i.to_u64()] = 0
@@ -86,7 +87,7 @@ fn Desk.personal(mut s: Desk, action: u32, a: u32, b: u32, c: u32) {
         s.relax(26)
         s.breakTime = 80
         s.backlog = std.num.min(99, s.backlog + flag(s.chill == 0))
-        if s.mode == MODE_FRIDAY && s.chill == 0 { s.seconds += 20 }
+        if s.mode == MODE_FRIDAY && s.chill == 0 { s.seconds = std.num.min(480, s.seconds + 20) }
         s.say(63, 5)
     } else if action == ACT_CONTAIN { s.respond(a, b, c) }
     else if action == ACT_BUY { s.buy(a) }
@@ -168,6 +169,11 @@ fn Desk.tick(mut s: Desk) {
         s.incident(n)
     }
     if s.heat >= 91 && s.age > 20 && s.fan==0 { s.incident(0) }
+    s.check_clock()
+}
+
+fn Desk.check_clock(mut s: Desk) {
+    if s.stage != 0 || s.chill != 0 { return }
     if s.patience == 0 || s.uptime == 0 || (s.mode == MODE_FRIDAY && s.seconds >= 480) {
         s.stage = 4
         s.say(79, 9)

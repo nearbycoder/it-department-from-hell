@@ -126,7 +126,7 @@ fn Game.wield(mut g: Game, mut w: bxr.World, i: u64, at: bxr.input.Pose, f: bxr.
                 w.haptic(i.to_u32(), 0.4, 120.0)
             }
         }
-    } else if id == HANDSET {
+    } else if id == HANDSET && g.desk.stage == 0 {
         let ear = f.head.pos.add(f.head.rot.mul_vec3(v(0.0, -0.04, 0.02)))
         if g.desk.onCall != 1 && at.pos.distance(ear) < 0.235 {
             g.desk.onCall = 1
@@ -157,6 +157,14 @@ fn Game.stamp_down(mut g: Game, mut w: bxr.World, i: u64, id: u32, at: bxr.input
     g.mess.dust(mut w, page.center.add(v(0.0, 0.012, 0.0)), 5, 0.04)
     if g.desk.stage != 0 { return }
     if id == STAMP_FIXED { g.desk.mark = 0; g.desk.act(ACT_VERIFY) }
-    else if id == STAMP_BODGE { g.desk.mark = 1; g.desk.say(0, 0) }
+    else if id == STAMP_BODGE {
+        if g.desk.verified == 1 || g.desk.workshop() {
+            g.desk.hear(CUE_BUZZ)
+            g.desk.say(if g.desk.verified == 1 { 76 } else { 104 }, 1)
+            return
+        }
+        g.desk.mark = 1
+        g.desk.say(0, 0)
+    }
     else { g.desk.act(ACT_APPROVE, (g.desk.caller + g.desk.approval + g.desk.variant) % 3) }
 }

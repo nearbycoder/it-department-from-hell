@@ -76,6 +76,7 @@ pub fn Desk.act(mut s: Desk, code: u32, a: u32 = 0, b: u32 = 0, c: u32 = 0) {
     if code >= ACT_COFFEE {
         s.personal(code,a,b,c)
         if code==ACT_BREAK && s.message==63 && (s.disasters & 1024)!=0 { s.contain(10,2) }
+        if code==ACT_BREAK { s.check_clock() }
         s.route_status()
         return
     }

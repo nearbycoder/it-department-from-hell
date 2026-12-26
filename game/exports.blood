@@ -112,7 +112,10 @@ pub fn bxr_state(h: u64, mut data: [u32]) {
 @export("bxr_act")
 pub fn bxr_act(h: u64, code: u32, a: u32, b: u32, c: u32) {
     let (lease, s) = open(h)
+    let page = s.game.desk.page()
     s.game.desk.act(code, a, b, c)
+    if code == ACT_START || s.game.desk.page() != page { s.game.put_back(mut s.world) }
+    if code == ACT_START { s.game.seconds_left = 0.0 }
     close(move lease, move s)
 }
 
@@ -123,6 +126,8 @@ pub fn bxr_resume_shift(h: u64, data: [u32]) -> u32 {
     for i in 4..data.len() { if data[i] > 100000000 { return 0 } }
     let desk = unpack(data)
     if !desk.valid() { return 0 }
+    desk.reconcile()
+    if desk.mode == MODE_FRIDAY && desk.seconds >= 480 { desk.check_clock() }
     let (lease, s) = open(h)
     s.game.put_back(mut s.world)
     s.game.desk = desk
@@ -143,11 +148,14 @@ pub fn bxr_follow(h: u64, data: [u32]) -> u32 {
     if next.mode != MODE_COOP || !next.valid() { return 0 }
     let (lease, s) = open(h)
     let old = s.game.desk
-    if !old.peer || old.station != next.station || old.serial != next.serial {
+    if !old.peer || old.station != next.station || old.page() != next.page() || old.scenario != next.scenario {
         s.game.put_back(mut s.world)
     } else {
         next.held = old.held
         next.hovering = old.hovering
+        next.advice = old.advice
+        next.onCall = old.onCall
+        if next.verified == 0 { next.mark = old.mark }
     }
     next.peer = true
     next.volume = old.volume
@@ -165,12 +173,9 @@ pub fn bxr_follow(h: u64, data: [u32]) -> u32 {
     next.pointerDown = old.pointerDown
     next.focus = old.focus
     next.calibrate = old.calibrate
-    next.advice = old.advice
     next.tablet = old.tablet
-    next.onCall = old.onCall
     next.cue = old.cue
     next.cues = old.cues
-    next.mark = old.mark
     s.game.desk = next
     s.game.scene.revision = 0
     s.game.seconds_left = 0.0

@@ -152,7 +152,6 @@ fn Game.calibration(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
             g.headset = false
             g.put_back(mut w)
             g.desk.tablet = 0
-            g.desk.onCall = 0
             // The fit belongs to the body in the headset, not to the picture on the page.
             if g.desk.posture == 0 { g.desk.deskHeight = if g.desk.decorated(8) { 20 } else { 10 }; g.desk.revision += 1 }
         }

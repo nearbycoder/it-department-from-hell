@@ -2,6 +2,11 @@
 namespace hell
 
 fn Desk.prepare_devices(mut s: Desk) {
+    // A change of caller must not finish (or restart) work on a shared outage.
+    let overload = s.device & 64
+    let paper = (s.disasters & 8194) != 0
+    let waiting = if paper { s.pages } else { 0 }
+    let jammed = if paper { s.jam } else { 0 }
     s.device = 2047
     s.keyTarget = s.variant % 9
     s.keyHits = 2
@@ -12,9 +17,10 @@ fn Desk.prepare_devices(mut s: Desk) {
     if s.job == JOB_VIDEO { s.device -= 32 }
     if s.job == JOB_UPS { s.device -= 448 }
     if s.job == JOB_USB { s.device -= 1536 }
-    s.hatch = 0
-    s.pages = if s.job == JOB_PRINT { if s.scenario == 120 { 14000 } else { (s.variant % 48 + 2) * 400 } } else { 0 }
-    s.jam = flag(s.job == JOB_PRINT || s.job == JOB_DUPLEX)
+    if (s.disasters & 512) != 0 { s.device = (s.device & ~bit(6)) | overload }
+    if !paper { s.hatch = 0 }
+    s.pages = std.num.max(waiting, if s.job == JOB_PRINT { if s.scenario == 120 { 14000 } else { (s.variant % 48 + 2) * 400 } } else { 0 })
+    s.jam = jammed | flag(s.job == JOB_PRINT || s.job == JOB_DUPLEX)
     s.ink = flag(s.job != JOB_TONER)
     s.guide = flag(s.job != JOB_DUPLEX)
     s.ghost = flag(s.job == JOB_GHOST)

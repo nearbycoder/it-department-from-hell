@@ -339,17 +339,13 @@ fn Game.deliver(mut g: Game, mut w: bxr.World, i: u64, to: u32) {
 /// Every page of a shift leaves through the pneumatic tube.
 fn Game.send_slip(mut g: Game, at: math.Vec3) {
     let s = g.desk
-    if s.stage == 0 && s.mark == 0 && s.verified == 0 {
-        g.desk.say(75, 1)
-        g.desk.hear(CUE_BUZZ)
-        return
-    }
+    if s.stage == 0 { if s.mark == 1 && s.verified == 0 { g.desk.act(ACT_SHORTCUT) } else { g.desk.act(ACT_CLOSE, 0) } }
+    else if s.stage == 4 && s.mode == MODE_CAREER { g.desk.act(ACT_RECOVER) }
+    else if s.stage >= 3 { g.desk.tablet = 1; return }
+    else { g.desk.act(ACT_NEXT) }
+    if g.desk.page() == s.page() { g.desk.hear(CUE_BUZZ); return }
     g.scene.props.flying = 0.0
     g.desk.hear(CUE_WHOOSH)
-    if s.stage == 0 { if s.mark == 1 { g.desk.act(ACT_SHORTCUT) } else { g.desk.act(ACT_CLOSE, 0) } }
-    else if s.stage == 4 && s.mode == MODE_CAREER { g.desk.act(ACT_RECOVER) }
-    else if s.stage >= 3 { g.desk.tablet = 1 }
-    else { g.desk.act(ACT_NEXT) }
     g.desk.mark = 0
 }
 

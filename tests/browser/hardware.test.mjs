@@ -192,6 +192,47 @@ test('pass a live call between hands, seat the receiver and stamp the ticket at 
   assert.equal(result.verified,1)
   assert.match(result.next,/tube/)
 })
+test('a rejected stamp names the missing part and a later red stamp cannot quietly cut the payout',async t=>{
+  const page=await desk(t,'case=5',10)
+  const result=await page.evaluate(async()=>{
+    const {speech}=await import('./js/pages.js')
+    const d=shift.d,r=robot
+    const stamp=async id=>{
+      const before=d.revision
+      await r.grab(0,id)
+      await r.carry(0,310,{offset:[0,.02,0],done:()=>d.revision!==before})
+      await r.drop(0)
+      return d.revision!==before
+    }
+    shift.command('scan',[])
+    await stamp(312)
+    const failure=speech(d,{feedback:shift.feedback})
+    await r.grab(1,182)
+    await r.carry(1,2,{done:()=>!d.held})
+    await r.drop(1)
+    await stamp(312)
+    const red=await stamp(313)
+    const ink=[d.verified,d.mark]
+    await r.grab(0,310)
+    await r.carry(0,311,{done:()=>d.stage===1})
+    await r.drop(0)
+    return {failure,red,ink,stage:d.stage,workarounds:d.workarounds,earned:d.earned}
+  })
+  assert.match(result.failure.body,/receiver missing/i)
+  assert.match(result.failure.task,/USB port/)
+  assert(result.red)
+  assert.deepEqual(result.ink,[1,0])
+  assert.equal(result.stage,1)
+  assert.equal(result.workarounds,0)
+  assert(result.earned>12)
+  await page.evaluate(()=>shift.rt.xr.end())
+  await page.waitForFunction(()=>!shift.xr)
+  await cmd(page,'next')
+  assert.deepEqual(await state(page,'serial stage done'),{serial:2,stage:0,done:1})
+  await cmd(page,'@home','#hud-top')
+  await cmd(page,'!home')
+  await page.waitForURL(/\/$/)
+})
 test('a mirrored high desk keeps a clip through a fumbled grab and accepts the plug at the visible socket',async t=>{
   const page=await desk(t,'mode=cables',30,1)
   const result=await page.evaluate(async()=>{

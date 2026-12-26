@@ -85,6 +85,8 @@ fn Desk.issue(mut s: Desk, story: u32) {
     s.age = 0
     s.scanned = 0
     s.chat = 0
+    s.onCall = 0
+    s.mark = 0
     s.trust = s.people[s.caller.to_u64()]
     s.escalated = 0
     s.explained = 0
@@ -119,6 +121,7 @@ fn Desk.issue(mut s: Desk, story: u32) {
     s.prepare_network()
     s.prepare_devices()
     s.open_console()
+    s.reconcile()
     s.route_status()
     if s.has_perk(0) == 1 { s.scanned = 1 }
     if s.urgency == 3 && s.done != 0 { s.frustrate(2) }
@@ -127,7 +130,7 @@ fn Desk.issue(mut s: Desk, story: u32) {
 
 fn Desk.reset(mut s: Desk, mode: u32, seed: u32, pick: u32) {
     let first = Desk {
-        mode: mode % MODE_COUNT, seed: seed, rng: std.num.max(seed, 1), chill: if s.workshop() { 0 } else { s.chill }, volume: s.volume,
+        mode: mode % MODE_COUNT, seed: seed, rng: std.num.max(seed, 1), chill: if s.workshop() || s.mode == MODE_TRAINING { 0 } else { s.chill }, volume: s.volume,
         deskHeight: s.deskHeight, movement: s.movement, turn: s.turn, reach: s.reach, lefty: s.lefty,
         stature: s.stature, arms: s.arms, posture: s.posture,
         quality: s.quality, comfort: s.comfort, snap: s.snap, revision: s.revision
@@ -192,7 +195,7 @@ fn Desk.dialogue(mut s: Desk, reply: u32) {
         s.trust = minus(s.trust, 1)
         s.relax(6)
         s.escalated = 1
-        if s.caller % 2 == 0 { s.complication = 3 }
+        if s.caller % 2 == 0 { s.complication = 3; s.verified = 0 }
         s.say(70, 7)
     }
 }
@@ -206,28 +209,58 @@ fn Desk.solved(s: Desk) -> bool {
     s.step == 3
 }
 
+fn Desk.blocker(s: Desk) -> u32 {
+    if s.disasters != 0 && s.chill == 0 { return 136 }
+    if s.complication != 0 { return if s.complication == 3 { 74 } else { 71 } }
+    if s.mode == MODE_ENTERPRISE && s.approval < 2 { return 74 }
+    0
+}
+
+/// Rebind live faults after issuing a ticket or loading a shift from an older desk.
+/// Do not replay the alarm, costs, timers or any successful response steps.
+fn Desk.reconcile(mut s: Desk) {
+    // Orientation uses a practice alarm without breaking the real rack.
+    if s.stage != 0 || s.mode == MODE_TRAINING { return }
+    if (s.disasters & 1) != 0 { s.fan = 0 }
+    if (s.disasters & 512) != 0 { s.device &= ~bit(7) }
+    if (s.disasters & 2048) != 0 { s.switchOn = 0 }
+    if (s.disasters & 8192) != 0 { s.ink = 0; s.printTest = 0 }
+    if (s.disasters & 2) != 0 && s.pages == 0 { s.pages = 14000; s.jam = 1; s.printTest = 0 }
+    if s.verified != 0 && (s.blocker() != 0 || !s.solved()) { s.verified = 0 }
+}
+
 fn Desk.verify(mut s: Desk) {
     if s.free_build() { return }
-    if s.mode == MODE_ENTERPRISE && s.approval < 2 { s.say(74, 7); return }
-    if s.complication != 0 { s.say(if s.complication == 3 { 74 } else { 71 }, 1); return }
-    if s.disasters != 0 && s.chill == 0 { s.say(136, 7); return }
+    s.verified = 0
+    let lock = s.blocker()
+    if lock != 0 { s.say(lock, 7); return }
     if !s.solved() {
         let msg: u32 = 75
-        if s.station == 1 && s.boot == 0 && s.points == 0 { msg = 24 }
-        if s.station == 1 && s.boot == 0 && (s.glass == 0 || s.latch != 0) { msg = 140 }
-        if s.station == 3 && s.heat >= 65 { msg = 109 }
-        if s.station == 3 && s.rebuild > 0 { msg = 96 }
+        let room = job_station(s.job)
+        if room == 1 && s.boot == 0 && s.points == 0 && s.pcOn == 0 { msg = 24 }
+        if room == 1 && s.boot == 0 && (s.glass == 0 || s.latch != 0) { msg = 140 }
+        if room == 3 && s.heat >= 65 { msg = 109 }
+        if room == 3 && s.rebuild > 0 { msg = 96 }
         s.say(msg, 1)
         return
     }
     s.verified = 1
+    s.mark = 0
     s.say(76, 6)
+}
+
+fn Desk.can_file(mut s: Desk) -> bool {
+    let lock = s.blocker()
+    if s.verified == 1 && lock == 0 && s.solved() { return true }
+    s.verified = 0
+    s.say(if lock != 0 { lock } else { 75 }, 1)
+    false
 }
 
 fn Desk.close_ticket(mut s: Desk, choice: u32) {
     if s.free_build() || s.stage != 0 { return }
     let skip = choice == 2
-    if !skip && (s.verified != 1 || !s.solved()) { s.say(75, 1); return }
+    if !skip && !s.can_file() { return }
     if skip && s.mode == MODE_PC { s.say(104, 1); return }
     s.shortcut = flag(skip)
     let effort = 1 + job_rank(s.job)
@@ -290,7 +323,7 @@ fn Desk.next(mut s: Desk) {
 }
 
 fn Desk.handoff(mut s: Desk, style: u32) {
-    if s.verified!=1 || !s.solved() { s.say(75,1); return }
+    if !s.can_file() { return }
     if (s.explained & bit(style))!=0 || s.understood==1 { s.say(155,1); return }
     s.explained |= bit(style)
     if style==s.style {

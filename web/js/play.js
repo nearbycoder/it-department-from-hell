@@ -5,7 +5,7 @@ import {app} from './apps.js'
 import {Foley} from './audio.js'
 import {Desktop} from './desktop.js'
 import {Workplace} from './runtime.js'
-import {scriptInput,free} from './cases.js'
+import {scriptInput,free,reading,serviceReady} from './cases.js'
 import {modes,languages} from '../content/catalog.mjs'
 import {stories} from '../content/stories.mjs'
 import {problems} from '../content/problems.mjs'
@@ -18,7 +18,8 @@ const demo=params.get('demo')
 const entry=modes.findIndex(v=>v.id===(params.get('mode')||demo))
 const mode=entry<0?0:entry
 const embedded=params.has('embed')&&parent!==window
-const preview=Boolean(embedded||demo||scenario!==null)
+const deskKey=mode===13&&/^#desk=[A-Z0-9]{1,7}-[A-Z0-9]{1,7}$/.test(location.hash)?location.hash.slice(6):''
+const preview=Boolean(embedded||demo||scenario!==null||deskKey)
 const seedFor=i=>i===12?today():crypto.getRandomValues(new Uint32Array(1))[0]||1
 const canvas=document.getElementById('world')
 const boot=document.getElementById('boot')
@@ -90,7 +91,7 @@ class Shift{
   }
   async open(){
     const pick=scenario!==null&&/^\d+$/.test(scenario)&&Number(scenario)<stories.length?Number(scenario):-1
-    this.start(mode,preview,pick)
+    this.start(mode,preview&&!deskKey,pick)
     const bar=boot.querySelector('progress'),line=boot.querySelector('p')
     const said=['Recalculating your lunch break…','Warming up the fluorescent lights…','Hanging up on a survey…','Finding your chair. It squeaks.','Printing your badge, badly…']
     await this.rt.open(k=>{if(bar)bar.value=k;if(line)line.textContent=said[Math.round(k*(said.length))]??line.textContent})
@@ -102,10 +103,9 @@ class Shift{
     this.draw()
     this.rt.run()
     this.rt.wake()
-    const key=location.hash.slice(6)
-    if(this.d.mode===13&&location.hash.startsWith('#desk=')&&/^[A-Z0-9]{1,7}-[A-Z0-9]{1,7}$/.test(key)){
+    if(deskKey){
       history.replaceState(null,'',location.pathname+location.search)
-      await this.pair(key)
+      await this.pair(deskKey)
     }
   }
   bind(){
@@ -335,13 +335,15 @@ class Shift{
     if(d.revision!==this.revision){
       this.revision=d.revision
       if(d.sfx)this.sound.event(d,this.pan)
-      if(d.message&&messages[d.message])this.notice(messages[d.message],this.xr?4200:2900)
+      if(d.message===75&&d.scanned)this.notice(serviceReady(d)?'Checks ready. Verify before filing.':reading(d),this.xr?4200:2900)
+      else if(d.message&&messages[d.message])this.notice(messages[d.message],this.xr?4200:2900)
       else this.feedback=''
       this.sound.settings(d,this.paused||this.asleep)
       this.schedule()
       this.refresh()
       this.partner?.broadcast()
     }
+    if(!d.verified&&(this.panel==='reply'||this.panel==='explain'))this.openPanel(d.disasters?'incidents':'ticket',false)
     if(this.crises!==d.disasters){
       this.crises=d.disasters
       if(this.panel.startsWith('response ')&&!(d.disasters&(1<<Number(this.panel.split(' ')[1])))){

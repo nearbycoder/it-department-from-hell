@@ -528,8 +528,13 @@ fn Desk.thump(mut s: Desk) {
         if s.thumps == 4 { s.errors += 1; s.say(165, 7) } else { s.say(163, 0) }
         return
     }
-    s.thumps = 1
     let room = job_station(s.job)
+    // Percussive maintenance cannot silently clear the evidence of a live outage.
+    if s.station == room && ((room == 0 && (s.disasters & 512) != 0) || (room == 4 && (s.disasters & 8194) != 0)) {
+        s.say(136, 1)
+        return
+    }
+    s.thumps = 1
     if s.solved() || s.station != room || (room != 0 && room != 4) || s.variant % 3 != 0 { s.say(163, 0); return }
     if room == 0 { s.device = 2047; s.keyHits = 2 }
     else { s.pages = 0; s.jam = 0; s.ink = 1; s.guide = 1; s.ghost = 0; s.hatch = 0; s.printTest = 1 }

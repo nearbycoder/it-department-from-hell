@@ -9,7 +9,8 @@ body.game{user-select:none;overscroll-behavior:none}
 #boot p{font:13px var(--mono);max-width:90%;text-align:center}
 #boot a{color:var(--yellow);text-decoration:underline}
 #boot progress{accent-color:var(--fire);width:min(55%,280px);height:9px}
-#hud,#tint{pointer-events:none}
+/* XR runtimes may return the canvas at the end of the document. */
+#hud,#tint{z-index:1;pointer-events:none}
 #hud>*{pointer-events:auto}
 #hud-top,#dock{color:var(--paper);position:absolute;inset-inline:0;display:flex;align-items:stretch;justify-content:space-between;background:var(--chrome);z-index:2;box-shadow:0 3px 18px #0002}
 #hud-top{top:0;height:calc(var(--hud-h) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0;border-bottom:1px solid #000}

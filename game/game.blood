@@ -37,7 +37,6 @@ pub struct Game {
     speaker: f32 = 0.0
     ring: f32 = 0.0
     idle: f32 = 0.0
-    serial: u32 = 0
     /// Eye height above the player's own floor, the offset last applied, and the longest stretch seen.
     eyes: f32 = 1.2
     stature: u32 = 20
@@ -77,6 +76,12 @@ fn Game.put_back(mut g: Game, mut w: bxr.World) {
         g.home(mut w,fall.index,fall.id,fall.home,fall.turn,fall.scale)
     }
     g.desk.held = 0
+    g.desk.hovering = 0
+    g.desk.advice = 0
+    g.desk.onCall = 0
+    g.desk.mark = 0
+    g.speaker = 0.0
+    g.ring = 0.35
     g.hands.wear(2, mut w, Palm {})
 }
 
@@ -225,17 +230,21 @@ fn Game.inputs(mut g: Game, mut w: bxr.World, seen: bxr.input.Frame) {
 
 pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     g.desk.actionCount = 0
+    let page = g.desk.page()
     if !g.desk.peer { g.seconds_left += f.dt }
     if g.seconds_left >= 1.0 {
         g.seconds_left -= 1.0
         g.desk.tick()
+        if g.desk.page() != page { g.put_back(mut w) }
     }
     g.scene.present(mut w,g.desk,f)
     g.scene.perform(mut w,g.desk,f)
     g.folk.live(mut w,g.desk,f)
     g.havoc(mut w,f)
     if f.view_count>0 {
+        let sheet = g.desk.page()
         g.inputs(mut w,f)
+        if sheet != g.desk.page() { g.put_back(mut w) }
         let aligned = false
         if f.mode == bxr.abi.MODE_VR && g.desk.advice != 0 {
             for i in 0..2u64 {

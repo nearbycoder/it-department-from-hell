@@ -144,6 +144,9 @@ export class Partner{
   }
   send(packet){if(this.tx)try{this.tx(packet)}catch{this.close(false)}}
   joined(){
+    // These tabs share localStorage. A restored pre-pair snapshot must never
+    // overwrite the lead's newer save, even on disconnect, pagehide or a timer.
+    if(this.guest&&this.local)this.g.preview=true
     this.connected=true
     this.g.peer=this.guest?'Second technician · connected':'Lead technician · connected'
     if(this.modal.open)this.draw()
@@ -157,13 +160,16 @@ export class Partner{
       if(msg.kind==='hello'&&msg.version===version){
         this.joined()
         this.broadcast()
-      }else if(this.connected&&msg.kind==='action'&&msg.serial===g.d.serial&&packet(msg.name,msg.args)){
-        if(!g.paused)g.remote(msg.name,msg.args)
+      }else if(this.connected&&msg.kind==='action'&&packet(msg.name,msg.args)){
+        const current=msg.serial===g.d.serial&&(msg.stage===undefined||msg.stage===g.d.stage)
+        if(current&&!g.paused)g.remote(msg.name,msg.args)
         this.broadcast()
       }
     }else if(msg.kind==='snapshot'&&Number.isSafeInteger(msg.seq)&&msg.seq>this.epoch&&Array.isArray(msg.state)&&msg.state[1]===13){
       if(!this.connected)this.before=g.sim.snapshot()
       if(!g.sim.restore(msg.state,true))return
+      this.serial=g.d.serial
+      this.stage=g.d.stage
       this.epoch=msg.seq
       if(!this.connected)this.joined()
       g.changed()
@@ -176,7 +182,9 @@ export class Partner{
   }
   action(name,args){
     if(!this.guest||!this.connected||!packet(name,args))return false
-    this.send({kind:'action',name,args,serial:this.g.d.serial})
+    // Posting a receipt advances the guest before physical actions are drained.
+    // Address the page last acknowledged by the lead, including its receipt stage.
+    this.send({kind:'action',name,args,serial:this.serial,stage:this.stage})
     return true
   }
   sendPhysical(){if(this.guest&&this.connected)this.g.sim.physicalActions(this.sendAction)}
@@ -184,6 +192,7 @@ export class Partner{
     const g=this.g
     if(notify&&this.connected)this.send({kind:'bye'})
     const guest=this.guest&&this.connected
+    const shared=guest&&!!this.local
     this.connected=this.guest=false
     this.tx=this.channel=null
     this.pc?.close()
@@ -196,6 +205,7 @@ export class Partner{
       g.lastPointer=g.d.pointerDown
       g.changed()
       g.openPanel('coop',false)
+      if(shared)g.notice('Disconnected. This tab is in practice mode. The lead keeps the save.')
     }
     this.before=null
     if(!notify){this.state='Teammate disconnected.';g.notice(this.state)}

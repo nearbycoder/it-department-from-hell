@@ -4,7 +4,7 @@ import {modes,ranks} from '../content/catalog.mjs'
 import {stations,problems} from '../content/problems.mjs'
 import {tools} from '../content/contract.mjs'
 import {stationIcons,button,primary} from './apps.js'
-import {bit,free,workshop,layers,incident,reference,priority,money,objectName,serviceReady,guidance,blocker,countdown} from './cases.js'
+import {bit,free,workshop,layers,incident,reference,priority,money,objectName,serviceReady,guidance,blocker,countdown,reading} from './cases.js'
 
 const get=id=>document.getElementById(id)
 const html=(el,body)=>{if(el._html!==body){el._html=body;el.innerHTML=body}}
@@ -115,11 +115,11 @@ export class Desktop{
     const g=this.g, show=!free(d)&&!d.stage&&this.pinned
     this.ticket.hidden=!show
     if(!show)return
-    const {title,employee,body,p}=incident(d),active=primary(d)
+    const {title,employee,body}=incident(d),active=primary(d)
     html(this.ticket,'<div class="pin-bar">'+icon('ticket',17)+'<strong>Ticket '+reference(d)+'</strong><span>'+priority(d)+'</span>'+key('!unpin','','min','','Minimize ticket',14)+'</div>'+
       '<div class="case-note"><div class="contact">'+avatar(employee.portrait,42)+'<div><strong>'+esc(employee.name)+'</strong><small>'+esc(employee.role)+'</small></div></div>'+
       '<button class="subject" data-run="@ticket">'+esc(title)+'</button>'+
-      '<p class="note">'+esc(d.scanned?p.clue:body)+'</p>'+
+      '<p class="note">'+esc(d.scanned?reading(d):body)+'</p>'+
       '<div class="keys">'+item(active)+key('@ticket','Open','arrowUp','win-key','Open ticket',15)+'</div></div>')
     this.ticket.classList.toggle('compact',d.station===1||d.station===3||g.panel!=='')
   }

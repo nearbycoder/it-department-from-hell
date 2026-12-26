@@ -1,6 +1,6 @@
 // Human-readable projections of the same state that drives the 3D machines.
 // Never execute text from a ticket or pass it to a host program.
-import { parts, kinds, looms, systems, companies, eras } from '../content/catalog.mjs'
+import { parts, kinds, looms, systems, companies, eras, modes } from '../content/catalog.mjs'
 import { problems, stations } from '../content/problems.mjs'
 import { stories } from '../content/stories.mjs'
 import { staff } from '../content/people.mjs'
@@ -22,6 +22,11 @@ export const numbers = new Intl.NumberFormat('en-US')
 export const money = n=>'$'+numbers.format(n)
 export const countdown = n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
 export const reference = d=>'#'+(4100+d.serial)
+export function receiptAction(d){
+  const goal=modes[d.mode].goal
+  if(goal&&d.done>=goal)return 'Final report'
+  return d.mode===0&&d.done%5===0?'End shift':'Next ticket'
+}
 export const priority = d=>['','Normal','High','Urgent'][d.urgency]
 export function chant(d){
   const n=d.mode===9?3+Math.min(d.done,3):3+d.variant%3
@@ -104,6 +109,62 @@ export function blocker(d) {
   if(d.complication===2)return ['Calm down the caller','chat']
   if(d.complication===3)return ['Have the manager sign off','approvals']
   if(d.mode===7&&d.approval<2)return ['Collect both signatures','approvals']
+}
+// A reading describes what we can measure now. The caller's original clue stays
+// in the case file, even after the technician changes a part or starts a test.
+const deskFaults=['Monitor power disconnected','USB receiver missing','Charger unplugged','Liquid in keyboard','Board still wet','Video lead loose','UPS overloaded','UPS offline','PC switched off','Lint in USB port','USB drive missing']
+export function reading(d,room=problems[d.job].station){
+  if(!d.scanned)return ''
+  if(room===0){
+    const fault=deskFaults.find((_,i)=>!bit(d.device,i))
+    if(fault)return fault+'.'
+    return d.keyHits<2?'Key '+keyNames[d.keyTarget]+' stuck · '+d.keyHits+'/2 presses.':'Power, video and input tests passed.'
+  }
+  if(room===1){
+    if(d.defect)return 'POST failed · '+kinds[Math.log2(d.defect)]+' fault.'
+    const missing=d.installed.indexOf(0)
+    if(missing!==-1)return 'Empty socket · '+kinds[missing]+'.'
+    if(d.boot===4)return 'Open lead · '+looms.find((_,i)=>!bit(d.wires,i))+'.'
+    if(d.boot===5)return 'Power draw '+d.watts+' W · '+d.supply+' W supply lacks headroom.'
+    if(d.boot===6&&!d.paste)return 'Cooling fault · no CPU paste.'
+    if(d.boot)return 'POST failed · '+post[d.boot]+'.'
+    if(!free(d)&&(!d.glass||d.latch))return d.glass?'Case screws loose.':'Side panel missing.'
+    if(!d.pcOn)return 'PC off · power-on test pending.'
+    if(!d.points)return 'POST passed · benchmark pending.'
+    return 'Benchmark '+d.points+(d.target?' / '+d.target:'')+' · '+(d.points>=d.target?'passed.':'below target.')
+  }
+  if(room===2){
+    if(!d.switchOn)return 'Switch offline.'
+    if(!d.traced)return 'Switch online · route untraced.'
+    if(d.broken)return 'No continuity on lead '+d.broken+'.'
+    const i=d.route.findIndex((v,j)=>v!==d.plugs[j])
+    if(i>=0)return 'Lead '+(i+1)+(d.plugs[i]?' at '+pinNames[d.plugs[i]-1]:' unplugged')+' · expected '+pinNames[d.route[i]-1]+'.'
+    const clips=pinNames.filter((_,j)=>bit(d.clips,j)).length
+    return '5/5 routes correct · '+clips+'/5 clips shut.'
+  }
+  if(room===3){
+    if(d.badBay)return 'Bay '+d.badBay+' failed · '+blades[d.plan[d.badBay-1]]+' required.'
+    const i=d.plan.findIndex((v,j)=>v!==d.bays[j])
+    if(i>=0)return 'Bay '+(i+1)+' · '+blades[d.bays[i]]+' / expected '+blades[d.plan[i]]+'.'
+    if(!d.rackOn)return 'Rack offline.'
+    if(d.failed)return d.rebuild?'Mirror rebuilding · '+d.rebuild+'s left.':'Mirror degraded.'
+    if(!d.fan)return 'Fan stopped · '+d.heat+'°C.'
+    const j=d.load.findIndex((v,k)=>v>d.limit[k])
+    if(j>=0)return 'Worker '+(j+1)+' overloaded · '+d.load[j]+'/'+d.limit[j]+'.'
+    return 'Rack '+d.heat+'°C · '+(d.heat>=65?'needs under 65°C.':'all checks passed.')
+  }
+  if(room===4){
+    if(d.pages)return numbers.format(d.pages)+' pages queued'+(d.jam?' · feed jammed.':'.')
+    if(d.ghost)return 'Possession confirmed · '+d.ritual+'/'+chant(d).length+' notes accepted.'
+    if(d.jam)return 'Queue empty · feed still jammed.'
+    if(!d.guide)return 'Duplex guide reversed.'
+    if(!d.ink)return 'Toner empty.'
+    if(d.hatch)return 'Paper path clear · cover open.'
+    return d.printTest?'Test page printed.':'Paper path clear · test page pending.'
+  }
+  if(d.step===3)return '3/3 service checks passed.'
+  if(d.step===1)return 'Target '+addresses(d)[d.probe-1]+' · '+(d.config!==d.probe?'selection pending.':d.validated?'plan validated.':'selected.')
+  return (d.step+1)+'/3 · '+playbook(d)?.finding
 }
 export function partHelp(d){
   if(!d.boot&&!free(d)&&(d.glass===0||d.latch!==0)){

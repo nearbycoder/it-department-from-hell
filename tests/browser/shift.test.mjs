@@ -36,6 +36,28 @@ test('tickets can be operated by a touchscreen in portrait',async t=>{
   assert.equal(await page.evaluate(()=>document.body.scrollWidth===innerWidth),true)
 })
 
+test('failed verification names the remaining printer fault and a reload keeps the live reading',async t=>{
+  const {page,url}=await setup(t,{context:{viewport:{width:390,height:844},isMobile:true,hasTouch:true}})
+  await ready(page,url)
+  await page.evaluate(()=>shift.command('defer',[0]))
+  await page.waitForFunction(()=>shift.d.pages===14000)
+  await cmd(page,'scan','#context')
+  await cmd(page,'@equipment','#dock')
+  await cmd(page,'cancel')
+  await cmd(page,'@ticket')
+  await cmd(page,'verify')
+  assert.match(await page.locator('#app-status').innerText(),/feed still jammed/)
+  await page.reload()
+  await page.waitForFunction(()=>window.shift)
+  await cmd(page,'!ticket','#dock')
+  assert.match(await page.locator('#window').innerText(),/feed still jammed/)
+  await cmd(page,'@details')
+  const log=await page.locator('#window').innerText()
+  assert.match(log,/initial diagnosis/i)
+  assert.match(log,/live check/i)
+  assert.equal(await page.evaluate(()=>document.body.scrollWidth===innerWidth),true)
+})
+
 test('a caller asks for the fix in plain language and awards one bonus',async t=>{
   const {page,url}=await setup(t)
   await ready(page,url)

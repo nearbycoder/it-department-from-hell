@@ -8,8 +8,27 @@ import {lessons,hired} from '../content/lessons.mjs'
 import {modes,parts} from '../content/catalog.mjs'
 import {problems,job} from '../content/problems.mjs'
 import {solve} from './solver.mjs'
+import {reading,serviceReady,receiptAction} from '../dist/js/cases.js'
 const module = new WebAssembly.Module(readFileSync('dist/department.wasm'))
 const game = ()=>new Simulation(Experience.of(module))
+test('live checks track every authored fault through repair and resume without spoiling an unscanned ticket',()=>{
+  const s=game()
+  for(let i=0;i<stories.length;i++){
+    const d=s.start(1,4321,i)
+    assert.equal(reading(d),'')
+    s.send('scan')
+    const before=reading(d)
+    assert(before&&!serviceReady(d),stories[i].type)
+    solve(s,{includeClose:false})
+    const after=reading(d)
+    assert(after&&serviceReady(d))
+    assert.doesNotMatch(before+after,/undefined|NaN/)
+    assert.notEqual(after,before)
+    assert(s.restore(s.snapshot()))
+    assert.equal(reading(d),after)
+  }
+  s.dispose()
+})
 test('standalone Blood module, no imports',()=>assert.deepEqual(WebAssembly.Module.imports(module),[]))
 test('all authored tickets can be solved, and all have a shortcut',()=>{
   const sim=game()
@@ -47,6 +66,7 @@ test('all shifts, including a full career, promotion and takeover',()=>{
     for(let j=0;j<count;j++){
       solve(sim)
       assert.equal(d.done,j+1)
+      assert.equal(receiptAction(d),m.goal&&d.done===m.goal?'Final report':i===0&&d.done%5===0?'End shift':'Next ticket')
       sim.send('next')
       if(d.stage===2)sim.send('next')
       if(j<count-1)assert.equal(d.stage,0,m.name)
@@ -209,6 +229,9 @@ test('orientation is strict, can be skipped, and never leaks into other modes',(
   assert.deepEqual([d.lesson,d.station,stories[d.scenario].type],[1,0,'mouse'])
   sim.send('lesson',5);assert.equal(d.lesson,1,'Lessons cannot be jumped to')
   for(let i=2;i<=hired;i++){sim.send('lesson',i);assert.equal(d.lesson,i)}
+  const graduated=sim.snapshot()
+  assert(sim.restore(graduated))
+  assert.deepEqual(sim.snapshot(),graduated)
   sim.send('lesson',2);assert.equal(d.lesson,hired)
   sim.start(14,3);sim.send('lesson',hired);assert.equal(d.lesson,hired)
   sim.start(0,3);sim.send('lesson',2);assert.equal(d.lesson,0)

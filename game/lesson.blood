@@ -115,6 +115,7 @@ fn Desk.permits(s: Desk, id: u32) -> bool {
 /// The next thing to reach for on any shift.
 fn Desk.coach(s: Desk) -> (u32, u32) {
     if s.schooled() { return s.homework() }
+    if s.stage == 3 || (s.stage == 4 && s.mode != MODE_CAREER) { return (0, 0) }
     if s.stage != 0 { return (SLIP, TUBE) }
     // Finish guiding the part in hand even if another department is ringing.
     if s.station == 1 && s.glass == 0 && s.pcOn == 0 {
@@ -136,11 +137,12 @@ fn Desk.coach(s: Desk) -> (u32, u32) {
         return s.pairing(s.held)
     }
     if s.free_build() { return s.pairing(s.guide_target()) }
+    if s.mark == 1 { return (SLIP, TUBE) }
     if s.disasters != 0 && s.chill == 0 { return (PANIC, 0) }
     if s.ringing() { return (HANDSET, 0) }
     if s.complication == 2 && s.onCall != 0 { return (CALL_KEY, 0) }
     if s.complication == 3 || (s.mode == MODE_ENTERPRISE && s.approval < 2) { return (STAMP_BOSS, SLIP) }
-    if s.verified == 1 || s.mark == 1 { return (SLIP, TUBE) }
+    if s.verified == 1 { return (SLIP, TUBE) }
     if s.solved() { return (STAMP_FIXED, SLIP) }
     let room = job_station(s.job)
     if s.station != room { return (PENDANT + room % 5, 0) }
@@ -243,11 +245,10 @@ fn Game.teach(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     for i in 0..2u64 { if g.lifts[i].id == from && from != 0 { holding = true } }
     let next = if holding { to } else { from }
     if next != g.desk.advice { g.desk.advice = next; g.idle = std.f32.min(g.idle, 1.2) }
-    if g.desk.onCall == 2 {
+    if g.desk.onCall == 2 && g.lifts[0].id != HANDSET && g.lifts[1].id != HANDSET {
         g.speaker -= f.dt
         if g.speaker <= 0.0 { g.desk.onCall = 0 }
     }
-    if g.serial != g.desk.serial { g.serial = g.desk.serial; g.desk.mark = 0 }
     if g.desk.ringing() {
         g.ring -= f.dt
         if g.ring <= 0.0 { g.ring = 3.1; g.desk.hear(CUE_RING) }

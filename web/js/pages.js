@@ -1,7 +1,7 @@
 // Everything printed, stamped or written on in a headset: tickets, floppies, Bill's cards,
 // the change deck and the wristwatch. Drawn at reading size for arm's length.
 import {surface,mark} from './canvas.js'
-import {incident,addresses,playbook,guidance,money,bit,serviceReady,free,countdown,pinNames} from './cases.js'
+import {incident,addresses,playbook,guidance,money,bit,serviceReady,free,countdown,pinNames,reading,receiptAction,blocker} from './cases.js'
 import {lab,labHint} from './lab.js'
 import {staff} from '../content/people.mjs'
 import {problems,stations} from '../content/problems.mjs'
@@ -70,7 +70,7 @@ function perforation(c,w,h){
   for(let y=22;y<h;y+=44)for(const x of [16,w-16]){c.fillStyle='#cfc8b7';c.beginPath();c.arc(x,y,7,0,7);c.fill()}
 }
 
-function slip(c,d){
+function slip(c,d,check){
   const w=c.canvas.width,h=c.canvas.height,L=56,W=w-L*2
   rect(c,0,0,w,h,stock);fibres(c,w,h);perforation(c,w,h)
   const person=staff[d.caller]
@@ -90,7 +90,11 @@ function slip(c,d){
       if(d.errors)line('ERRORS',String(d.errors),red)
       line('CLEAN STREAK',d.streak?'× '+d.streak:'BROKEN',d.streak?green:red)
       if(d.badge)line('PROMOTED',ranks[d.rank][1],green)
-      if(d.queue[0]){
+      const nextPage=receiptAction(d)
+      if(nextPage!=='Next ticket'){
+        rect(c,L,h-430,W,104,'#ded6c3')
+        say(c,nextPage==='Final report'?'TARGET MET  /  FINAL REPORT':'FIVE CLOSED  /  END OF DAY',L+22,h-363,38,{font:type,color:green,weight:700})
+      }else if(d.queue[0]){
         const next=stories[d.queue[0]-1]
         rect(c,L,h-430,W,104,'#ded6c3');say(c,'NEXT: '+staff[next.person].name.toUpperCase(),L+22,h-388,27,{font:type,color:red,weight:700})
         fit(c,next.title,L+22,h-386,W-44,56,[38,33,29,25],{weight:800})
@@ -99,8 +103,8 @@ function slip(c,d){
       line('TICKETS CLOSED',String(d.done));line('BALANCE',money(d.cash));line('UPTIME',d.uptime+'%',d.uptime<50?red:ink);line('PATIENCE',d.patience+'%',d.patience<40?red:ink);line('FIRES OUT',String(d.stats[4]))
     }
     rule(c,L,h-290,W)
-    fit(c,over?(d.mode===0?'Sign here to keep your job. We kept half of your wages.':'This shift is over. Pick another on the tablet.'):d.stage===1?(d.bonus>=100?'P.S. Somebody left you a present. The duck has it.':sided(d,tips[d.serial%tips.length])):d.stage===2?'Send this up the tube. Tomorrow starts immediately.':'Well done. Pick your next shift on the tablet.',L,h-280,W,150,[38,34,30],{weight:600})
-    say(c,'▲  INTO THE TUBE',w/2,h-52,52,{font:head,weight:400,align:'center',color:red})
+    fit(c,over?(d.mode===0?'File this to keep your case. Mandatory Fun costs up to $40.':'This shift is over. Pick another on the tablet.'):d.stage===1?(d.bonus>=100?'P.S. Somebody left you a present. The duck has it.':sided(d,tips[d.serial%tips.length])):d.stage===2?'Send this up the tube. Tomorrow starts immediately.':'Well done. Pick your next shift on the tablet.',L,h-280,W,150,[38,34,30],{weight:600})
+    say(c,d.stage===3||over&&d.mode!==0?'OPEN THE TABLET':'▲  INTO THE TUBE',w/2,h-52,52,{font:head,weight:400,align:'center',color:red})
     return
   }
   const it=incident(d)
@@ -116,15 +120,22 @@ function slip(c,d){
   const room=problems[d.job].station
   rect(c,L,y,W,96,'#ded6c3');say(c,'BRING UP',L+22,y+59,28,{font:type,color:faint});say(c,stations[room].toUpperCase(),w-L-22,y+66,52,{font:head,weight:400,align:'right'});y+=118
   if(d.scanned){
-    say(c,'DIAGNOSIS',L,y+26,26,{font:type,color:red,weight:700});y+=34
-    y+=fit(c,problems[d.job].clue,L,y,W,Math.max(90,h-y-230),[34,31,28,25],{weight:600,lead:1.28})
+    say(c,'INITIAL DIAGNOSIS',L,y+26,26,{font:type,color:faint,weight:700});y+=34
+    y+=fit(c,problems[d.job].clue,L,y,W,h-y-492,[36,34,31,28],{weight:600,lead:1.28})+38
+    const hold=blocker(d)?.[0]
+    say(c,hold?'FILING ON HOLD':'FIELD NOTE  /  '+it.location.toUpperCase(),L,y+26,26,{font:type,color:hold?red:faint,weight:700})
+    fit(c,hold||it.context,L,y+34,W,h-y-370,[34,31,28,25],{weight:500,lead:1.26})
+    const color=serviceReady(d)?green:red
+    rule(c,L,h-322,W,color)
+    say(c,'LIVE CHECK  /  '+it.asset,L,h-284,27,{font:type,color,weight:700})
+    fit(c,check,L,h-276,W,90,[36,33,30,26],{weight:700,lead:1.18})
   }else{say(c,'DIAGNOSIS',L,y+26,26,{font:type,color:faint});for(let i=0;i<2;i++)rule(c,L,y+78+i*52,W,'#a79f8d',2)}
   c.setLineDash([12,9]);c.strokeStyle=faint;c.lineWidth=3;c.strokeRect(L,h-176,W,126);c.setLineDash([])
   if(d.verified)impression(c,'FIXED',w/2+30,h-120,-.09,green)
   else if(d.mark===1)impression(c,'WORKAROUND',w/2,h-116,-.05,red,76)
   else{
     say(c,'STAMP HERE',w/2,h-101,40,{font:head,weight:400,align:'center',color:'#a79f8d',spacing:'4px'})
-    if(d.mode===7||d.complication===3)say(c,d.mode===7?'SIGNATURES  '+d.approval+' / 2':'MANAGER SIGNATURE REQUIRED',w/2,h-66,24,{font:type,align:'center',color:red})
+    if(d.mode===7||d.complication===3)say(c,d.complication===3?'MANAGER NOTE REQUIRED':'SIGNATURES  '+d.approval+' / 2',w/2,h-66,24,{font:type,align:'center',color:red})
   }
 }
 
@@ -213,8 +224,14 @@ function words(d,{feedback='',bare=false}={}){
     return {who:p.name,role:p.role,caller:d.caller,body:'“'+reactions[d.caller].ouch+'”',task:'',wrong:true}
   }
   if(d.stage===1&&!lesson){
-    const p=staff[d.caller]
-    return {who:p.name,role:p.role,caller:d.caller,body:'“'+reactions[d.caller][d.shortcut?'gripe':'praise']+'”',task:'Receipt up the tube. Next one’s waiting.'}
+    const p=staff[d.caller],next=receiptAction(d)
+    const task=next==='Final report'?'Send the receipt for your final report.':next==='End shift'?'Five closed. Send this receipt to end the day.':'Receipt up the tube. Next one’s waiting.'
+    return {who:p.name,role:p.role,caller:d.caller,body:'“'+reactions[d.caller][d.shortcut?'gripe':'praise']+'”',task}
+  }
+  if(d.stage>=2&&!lesson){
+    if(d.stage===2)return {who:'Bill',role:'Payroll',body:'Day '+d.day+' complete. Get some rest.',task:'Send the report up the tube to start tomorrow.'}
+    if(d.stage===4&&d.mode===0)return {who:'Bill',role:'HR',body:'They kept your job. Mandatory Fun costs up to $40.',task:'Send the warning up the tube to resume this case.'}
+    return {who:'Bill',role:'Payroll',body:d.stage===3?'Shift complete. They’ll miss you by Monday.':'That’s your shift. HR will be in touch.',task:d.tablet?'Choose a new shift or clock out.':bare?'Turn your palm up to open the tablet.':'Press A or X to open the tablet.'}
   }
   if(d.onCall&&!d.stage){
     const p=staff[d.caller]
@@ -228,9 +245,15 @@ function words(d,{feedback='',bare=false}={}){
     return {who:lesson[0],role:d.lesson<hired?d.lesson+' of '+(hired-1):'',body:lesson[1],task:lesson[2]===''?'':(bare&&lesson[4]&&!lesson[3]?lesson[4]:lesson[2]),aside:bare?(lesson[3]?lesson[4]:''):lesson[3],progress:d.lesson/(hired-1),wrong}
   }
   if(!d.stage&&!d.disasters){
+    if(d.message===75&&feedback&&d.scanned)return {who:'Bill',role:'Live check',body:reading(d),task:headsetHint(d),wrong:true}
+    if(d.mark&&!d.verified)return {who:'Bill',role:'Workaround',body:'$12, six XP and two more tickets. Finance loves this one.',task:'Tube to file. Stamp FIXED to cancel.',aside:'Costs 15 uptime and caller trust.'}
+    if(d.advice===314||d.held===314&&d.advice===310){
+      const note=d.complication===3
+      return {who:'Bill',role:'Sign-off',body:note?'The manager wants a note for the file.':'Signature '+(d.approval+1)+' of 2.',task:'Press MANAGER flat on the ticket.',aside:'Lift the stamp after each signature.'}
+    }
     if(d.held===315)return {who:'Bill',role:'',body:'The red bit goes to either ear.',task:'Hold it there to take the call.'}
-    if(d.advice===310&&(d.held===312||d.held===314)&&!d.verified&&!d.mark)
-      return {who:'Bill',role:'',body:d.held===312?'Press FIXED flat on the ticket.':'Press MANAGER flat on the ticket.',task:'Lift the stamp after each signature.'}
+    if(d.advice===310&&d.held===312&&!d.verified&&!d.mark)
+      return {who:'Bill',role:'',body:'Press FIXED flat on the ticket.',task:'Lift the stamp for another try.'}
     if(d.advice===2&&d.held===182)return {who:'Bill',role:'',body:'Push the little receiver into the empty USB port.',task:'Let go when the brackets close.'}
     if(d.station===1&&(d.held>=50&&d.held<=56||d.held>=170&&d.held<=173)){
       const n=d.advice
@@ -303,7 +326,8 @@ export function pages(renderer){
     draw();renderer.setTexture(id,c.canvas)
   }
   return (d,state={})=>{
-    once('slip',[d.serial,d.stage,d.scenario,d.scanned,d.verified,d.mark,d.approval,d.complication,d.earned,d.done,d.bonus>=100,d.queue[0]].join(),()=>slip(paper,d),12,paper)
+    const check=d.stage?'':reading(d)
+    once('slip',[d.mode,d.serial,d.stage,d.scenario,d.variant,check,!!d.disasters,d.verified,d.mark,d.approval,d.complication,d.earned,d.done,d.bonus>=100,d.queue[0]].join(),()=>slip(paper,d,check),12,paper)
     const m=speech(d,state)
     once('card',JSON.stringify(m),()=>balloon(card,m),13,card)
     once('watch',[d.patience,d.uptime,d.cash,d.disasters,d.mode===2&&d.seconds].join(),()=>watch(wrist,d),14,wrist)

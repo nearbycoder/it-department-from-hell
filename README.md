@@ -47,6 +47,10 @@ To switch hands during a call, grip the handset with your other hand before lett
 either ear and return it to the cradle to hang up. With hints on, the gold brackets close and turn
 green when you can release a plug or part. Putting a network lead back in its own socket keeps the clip.
 
+Probe the machine or ask the caller for details. The live check on the paper and in the service record
+updates as you work. An emergency or a new sign-off request cancels verification. Clear it and stamp
+again. In a shared shift, either technician can send a receipt. The lead keeps the save.
+
 ## Where things are
 
 | | |
