@@ -31,27 +31,34 @@ test('live checks track every authored fault through repair and resume without s
   s.dispose()
 })
 test('standalone Blood module, no imports',()=>assert.deepEqual(WebAssembly.Module.imports(module),[]))
-test('the shipped office stops walking when both controller poses vanish',()=>{
-  // The build on Pages must pass this even on runners without a headset or WebGL.
-  const sim=game(),input=new Float32Array(abi.IN_WORDS),left=abi.IN_HANDS,hz=90
+// Drive the shipped module with room-space poses, even on runners without a headset or WebGL.
+function headset(eyes){
+  const sim=game(),input=new Float32Array(abi.IN_WORDS),hz=90
   sim.start(0,7,5)
   input[abi.IN_MODE]=abi.MODE_VR
   input[abi.IN_DEVICE]=abi.DEVICE_QUEST
   input[abi.IN_REFRESH_HZ]=hz
   input[abi.IN_VIEW_COUNT]=2
-  input.set([0,1.2,0,0,0,0,1],abi.IN_HEAD)
+  input.set([0,eyes,0,0,0,0,1],abi.IN_HEAD)
   for(let i=0;i<4;i++)input.set([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],abi.IN_VIEWS+i*16)
-  input[left+abi.HAND_KIND]=abi.HAND_CONTROLLER
-  for(const pose of [abi.HAND_GRIP,abi.HAND_AIM])input.set([-.23,1,-.17,0,0,0,1],left+pose)
   let frame=0
-  const move=(frames,mask,y)=>{
-    input[left+abi.HAND_TRACKED]=mask
-    input[left+abi.HAND_STICK_Y]=y
+  const step=frames=>{
     for(let i=0;i<frames;i++){
       sim.x.input.set(input)
       sim.frame(1/hz,++frame/hz)
     }
-    return sim.x.input[abi.IN_HEAD+2]
+    return sim.x.input.slice(abi.IN_HEAD,abi.IN_HEAD+3)
+  }
+  return {sim,input,step}
+}
+test('the shipped office stops walking when both controller poses vanish',()=>{
+  const {sim,input,step}=headset(1.2),left=abi.IN_HANDS
+  input[left+abi.HAND_KIND]=abi.HAND_CONTROLLER
+  for(const pose of [abi.HAND_GRIP,abi.HAND_AIM])input.set([-.23,1,-.17,0,0,0,1],left+pose)
+  const move=(frames,mask,y)=>{
+    input[left+abi.HAND_TRACKED]=mask
+    input[left+abi.HAND_STICK_Y]=y
+    return step(frames)[2]
   }
   try{
     const both=abi.TRACKED_GRIP|abi.TRACKED_AIM
@@ -62,6 +69,40 @@ test('the shipped office stops walking when both controller poses vanish',()=>{
     const grip=move(18,abi.TRACKED_GRIP,-1)
     assert(grip<stopped-.1&&move(18,abi.TRACKED_AIM,-1)<grip-.1)
   }finally{sim.dispose()}
+})
+for(const travel of ['walk','teleport'])test('the fitted view survives a controller '+travel+', recenter and shift reset',()=>{
+  // Low and high chairs, standing, and a standing player who lowered their view.
+  for(const [eyes,stature,fitted] of [[1.07,20,1.5],[1.26,20,1.5],[1.6,20,1.6],[1.72,16,1.64]]){
+    const {sim,input,step}=headset(eyes)
+    try{
+      sim.send('setting',12,stature)
+      const walk=travel==='walk',hand=abi.IN_HANDS+(walk?0:abi.HAND_STRIDE)
+      input[hand+abi.HAND_KIND]=abi.HAND_CONTROLLER
+      input[hand+abi.HAND_TRACKED]=abi.TRACKED_GRIP|abi.TRACKED_AIM
+      // Aim to the right and down 30 degrees, at clear carpet beside the chair.
+      const c=Math.SQRT1_2*Math.cos(Math.PI/12),s=Math.SQRT1_2*Math.sin(Math.PI/12)
+      for(const pose of [abi.HAND_GRIP,abi.HAND_AIM])input.set([.25,eyes-.25,.05,-s,-c,-s,c],hand+pose)
+      const home=step(4),desk=sim.d.deskHeight
+      assert(Math.abs(home[1]-fitted)<.001)
+      input[hand+abi.HAND_STICK_Y]=walk?1:-1
+      step(walk?240:40)
+      input[hand+abi.HAND_STICK_Y]=0
+      const away=step(30)
+      if(walk)assert(away[2]>3.2&&away[2]<3.32,'Missed the back edge of the carpet at '+away[2])
+      else assert(away[0]>1.5,'Did not teleport to the right of the chair')
+      assert.equal(away[1],home[1],'Eye height changed at '+eyes+' m')
+      assert.equal(sim.d.deskHeight,desk)
+      // Real head motion still reaches the player, even while fitted.
+      input[abi.IN_HEAD+1]=eyes-.08
+      assert(Math.abs(step(2)[1]-fitted+.08)<.001)
+      input[abi.IN_HEAD+1]=eyes
+      sim.send('recenter')
+      assert.deepEqual(step(3),home)
+      sim.start(0,8)
+      assert.deepEqual(step(3),home)
+      assert.deepEqual([sim.d.deskHeight,sim.d.stature],[desk,stature])
+    }finally{sim.dispose()}
+  }
 })
 test('all authored tickets can be solved, and all have a shortcut',()=>{
   const sim=game()

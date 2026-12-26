@@ -174,7 +174,11 @@ fn Game.inputs(mut g: Game, mut w: bxr.World, seen: bxr.input.Frame) {
     // A hand that is busy with something on the desk is not asking to go anywhere.
     for i in 0..2u64 { g.loco.mute[i] = g.lifts[i].id!=0 || g.reach[i].near }
     g.loco.settings = bxr.interact.Settings.from_numbers(g.desk.movement.to_f32(),g.desk.turn.to_f32(),1.55,1.0,0.0)
+    // The head and hands already include the desk fit. Give movement the office floor
+    // at zero so walking and landing cannot treat the fitted height as a step.
+    if vr { f.rig.pos.y = 0.0; w.rig.pos.y = 0.0 }
     let moved = g.loco.step(mut w,g.tracker,f)
+    if vr { f.rig.pos.y = seen.rig.pos.y; w.rig.pos.y = seen.rig.pos.y }
     g.hands.pose(g.tracker,f)
     if vr {
         g.vr_hands(mut w,f,moved.jumped)

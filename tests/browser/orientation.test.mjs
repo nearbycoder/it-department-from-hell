@@ -72,9 +72,13 @@ test('Longer arms reach further, and only when stretched',async t=>{
 
 test('The whole office can be walked, and nothing in it can be walked through',async t=>{
   const page=await clockIn(t,{fresh:false})
+  const fitted=(await eyes(page))[1]
+  assert(Math.abs(fitted-1.5)<.001)
   const walk=(x,z,near)=>page.evaluate(([x,z,near])=>robot.walk(x,z,near),[x,z,near])
-  for(const [x,z] of [[1.95,.9],[2.9,-1.2],[3.4,-1.9],[3.2,-2.9],[0,-2.9],[-3.2,-2.9],[-3.4,-1.6],[-2.2,.6],[0,2.6]])
+  for(const [x,z] of [[1.95,.9],[2.9,-1.2],[3.4,-1.9],[3.2,-2.9],[0,-2.9],[-3.2,-2.9],[-3.4,-1.6],[-2.2,.6],[0,2.6]]){
     assert(await walk(x,z,.3),'Could not get to '+x+', '+z+' from '+await eyes(page))
+    assert.equal((await eyes(page))[1],fitted,'Walking changed the seated fit')
+  }
   assert(await walk(0,.6,.3))
   // Straight through the desk is not a route.
   await page.evaluate(()=>robot.stick(0,0,-1,900))
@@ -84,6 +88,7 @@ test('The whole office can be walked, and nothing in it can be walked through',a
   await page.waitForTimeout(200)
   const home=await eyes(page)
   assert(Math.hypot(home[0],home[2]-.05)<.04,'Recenter missed the chair: '+home)
+  assert.equal(home[1],fitted)
 })
 
 test('a connected controller without poses cannot walk, re-grab or finish a repair',async t=>{
