@@ -38,6 +38,7 @@ struct Props {
     bill: bxr.Entity = NONE
     rotor: bxr.Entity = NONE
     card: bxr.Entity = NONE
+    caption: bool = false
     watch: bxr.Entity = NONE
     clock: bxr.Entity = NONE
     deck: bxr.Entity = NONE

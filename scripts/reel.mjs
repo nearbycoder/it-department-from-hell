@@ -62,7 +62,7 @@ export async function direct({width,height,films}){
   for(const name of ['cue','speak','event','play','burn','settings','listen']){
     const real=sound[name].bind(sound)
     sound[name]=(...args)=>{
-      const kept=args.map(a=>a===d?{sfx:d.sfx,volume:100,mode:d.mode,station:d.station,pcOn:d.pcOn}:a?.subarray?Array.from(a):a)
+      const kept=args.map(a=>a===d?{sfx:d.sfx,message:d.message,volume:100,mode:d.mode,station:d.station,pcOn:d.pcOn,layout:d.layout,deskHeight:d.deskHeight}:a?.subarray?Array.from(a):a)
       if(name==='listen'&&filmed%6)return
       if(name==='burn'){if(args[0]===burning)return;burning=args[0]}
       score.push([clock,name,kept,1+score.length*7919])

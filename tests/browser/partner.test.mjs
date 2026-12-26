@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {setup,ready,cmd,state} from './fixture.mjs'
+import {setup,ready,cmd,state,listen,times} from './fixture.mjs'
 import {wear} from './robot.mjs'
 
 const pair=(page,id)=>page.locator('[data-pair="'+id+'"]').last().click()
@@ -8,9 +8,23 @@ async function pairScreen(page){
   await cmd(page,'!pair')
   await page.locator('#link').waitFor()
 }
+async function nextTicket(lead,guest,local){
+  await cmd(lead,'next')
+  await guest.waitForFunction(()=>shift.d.serial===2&&!shift.d.stage)
+  assert(await guest.evaluate(()=>shift.dispatch.caption.startsWith('Next ticket.')))
+  const seq=await lead.evaluate(()=>{
+    for(let i=0;i<3;i++)shift.partner.broadcast()
+    return shift.partner.sequence
+  })
+  await guest.waitForFunction(seq=>shift.partner.epoch>=seq,seq)
+  assert.equal(await times(lead,'next'),1)
+  assert.equal(await times(guest,'next'),local?0:1)
+  if(local)assert(await guest.evaluate(()=>!shift.sound.song&&!shift.sound.requested))
+}
 test('two local desks share operations, including an in-world press',async t=>{
   const {url,page:lead}=await setup(t)
   lead.setDefaultTimeout(45000)
+  await listen(lead)
   await ready(lead,url,'mode=coop&case=5')
   await pairScreen(lead)
   await lead.evaluate(()=>{window.open=()=>null})
@@ -19,6 +33,7 @@ test('two local desks share operations, including an in-world press',async t=>{
   await pair(lead,'hide')
   const guest=await lead.context().newPage()
   guest.setDefaultTimeout(45000)
+  await listen(guest)
   await ready(guest,url,'mode=coop&case=0')
   await pairScreen(guest)
   await pair(guest,'join')
@@ -29,14 +44,26 @@ test('two local desks share operations, including an in-world press',async t=>{
   await cmd(guest,'!dismiss')
   await guest.mouse.click(450,696)
   await lead.waitForFunction(()=>shift.d.device===2047)
+  await guest.waitForFunction(()=>shift.partner.leadRevision===shift.d.revision&&shift.d.device===2047)
+  assert.equal(await times(guest,'plug'),1)
+  await guest.evaluate(()=>shift.command('setting',[1,55]))
+  const seq=await lead.evaluate(()=>{shift.partner.broadcast();return shift.partner.sequence})
+  await guest.waitForFunction(seq=>shift.partner.epoch>=seq,seq)
+  assert.equal(await times(guest,'plug'),1)
+  // The next real repair can have the same revision as this private change.
+  await guest.evaluate(()=>shift.command('setting',[1,50]))
   await cmd(lead,'verify','#context')
   await guest.waitForFunction(()=>shift.d.verified===1)
+  assert.equal(await times(guest,'power'),1)
+  assert.equal((await state(guest,'volume')).volume,50)
   await cmd(guest,'@reply','#context')
   await cmd(guest,'close 0')
   await lead.waitForFunction(()=>shift.d.stage===1)
   assert.deepEqual(await state(lead,'serial done device'),{serial:1,done:1,device:2047})
+  await nextTicket(lead,guest,true)
   await lead.evaluate(()=>shift.partner.close())
   await guest.waitForFunction(()=>!shift.partner.connected)
+  assert.equal(await times(guest,'next'),0)
   assert.deepEqual(await state(guest,'scenario serial done'),{scenario:0,serial:1,done:0})
 })
 test('the second headset can post a receipt and disconnect without leaving a ghost call or rolling back the shared save',async t=>{
@@ -97,6 +124,7 @@ test('manual WebRTC invites work across isolated browser profiles',async t=>{
   const guest=await visit()
   for(const [page,id] of [[lead,205],[guest,10]]){
     page.setDefaultTimeout(45000)
+    await listen(page)
     await ready(page,url,'mode=coop&case='+id)
     await pairScreen(page)
   }
@@ -108,6 +136,8 @@ test('manual WebRTC invites work across isolated browser profiles',async t=>{
   await lead.locator('#link-reply').fill(await guest.locator('#link-code').inputValue())
   await pair(lead,'reply')
   await guest.waitForFunction(()=>shift.partner.connected&&shift.d.scenario===205)
+  await guest.evaluate(()=>shift.sound.ready)
+  assert.equal(await times(guest,'on-hold'),1)
   await pair(guest,'hide')
   await pair(lead,'hide')
   await cmd(guest,'assist')
@@ -130,7 +160,13 @@ test('manual WebRTC invites work across isolated browser profiles',async t=>{
   await lead.waitForFunction(()=>shift.d.step===3)
   await cmd(lead,'verify')
   await guest.waitForFunction(()=>shift.d.verified===1)
+  await cmd(lead,'close 0')
+  await guest.waitForFunction(()=>shift.d.stage===1)
+  await nextTicket(lead,guest,false)
+  const songs=await times(guest,'on-hold')
   await guest.evaluate(()=>shift.partner.close())
   await lead.waitForFunction(()=>!shift.partner.connected)
+  assert.equal(await times(guest,'next'),1)
+  assert.equal(await times(guest,'on-hold'),songs)
   assert.equal((await state(guest,'scenario')).scenario,10)
 })

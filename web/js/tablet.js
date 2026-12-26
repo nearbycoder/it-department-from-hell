@@ -162,9 +162,15 @@ export class Tablet{
     this.page=Math.min(this.pages-1,Math.max(0,this.page))
     for(const row of pages[this.page])this.paint(...row)
     this.rect(0,628,W,61,bar)
-    this.write(state.feedback||objectName(d.held||d.hovering,d)||messages[d.message]||'Trigger or pinch to choose. A / X opens the ticket.',L,660,26,'#f0d9a8',W-60)
+    const caption=state.dispatch?.caption
+    this.write(caption?'DISPATCH   '+caption:state.feedback||objectName(d.held||d.hovering,d)||messages[d.message]||'Trigger or pinch to choose. A / X opens the ticket.',L,660,26,'#f0d9a8',W-60)
     this.rect(0,689,W,111,'#0c0f12')
-    if(state.paused){
+    if(state.closing){
+      this.key(18,704,330,74,'Skip','!home','main')
+      this.renderer.setTexture(4,c.canvas)
+      this.dirty=false
+      return
+    }else if(state.paused){
       this.key(18,704,145,74,'Pause','@pause')
       this.key(173,704,175,74,'Guide','@guide')
       this.key(358,704,185,74,'Settings','@settings')

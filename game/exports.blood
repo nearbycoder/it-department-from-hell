@@ -109,6 +109,15 @@ pub fn bxr_state(h: u64, mut data: [u32]) {
     close(move lease, move s)
 }
 
+/// Dispatch can show the speech card independently of hints. This belongs to one display,
+/// outside the desk state that is saved and shared with a second technician.
+@export("bxr_caption")
+pub fn bxr_caption(h: u64, visible: u32) {
+    let (lease, s) = open(h)
+    s.game.scene.props.caption = visible != 0
+    close(move lease, move s)
+}
+
 @export("bxr_act")
 pub fn bxr_act(h: u64, code: u32, a: u32, b: u32, c: u32) {
     let (lease, s) = open(h)

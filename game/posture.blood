@@ -156,7 +156,8 @@ fn Desk.lift(s: Desk, eyes: f32) -> f32 {
 fn Desk.fit_desk(mut s: Desk, eyes: f32) {
     if s.posture != 0 { return }
     let steps = std.f32.clamp((eyes + s.lift(eyes) - EYES_OVER - 0.56) * 50.0 + 0.5, 0.0, 30.0).to_u32()
-    if steps != s.deskHeight { s.deskHeight = steps; s.revision += 1 }
+    // Repaint the new desk height without replaying the last repair or a saved emergency.
+    if steps != s.deskHeight { s.deskHeight = steps; s.say(s.message, 0) }
 }
 
 /// Called on entry and explicit recenter. Never move the head in response to a ticket or an event.
@@ -170,7 +171,10 @@ fn Game.calibration(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
             g.put_back(mut w)
             g.desk.tablet = 0
             // The fit belongs to the body in the headset, not to the picture on the page.
-            if g.desk.posture == 0 { g.desk.deskHeight = if g.desk.decorated(8) { 20 } else { 10 }; g.desk.revision += 1 }
+            if g.desk.posture == 0 {
+                g.desk.deskHeight = if g.desk.decorated(8) { 20 } else { 10 }
+                g.desk.say(g.desk.message, 0)
+            }
         }
         return
     }

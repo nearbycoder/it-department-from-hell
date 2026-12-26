@@ -55,6 +55,18 @@ When alarms overlap, the wristwatch counts the open incidents and shows how long
 next one spreads. The red STOP button handles the first incident on the board at the price shown.
 For a free fix, follow the equipment prompts, swat the flying paperwork or aim the extinguisher.
 
+## Sound at the desk
+
+Open **Preferences → Sound mixer** on the desktop or tablet. Tap Music, Voice or Effects to mute
+that channel, or use **−** and **+** to adjust it. The browser remembers the three levels. **M**
+toggles the master. Dispatch captions appear even with sound and repair hints off. In a headset,
+the ringing phone and the stamp follow the desk height and mirrored layout. ASMR keeps the office sounds.
+
+After the first interaction, the dispatcher announces tickets, Friday Deployment, overlapping
+incidents and clock-out. Picking up the phone gives the caller the line. *Your Call Is Important*
+plays for 41 seconds, then gives the desk some quiet. Take five to hear it again. The game loads
+its recordings from this site and can reuse them during a connection loss while the page stays open.
+
 ## Where things are
 
 | | |
@@ -87,7 +99,7 @@ Run `npm run films -- gallery --stills` after building to recapture these four g
 [MIT](LICENSE). Fonts keep their own licenses, next to the files in `web/fonts`. Models and printed
 surfaces are drawn by the code here. The coworkers are built from
 [MakeHuman](http://www.makehumancommunity.org) shapes, skins, hair and clothes, all CC0; see
-[`scripts/people`](scripts/people/README.md). The recorded sounds, the trailer's score and the portraits in
+[`scripts/people`](scripts/people/README.md). The recorded sounds, the game and trailer scores and the portraits in
 `assets/art` were generated for this game.
 
 Created in [T3 Code](https://t3.codes).

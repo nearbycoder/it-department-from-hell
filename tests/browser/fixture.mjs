@@ -43,3 +43,17 @@ export async function drag(page,from,to){
   await page.mouse.up()
   await settle(page)
 }
+
+// Observe actual decoded sources without replacing the browser's mixer or gesture policy.
+export async function listen(page){
+  await page.addInitScript(()=>{
+    window.heard=[]
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      const key=Array.from(window.shift?.sound.buffers||[]).find(([,b])=>b===this.buffer)?.[0]
+      if(key)heard.push({key,at:this.context.currentTime,offset:args[1]||0})
+      return start.apply(this,args)
+    }
+  })
+}
+export const times=(page,name)=>page.evaluate(k=>heard.filter(x=>x.key===k).length,name)

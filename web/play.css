@@ -86,6 +86,11 @@ button.subject:hover{text-decoration:underline}
 .instruction:hover,.tiny:hover{background:#fff1}
 .instruction.danger{color:#ffac9a}
 #toast{bottom:calc(var(--foot-h) + 75px + env(safe-area-inset-bottom));background:#201f23fb;padding:9px 16px;font-weight:650;font-size:13px;color:var(--yellow);pointer-events:none}
+#toast:has(.dispatch){display:grid}
+.dispatch{display:block;font:500 14px/1.4 Inter,sans-serif;color:#f7f4ec}
+.dispatch b{font:700 12px var(--mono);color:var(--yellow);text-transform:uppercase;letter-spacing:.03em;margin-right:6px}
+#app-status .dispatch{background:#201f23;padding:5px 8px;margin:1px 0 4px}
+#window[data-screen=sound] .win-key[data-run^="!channel"]{min-width:54%}
 #inspect{top:0;bottom:auto;left:0;padding:6px 10px;white-space:nowrap;color:var(--yellow);font:12px var(--mono);pointer-events:none;z-index:3;border-radius:1px}
 #window{display:flex;flex-direction:column;width:clamp(392px,31vw,472px);position:absolute;top:calc(var(--hud-h) + env(safe-area-inset-top) + 16px);right:16px;z-index:4;max-height:calc(100dvh - var(--hud-h) - var(--foot-h) - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 #window.modal,.no-gl #window{inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(448px,94%)}

@@ -8,6 +8,7 @@ import {bit,free,workshop,layers,incident,reference,priority,money,objectName,se
 
 const get=id=>document.getElementById(id)
 const html=(el,body)=>{if(el._html!==body){el._html=body;el.innerHTML=body}}
+const caption=g=>g.dispatch.caption&&!g.closing?'<span class="dispatch"><b>Dispatch</b> '+esc(g.dispatch.caption)+'</span>':''
 const key=(run,label,fig,cls='',title=label,size=18)=>'<button type="button" class="'+cls+'" data-run="'+esc(run)+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+icon(fig,size)+(label?'<span>'+esc(label)+'</span>':'')+'</button>'
 const item=({label,run,tone='',icon:fig,detail})=>'<button type="button" class="win-key '+(tone==='main'?'primary':tone)+'" '+(run?'data-run="'+esc(run)+'"':'disabled')+'>'+icon(fig,18)+'<span>'+esc(label)+(detail?'<small>'+esc(detail)+'</small>':'')+'</span></button>'
 function rows(row,g){
@@ -137,8 +138,8 @@ export class Desktop{
       (freePlay&&d.station!==1||d.mode===11?'':item(danger?button('Respond','@response '+d.lastDisaster,'main','alert'):primary(d)))+
       (d.mode!==11&&!freePlay&&!done&&!d.verified?key('hint','','bulb','tiny'+(d.showHint?' active':''),d.showHint?'Hide repair hints':'Show repair hints',17):''))
     this.context.hidden=!!d.stage||g.paused
-    html(get('toast'),esc(g.feedback))
-    get('toast').hidden=!g.feedback||!!g.panel
+    html(get('toast'),caption(g)+esc(g.feedback))
+    get('toast').hidden=(!g.feedback&&!g.dispatch.caption)||!!g.panel
   }
   position(){
     const px=Math.min(this.x+15,innerWidth-this.tip.offsetWidth-9)
@@ -182,7 +183,7 @@ export class Desktop{
         this.body.scrollTop=old
       }
     }
-    html(get('app-status'),icon(g.feedback?'pulse':'drive',14)+'<span>'+esc(g.feedback||(g.unsaved?'Storage unavailable · local save disabled':g.peer||'Progress saved on this device'))+'</span>')
+    html(get('app-status'),icon(g.feedback?'pulse':'drive',14)+'<span>'+caption(g)+esc(g.feedback||(g.unsaved?'Storage unavailable · local save disabled':g.peer||'Progress saved on this device'))+'</span>')
   }
   draw(){
     const g=this.g,d=g.d

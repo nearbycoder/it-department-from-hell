@@ -166,13 +166,20 @@ export class Partner{
         this.broadcast()
       }
     }else if(msg.kind==='snapshot'&&Number.isSafeInteger(msg.seq)&&msg.seq>this.epoch&&Array.isArray(msg.state)&&msg.state[1]===13){
-      if(!this.connected)this.before=g.sim.snapshot()
+      const joining=!this.connected
+      const {message,sfx}=g.d
+      if(joining)this.before=g.sim.snapshot()
       if(!g.sim.restore(msg.state,true))return
+      // A guest's private volume or calibration change can advance its local revision.
+      // Ignore repeated lead events and confirmations of an action already heard here.
+      const heard=g.revision===g.d.revision&&message===g.d.message&&sfx===g.d.sfx
+      const fresh=!joining&&this.leadRevision!==g.d.revision&&!heard
+      this.leadRevision=g.d.revision
       this.serial=g.d.serial
       this.stage=g.d.stage
       this.epoch=msg.seq
-      if(!this.connected)this.joined()
-      g.changed()
+      if(joining)this.joined()
+      g.changed({sync:joining,fresh})
       g.refresh()
     }
   }
@@ -203,7 +210,7 @@ export class Partner{
     if(guest&&this.before){
       g.sim.restore(this.before)
       g.lastPointer=g.d.pointerDown
-      g.changed()
+      g.changed({sync:true})
       g.openPanel('coop',false)
       if(shared)g.notice('Disconnected. This tab is in practice mode. The lead keeps the save.')
     }

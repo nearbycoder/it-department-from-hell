@@ -25,6 +25,7 @@ export class Workplace{
     this.last=0
     this.paintRevision=-1
     this.paintSecond=-1
+    this.announcing=false
     this.flatFrame=this.flat.bind(this)
   }
   async open(progress=()=>{}){
@@ -176,6 +177,11 @@ export class Workplace{
     // The first animation frame can already have a fresh press and release in its queue.
     if(!this.xr&&this.ctrl)this.ctrl.write(x.input,this.canvas.width,this.canvas.height,running?Math.max(dt,1e-6):0)
     x.input[abi.IN_MENU_OPEN]=running?0:1
+    const announcing=!!(this.xr&&game.dispatch.key&&!game.closing)
+    if(announcing!==this.announcing){
+      x.e.bxr_caption?.(x.h,+announcing)
+      this.announcing=announcing
+    }
     this.people?.step(d,game.sound.mouth())
     sim.frame(running?dt:0,this.time)
     if(this.xr)for(let i=0,at=0;i<x.out[abi.OUT_EVENTS];i++,at+=abi.EVENT_STRIDE){
@@ -191,10 +197,11 @@ export class Workplace{
     const fuss=d.pests*16+d.flames*2+(d.held===361?1:0)
     if(d.flames&&gl.office?.mood)this.firelight(gl.office.mood,d)
     else if(this.lit){this.lit=false;this.mood(d)}
-    if(this.paintRevision!==d.revision||this.paintSecond!==d.elapsed||this.xr&&(game.feedback!==this.said||d.advice!==this.advised||d.onCall!==this.calling||d.held!==this.held||d.tablet!==this.padOpen||bare!==this.bare||fuss!==this.fuss)){
+    if(this.paintRevision!==d.revision||this.paintSecond!==d.elapsed||this.xr&&(game.feedback!==this.said||game.dispatch.caption!==this.caption||d.advice!==this.advised||d.onCall!==this.calling||d.held!==this.held||d.tablet!==this.padOpen||bare!==this.bare||fuss!==this.fuss)){
       this.paintRevision=d.revision
       this.paintSecond=d.elapsed
       this.said=game.feedback
+      this.caption=game.dispatch.caption
       this.advised=d.advice
       this.calling=d.onCall
       this.held=d.held
@@ -204,7 +211,7 @@ export class Workplace{
       this.paint(d,false,game.typed,!!this.xr)
       this.ticker(d)
       this.mood(d)
-      if(this.xr)game.spoken(this.pages(d,{feedback:game.feedback,bare}))
+      if(this.xr)game.spoken(this.pages(d,{feedback:game.feedback,bare,caption:this.caption}))
     }
     // Keep the dirty flag while the tablet is stowed. Opening it draws the latest state.
     if(this.xr&&(d.tablet||game.paused)&&this.tablet.dirty)this.tablet.repaint(game.screen(),d,game)

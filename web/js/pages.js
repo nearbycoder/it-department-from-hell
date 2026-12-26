@@ -213,6 +213,10 @@ const sided=(d,text)=>d.layout===1&&text?text.replace(/\b(your) left\b/gi,'$1 ri
 // What Bill has to say. One card, one idea, readable across a desk.
 export function speech(d,options){
   const m=words(d,options)
+  if(options?.caption&&m.caller===undefined){
+    m.caption=options.caption
+    m.captionOnly=!d.showHint&&!d.message&&!d.stage&&!d.disasters&&!d.held
+  }
   if(!d.stage&&d.disasters&&!d.chill&&!m.alert&&m.task){
     m.aside=disasters[d.lastDisaster].name+' · '+recovery(d,{xr:true,bare:options?.bare})
     m.wrong=true
@@ -302,11 +306,21 @@ function headsetHint(d){
 function balloon(c,m){
   const w=c.canvas.width,h=c.canvas.height,L=64,W=w-L*2,gold=m.wrong?'#ff7a62':'#f0b64c'
   const back=c.createLinearGradient(0,0,0,h);back.addColorStop(0,'#1b2027');back.addColorStop(1,'#101317');c.fillStyle=back;c.fillRect(0,0,w,h)
-  say(c,m.who,L,84,40,{weight:700,color:gold,max:W-300})
-  if(m.role)say(c,m.role,w-L,83,30,{weight:500,align:'right',color:'#8b95a1'})
+  if(m.captionOnly){
+    say(c,'DISPATCH',L,98,42,{font:type,weight:700,color:gold})
+    return fit(c,m.caption,L,170,W,h-214,[82,70,58],{weight:500,lead:1.25,color:'#fff'})
+  }
+  const top=m.caption?64:0
+  if(top){
+    rect(c,0,0,w,80,'#0a0c0f')
+    say(c,'DISPATCH',L,51,30,{font:type,weight:700,color:'#f0b64c'})
+    say(c,m.caption,L+192,52,36,{color:'#fff',max:W-192})
+  }
+  say(c,m.who,L,84+top,40,{weight:700,color:gold,max:W-300})
+  if(m.role)say(c,m.role,w-L,83+top,30,{weight:500,align:'right',color:'#8b95a1'})
   if(m.progress!==undefined){rect(c,0,0,w,8,'#2a3038');rect(c,0,0,w*Math.min(1,m.progress),8,gold)}
   const foot=m.task?(m.aside?268:178):0
-  const used=fit(c,m.body,L,112,W,h-128-foot,[54,49,44,39,35,31],{weight:400,lead:1.28,color:'#d9dee4'})
+  const used=fit(c,m.body,L,112+top,W,h-128-foot-top,[54,49,44,39,35,31],{weight:400,lead:1.28,color:'#d9dee4'})
   if(m.task){
     rect(c,0,h-foot,w,foot,'#0a0c0f');rect(c,0,h-foot,8,foot,gold)
     fit(c,m.task,L,h-foot+18,W,m.aside?122:136,[54,49,44,39,34],{weight:700,lead:1.16,color:'#ffffff'})

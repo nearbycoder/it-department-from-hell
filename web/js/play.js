@@ -3,6 +3,7 @@ import {isTyping,typeKey} from './keyboard.js'
 import {Simulation,Saves,today} from './engine.js'
 import {app} from './apps.js'
 import {Foley} from './audio.js'
+import {Dispatch} from './dispatch.js'
 import {Desktop} from './desktop.js'
 import {Workplace} from './runtime.js'
 import {scriptInput,free,reading,serviceReady} from './cases.js'
@@ -34,6 +35,7 @@ class Shift{
     this.d=sim.d
     try{this.saves=new Saves(localStorage)}catch{this.saves=new Saves(null)}
     this.sound=new Foley()
+    this.dispatch=new Dispatch(this)
     this.rt=new Workplace(this,canvas)
     this.view=new Desktop(this)
     this.panel=''
@@ -56,16 +58,20 @@ class Shift{
     this.saved=i=>!embedded&&!!this.saves.read(i,today())
   }
   screen(key=this.panel||'ticket'){
-    return app(key,this.d,{...this.rt.metrics,peer:this.peer,saved:this.saved})
+    return app(this.closing?'clock-out':key,this.d,{...this.rt.metrics,peer:this.peer,saved:this.saved,mix:this.sound.mix})
   }
   start(i,reset=false,pick=-1){
     const seed=seedFor(i),d=this.d
+    const muted=this.serial!==undefined&&d.volume===0
     const data=reset?null:this.saves.read(i,seed)
     let restored=false
     if(data)restored=this.sim.restore(data)
     if(!restored)this.sim.start(i,seed,pick)
+    // A previously saved desk may have a different master level. Never unmute on a mode switch.
+    else if(muted&&d.volume)this.sim.send('setting',1,0)
     this.paused=false
     this.lastPointer=d.pointerDown
+    this.cues=d.cues
     this.serial=d.serial
     this.crises=d.disasters
     this.lastStep=d.step
@@ -84,8 +90,8 @@ class Shift{
     this.rt.center()
     this.rt.setQuality()
     this.panel=d.stage?'report':d.mode===14?'ticket':d.mode===13?'coop':d.station===5&&!free(d)?'terminal':''
-    this.volume=d.volume||65
-    this.sound.settings(d)
+    if(d.volume)this.volume=d.volume
+    this.dispatch.reset(!restored)
     this.save()
     this.refresh()
   }
@@ -115,11 +121,22 @@ class Shift{
       this.visibility()
     })
     document.addEventListener('visibilitychange',()=>this.visibility())
-    window.addEventListener('pagehide',()=>{this.save();this.partner?.close()})
-    window.addEventListener('pageshow',()=>this.visibility())
-    const start=()=>{this.sound.start().catch(()=>{})}
-    window.addEventListener('pointerdown',start,{once:true,capture:true})
-    window.addEventListener('keydown',start,{once:true,capture:true})
+    window.addEventListener('pagehide',e=>{
+      this.away=true
+      this.visibility()
+      this.partner?.close()
+      if(!e.persisted)this.sound.dispose()
+    })
+    window.addEventListener('pageshow',()=>{this.away=false;this.visibility()})
+    window.addEventListener('blur',()=>{this.blurred=true;this.syncSound()})
+    window.addEventListener('focus',()=>{this.blurred=false;this.syncSound()})
+    window.addEventListener('online',()=>this.sound.load())
+    const start=event=>{
+      if(!event.isTrusted||event.type==='pointerdown'&&event.pointerType==='touch')return
+      if(this.sound.ctx?.state!=='running')this.sound.start().catch(()=>{})
+      if(!this.dispatch.engaged)this.dispatch.welcome()
+    }
+    for(const type of ['pointerdown','keydown','touchend','click'])window.addEventListener(type,start,true)
     canvas.addEventListener('pointermove',e=>{this.pan=e.clientX/innerWidth*2-1})
     window.addEventListener('keydown',event=>{
       const el=event.target
@@ -136,10 +153,16 @@ class Shift{
     },true)
   }
   visibility(){
-    this.asleep=this.rt.xr?this.rt.xr.session.visibilityState==='hidden':document.hidden||!!this.minimized
+    this.asleep=this.away||(this.rt.xr?this.rt.xr.session.visibilityState==='hidden':document.hidden||!!this.minimized)
     this.rt.last=0
-    this.sound.settings(this.d,this.asleep||this.paused)
+    this.syncSound()
     if(this.asleep)this.save()
+  }
+  syncSound(){
+    const blurred=this.rt.xr?this.rt.xr.session.visibilityState==='visible-blurred':this.blurred
+    const quiet=this.asleep||blurred||this.paused&&!this.closing
+    if(quiet&&this.dispatch.key&&!this.closing){this.dispatch.clear();this.refresh()}
+    this.sound.settings(this.d,quiet)
   }
   save(){
     if(this.preview||this.partner?.guest)return
@@ -166,6 +189,11 @@ class Shift{
     }
   }
   openPanel(key,trail=true){
+    if(key==='chat'&&this.panel!=='chat'){
+      this.dispatch.clear()
+      this.sound.silencePhone()
+      this.sound.play('cradle',.3)
+    }
     this.view.hidden=false
     if(trail&&this.panel&&key!==this.panel){
       if(this.trail.at(-1)===key)this.trail.pop()
@@ -178,7 +206,7 @@ class Shift{
   }
   dismiss(){
     this.paused=false
-    this.sound.settings(this.d,this.asleep)
+    this.syncSound()
     this.openPanel(this.xr||this.rt.metrics.flat?'ticket':'',false)
   }
   /** Anyone who has not been trained meets Bill before they meet a customer. */
@@ -188,7 +216,7 @@ class Shift{
     if(this.leaving)return
     this.leaving=setTimeout(()=>{
       this.leaving=0
-      if(this.d.mode!==14||this.d.lesson!==hired)return
+      if(this.closing||this.d.mode!==14||this.d.lesson!==hired)return
       this.save()
       this.start(0)
       if(!embedded)history.replaceState(null,'','play.html?mode=career')
@@ -197,8 +225,12 @@ class Shift{
   }
   /** What is on the speech card, read out in whatever voice its owner has. */
   spoken(line){
-    if(!line||line.body===this.line)return
-    this.line=line.body
+    if(!line||this.closing||this.dispatch.shared)return
+    const id=(line.caller??-1)+' '+line.body
+    if(this.line===id)return
+    this.line=id
+    if(line.caller!==undefined)this.dispatch.clear()
+    else if(this.dispatch.key||this.dispatch.caller||line.alert)return
     if(line.body)this.sound.speak(line.body,line.caller??-1)
   }
   headset(on){
@@ -206,7 +238,7 @@ class Shift{
     if(on&&!this.preview&&d.mode===0&&!d.done&&!d.xp&&!d.stage&&!this.trained)this.start(14,true)
     this.xr=on
     this.line=''
-    if(!on)this.sound.hush()
+    if(!on&&!this.dispatch.key)this.sound.hush()
     this.lastPointer=this.d.pointerDown
     this.visibility()
     this.openPanel(this.d.stage?'report':this.paused?'pause':on?(this.panel||'ticket'):'',false)
@@ -241,6 +273,11 @@ class Shift{
   }
   run(code){
     if(!code)return
+    if(this.closing){
+      if(code==='!mute')this.command('setting',[1,0])
+      else if(code==='!home'||code==='!dismiss'||code==='!resume')this.home()
+      return
+    }
     const g=this,d=g.d
     if(code[0]==='@'){
       this.sound.play('keys',-.12)
@@ -261,7 +298,7 @@ class Shift{
           break
         }
         case '!zoom':this.view.zoom();break
-        case '!pause':this.paused=true;this.openPanel('pause',false);this.sound.settings(d,true);break
+        case '!pause':this.paused=true;this.openPanel('pause',false);this.syncSound();break
         case '!resume':case '!dismiss':this.dismiss();break
         case '!ticket':
           this.view.pinned=true
@@ -278,7 +315,7 @@ class Shift{
           this.command('station',[a])
           this.paused=false
           this.openPanel(a===5?'terminal':this.xr||this.rt.metrics.flat?'equipment':'',false)
-          this.sound.settings(d,this.asleep)
+          this.syncSound()
           break
         case '!full':
           if(document.fullscreenElement)document.exitFullscreen()
@@ -290,6 +327,8 @@ class Shift{
           if(d.volume)this.volume=d.volume
           this.command('setting',[1,d.volume?0:this.volume])
           break
+        case '!mix':this.sound.change(a,b);break
+        case '!channel':this.sound.change(a,this.sound.mix[a]?0:this.sound.savedMix[a]);break
         case '!vr':
           if(!this.rt.gl)this.notice('A WebGL 2 browser is required for a headset.')
           else this.rt.enter()
@@ -297,10 +336,15 @@ class Shift{
         case '!exitvr':this.rt.xr?.end();break
         case '!home':
           this.save()
-          const home=()=>embedded?parent.postMessage({desk:'clock-out'},location.origin):location.assign('./')
-          if(this.rt.xr)this.rt.xr.end().then(home)
-          else home()
-          return
+          // Completed reports have already signed off. A live shift gets a skippable time card.
+          if(d.stage>=2||d.mode===11||embedded)return this.home()
+          this.closing=setTimeout(()=>this.home(),3400)
+          this.paused=true
+          this.sound.reset()
+          this.syncSound()
+          this.openPanel('clock-out',false)
+          this.dispatch.say('clock-out')
+          break
         case '!mode':case '!reset':
           this.save()
           this.partner?.close()
@@ -314,7 +358,6 @@ class Shift{
         default:
           this.command(name,args)
           if(name==='setting'){
-            this.sound.settings(d,this.paused)
             if(a===7)this.rt.setQuality()
             if(a===2||a===3){this.rt.center();this.sim.send('recenter')}
           }
@@ -330,15 +373,28 @@ class Shift{
     this.refresh()
     this.draw()
   }
-  changed(){
+  home(){
+    clearTimeout(this.closing)
+    this.away=true
+    this.sound.settings(this.d,true)
+    const leave=()=>embedded?parent.postMessage({desk:'clock-out'},location.origin):location.assign('./')
+    if(this.rt.xr)this.rt.xr.end().then(leave,leave)
+    else leave()
+  }
+  changed({sync=false,fresh=this.d.revision!==this.revision}={}){
     const d=this.d
-    if(d.revision!==this.revision){
-      this.revision=d.revision
-      if(d.sfx)this.sound.event(d,this.pan)
+    if(sync){
+      this.cues=d.cues
+      this.dispatch.pair()
+    }else{
+      this.syncSound()
+      if(!this.closing)this.dispatch.changed(fresh)
+    }
+    this.revision=d.revision
+    if(fresh){
       if(d.message===75&&d.scanned)this.notice(serviceReady(d)?'Checks ready. Verify before filing.':reading(d),this.xr?4200:2900)
       else if(d.message&&messages[d.message])this.notice(messages[d.message],this.xr?4200:2900)
       else this.feedback=''
-      this.sound.settings(d,this.paused||this.asleep)
       this.schedule()
       this.refresh()
       this.partner?.broadcast()
@@ -387,17 +443,16 @@ class Shift{
   }
   afterFrame(now){
     const d=this.d
-    if(d.cues!==this.cues){
-      if((this.xr||d.cue>14)&&d.cues)this.sound.cue(d.cue)
-      this.cues=d.cues
-    }
+    if(!this.closing)this.dispatch.frame(now)
     this.sound.burn(this.paused||this.asleep?0:d.flames)
     if(d.lesson===hired&&this.xr)this.graduate()
     if(this.partner?.guest)this.partner.sendPhysical()
     if(this.revision!==d.revision||this.stage!==d.stage||d.serial!==this.serial)this.changed()
+    this.cues=d.cues
     if(d.pointerDown!==this.lastPointer){
       this.lastPointer=d.pointerDown
-      if(this.paused&&d.focus!==200)this.dismiss()
+      if(this.closing&&d.focus!==200)this.home()
+      else if(this.paused&&d.focus!==200)this.dismiss()
       else this.focus(d.focus)
     }
     if(this.feedback&&performance.now()>=this.until){this.feedback='';this.refresh()}

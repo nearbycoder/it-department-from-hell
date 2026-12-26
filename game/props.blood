@@ -106,7 +106,7 @@ fn Scene.perform(mut r: Scene, mut w: bxr.World, s: Desk, f: bxr.input.Frame) {
     let clear: f32 = if s.layout == 1 && s.station == 1 { 0.24 } else { 0.0 }
     let board = v(0.585 * flip, height + clear + (if s.tablet == 1 { 0.80 } else { 0.50 }), -0.50)
     // On a stroll he only speaks up when there is something to say.
-    let says = alarm || s.stage == 1 || s.schooled() || s.lesson == L_DONE || s.onCall != 0 || (s.showHint == 1 && !p.roam) || (s.message != 0 && r.event < 3.4)
+    let says = p.caption || alarm || s.stage == 1 || s.schooled() || s.lesson == L_DONE || s.onCall != 0 || (s.showHint == 1 && !p.roam) || (s.message != 0 && r.event < 3.4)
     let perch = v(0.36 * flip, height + (if s.tablet == 1 { 0.98 } else { 0.70 }), -0.56)
     let goal = perch
     if s.bonus >= 100 && s.stage == 0 && !p.roam { goal = v(0.17 * flip, height + 0.52, -0.30) }

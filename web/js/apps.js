@@ -8,6 +8,7 @@ import {problems,stations} from '../content/problems.mjs'
 import {stories} from '../content/stories.mjs'
 import {staff,disasters,meetings} from '../content/people.mjs'
 import {tools,devices} from '../content/contract.mjs'
+import {defaults,lines} from './audio.js'
 import {incident,pinNames,colour,blades,keyNames,chant,bit,free,workshop,post,layers,folders,playbook,
   money,countdown,reference,priority,hardwareReading,guidance,blocker,serviceReady,numbers,reading,receiptAction,invoice,openIncidents,printerFault} from './cases.js'
 
@@ -296,9 +297,19 @@ export function app(name,d,context={}){
     case 'settings':return W('Preferences','settings',
       B(b('Recenter','!center','','target'),n('Controls','guide','help'),n('Modes','modes','game')),
       !workshop(d)&&options(0,d.chill),alter(1,'Volume',d.volume,5,100,'%'),
+      B(n('Sound mixer','sound','headphones')),
       alter(2,'Desk',d.deskHeight,1,30,' cm'),alter(12,'Your height',d.stature,1,40,' cm'),alter(13,'Arm reach',d.arms,1,4,' cm'),options(3,d.movement),options(4,d.turn),options(5,d.reach),
       options(6,d.lefty),options(7,d.quality),options(8,d.snap),options(9,d.comfort),
       B(n('Office','layout','monitor'),n('Performance','performance','gauge'),n('Apps','home','apps')))
+    case 'sound':return W('Sound mixer','headphones',
+      alter(1,'Master',d.volume,5,100,'%'),
+      (context.mix||defaults).map((value,i)=>{
+        const name=['Music','Voice','Effects'][i],set='!mix '+i+' '
+        return B(b('−',set+Math.max(0,value-5)),b(name+' '+(value?value+'%':'off'),'!channel '+i,value?'':'active',value?'volume':'muted'),b('+',set+Math.min(100,value+5)))
+      }),
+      B(b(d.volume?'Mute all':'Unmute','!mute','',d.volume?'volume':'muted'),n('Preferences','settings','settings')),
+      T(d.mode===11?'ASMR keeps the desk sounds. No music or dispatcher.':'Tap a channel to mute it. Dispatch is always captioned.','callout'))
+    case 'clock-out':return W('Clocking out','power',H('Dispatch'),T(lines['clock-out'],'callout'),B(action('Return to help desk','!home','arrow')))
     case 'performance':return W('Frame monitor','gauge',
       G('Engine',[['View',context.xr?'WebXR':context.flat?'Controls only':'WebGL 2'],['FPS',context.fps||'—'],['Draws',context.draws||'—'],['Triangles',context.tri||'—']]),
       T('The runtime requests 90 Hz on compatible displays. Auto adapts to the headset’s frame timing.'),

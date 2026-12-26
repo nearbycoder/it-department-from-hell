@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cmd,ready,setup,settle,state,drag} from './fixture.mjs'
+import {cmd,ready,setup,settle,state,drag,listen,times} from './fixture.mjs'
 import {wear} from './robot.mjs'
 async function point(page,id) {
   await page.waitForFunction(n=>shift.sim.targets().has(n),id,{timeout:2500})
@@ -134,6 +134,7 @@ test('individual keycaps type on the CRT and dispatch a fictional command',async
 async function desk(t,query,height,mirror=0,eye=1.2){
   const {page,url}=await setup(t,{context:{viewport:{width:980,height:650}}})
   await wear(page,eye)
+  await listen(page)
   await page.addInitScript(()=>localStorage.setItem('hell:trained','1'))
   await ready(page,url,query)
   await page.evaluate(async ([height,mirror])=>{
@@ -336,6 +337,8 @@ test('a rejected stamp names the missing part and a later red stamp cannot quiet
 })
 test('a mirrored high desk keeps a clip through a fumbled grab and accepts the plug at the visible socket',async t=>{
   const page=await desk(t,'mode=cables',30,1)
+  await page.keyboard.press('Shift')
+  await page.evaluate(()=>shift.sound.ready)
   const result=await page.evaluate(async()=>{
     const d=shift.d,r=robot
     shift.sim.send('scan')
@@ -368,6 +371,8 @@ test('a mirrored high desk keeps a clip through a fumbled grab and accepts the p
   assert.equal(result.guide,89+result.want)
   assert(result.seated,'Pushing the plug to the visible end should click it in')
   assert.deepEqual(patched.slice(0,5),[0,0,0,1,result.want])
+  assert.equal(await times(page,'rj45'),1)
+  assert.equal(await times(page,'snap'),0)
 })
 test('the near bench guides a part in hand and rejects the CPU lead until the CPU is in',async t=>{
   const page=await desk(t,'mode=pc',24)
