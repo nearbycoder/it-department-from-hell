@@ -4,6 +4,9 @@ Vendored under the [MIT license](LICENSE) from [nearbycoder/blood-xr at 55d6264]
 
 Changed here: `world` can keep things just outside the view, so that their shadows stay (`World.shade`), and the WebGL renderer has this game's surface model with a shadowed key light, in `host/gl/office.js`, along with a traced light volume, skin and hair. `renderer.fade` darkens everything, for closed eyes. `MATF_COVER` turns a picture's alpha into multisample coverage, for hair.
 
+For Blood 0.0.24, `World.write_stream` lends its buffers with `[..]`, as upstream does in e7ff65e. The compiler counts what
+`slice_mut` returns as borrowed until the function ends.
+
 The input tracker accepts either grip or aim for an XR controller. Losing both poses
 uses the existing tracking grace period and zeros the stick, even when the gamepad
 stays connected. Flat input and transient pointers still work independently.
