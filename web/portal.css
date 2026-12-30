@@ -50,6 +50,7 @@ body.portal{--nav:74px;--taskbar-size:47px;--gutter:clamp(28px,5.4vw,120px);heig
 .watch .ico{fill:currentColor;stroke-width:1.4;width:1.1em;height:1.1em}
 .power:hover{transform:translateY(-2px);box-shadow:inset 0 1px #ff9f84,0 5px #891c19,0 15px 46px #f12a214d;filter:brightness(1.08)}
 .power:active{transform:translateY(3px);box-shadow:inset 0 1px #ff9e89,0 1px #891c19}
+.counted{display:block;margin-top:14px;max-width:44em;font-size:12px;line-height:1.45;color:#b7b7b8}
 .compat{margin-top:clamp(24px,3svh,44px);display:flex;align-items:center;gap:14px;color:#b7b7b8}
 .compat button{display:inline-flex;align-items:center;gap:8px;font-size:clamp(12px,.96vw,17px);font-weight:500;letter-spacing:-.008em}
 .compat button:hover{color:white}
