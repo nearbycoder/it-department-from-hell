@@ -331,3 +331,7 @@ body.portal{--nav:74px;--taskbar-size:47px;--gutter:clamp(28px,5.4vw,120px);heig
  .pane{max-height:calc(100svh - 92px);top:calc(50svh + 5px)}
  .pane.maximized{top:calc(var(--nav) + 3px)!important;height:calc(100svh - var(--nav) - var(--taskbar-size) - 5px)}
 }
+.nav-tools .coffee{margin-right:10px;gap:8px}
+@media(max-width:1430px){.nav-tools .coffee{padding:8px}.nav-tools .coffee span{display:none}}
+@media(max-width:920px){.nav-tools .coffee{margin-right:0}}
+@media(max-width:375px){.nav-tools{gap:6px}.nav-tools .coffee{border:0;background:none;padding-inline:4px}.nav-tools .source:not(.coffee){padding-inline:6px}}
